@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>✨ Character Creator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(180deg, #ffe6f0 0%, #fdf1e7 45%, #e3f2ff 100%);
+  }
+  #c { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
+  #c:active { cursor: grabbing; }
+
+  #title {
+    position: fixed; top: 14px; left: 18px; z-index: 5;
+    font-size: 26px; font-weight: bold; color: #7a4a68;
+    text-shadow: 0 2px 0 #fff, 0 4px 10px rgba(180,120,160,.35);
+    pointer-events: none; user-select: none;
+  }
+  #hint {
+    position: fixed; bottom: 12px; left: 18px; z-index: 5;
+    font-size: 12px; color: #8b7a86; pointer-events: none; user-select: none;
+    background: rgba(255,255,255,.55); padding: 4px 10px; border-radius: 999px;
+  }
+
+  #panel {
+    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 302px; z-index: 10;
+    background: rgba(255,255,255,.84);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 2px solid #fff; border-radius: 22px;
+    box-shadow: 0 12px 34px rgba(150,90,130,.22);
+    padding: 16px 16px 14px; overflow-y: auto;
+  }
+  #panel::-webkit-scrollbar { width: 8px; }
+  #panel::-webkit-scrollbar-thumb { background: #f3c6d8; border-radius: 8px; }
+
+  .sec { margin-bottom: 13px; }
+  .sec > label, .sub {
+    display: block; font-size: 11px; font-weight: bold; letter-spacing: .8px;
+    text-transform: uppercase; color: #a06a86; margin: 0 0 6px 2px;
+  }
+  .sub { margin-top: 8px; }
+  .val { color: #d16a92; float: right; font-weight: bold; }
+
+  input[type="text"] {
+    width: 100%; padding: 9px 12px; font: inherit; font-size: 15px; color: #5a3a4a;
+    border: 2px solid #f3c6d8; border-radius: 12px; background: #fff; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]:focus { border-color: #ff8fb3; box-shadow: 0 0 0 3px #ffe1ec; }
+
+  input[type="range"] { width: 100%; accent-color: #ff6b9d; height: 22px; cursor: pointer; }
+
+  .row { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    flex: 1; padding: 8px 6px; font: inherit; font-size: 13px; font-weight: bold;
+    color: #8a5a72; background: #fff; border: 2px solid #f0d3de; border-radius: 999px;
+    cursor: pointer; transition: transform .12s, background .15s, color .15s, border-color .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { transform: translateY(-2px) scale(1.03); border-color: #ff9dbd; }
+  .btn.active {
+    background: linear-gradient(135deg, #ff8fb3, #ff6b9d); color: #fff; border-color: transparent;
+    box-shadow: 0 4px 12px rgba(255,107,157,.4);
+  }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid .btn { flex: none; padding: 7px 2px; font-size: 11px; border-radius: 12px; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .sw {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 5px rgba(0,0,0,.18);
+    transition: transform .12s;
+  }
+  .sw:hover { transform: scale(1.18); }
+  .sw.active { outline: 3px solid #ff6b9d; outline-offset: 2px; transform: scale(1.12); }
+
+  .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .knob {
+    position: absolute; inset: 0; background: #e3d3da; border-radius: 999px;
+    transition: background .2s; cursor: pointer;
+  }
+  .knob::before {
+    content: "🧢"; position: absolute; left: 2px; top: 1px; width: 26px; height: 26px;
+    background: #fff; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,.25);
+    transition: transform .2s; display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .switch input:checked + .knob { background: #7ed99a; }
+  .switch input:checked + .knob::before { transform: translateX(24px); }
+
+  #randomize {
+    width: 100%; margin-top: 4px; padding: 13px; font: inherit; font-size: 17px; font-weight: bold;
+    color: #fff; background: linear-gradient(135deg, #ff9a56, #ff5e8a 55%, #b86bff);
+    border: none; border-radius: 16px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(255,94,138,.45);
+    transition: transform .12s;
+  }
+  #randomize:hover { transform: scale(1.04) rotate(-1deg); }
+  #randomize:active { transform: scale(.96); }
+  #randomize.party { animation: wiggle .4s ease; }
+  @keyframes wiggle {
+    0%,100% { transform: rotate(0); }
+    25% { transform: rotate(-3deg) scale(1.05); }
+    75% { transform: rotate(3deg) scale(1.05); }
+  }
+
+  @media (max-width: 700px) {
+    #panel {
+      top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 46vh;
+      border-radius: 18px;
+    }
+    #title { font-size: 20px; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="title">✨ Character Creator</div>
+<div id="hint">drag to orbit · scroll / pinch to zoom</div>
+
+<div id="panel">
+  <div class="sec">
+    <label for="name">Name <span class="val">on the plaque ↓</span></label>
+    <input id="name" type="text" value="Pip" maxlength="16" placeholder="Type a name…" autocomplete="off">
+  </div>
+
+  <div class="sec">
+    <label>Sex</label>
+    <div class="row">
+      <button class="btn active" data-sex="femme">🌸 Femme</button>
+      <button class="btn" data-sex="masc">🚀 Masc</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <label>Height <span class="val" id="hVal">100%</span></label>
+    <input id="height" type="range" min="0.75" max="1.25" step="0.01" value="1">
+  </div>
+
+  <div class="sec">
+    <label>Shoulders <span class="val" id="sVal">medium</span></label>
+    <input id="shoulder" type="range" min="0" max="1" step="0.01" value="0.5">
+  </div>
+
+  <div class="sec">
+    <label>Skin</label>
+    <div class="swatches" id="skinSw"></div>
+  </div>
+
+  <div class="sec">
+    <label>Hair style</label>
+    <div class="grid" id="hairBtns"></div>
+    <label class="sub">Hair color</label>
+    <div class="swatches" id="hairSw"></div>
+  </div>
+
+  <div class="sec">
+    <label>Shirt color</label>
+    <div class="swatches" id="shirtSw"></div>
+  </div>
+
+  <div class="sec">
+    <label>Pants color</label>
+    <div class="swatches" id="pantsSw"></div>
+  </div>
+
+  <div class="sec">
+    <label>Hat</label>
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="hatOn"><span class="knob"></span></label>
+      <div class="swatches" id="hatSw"></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <label>Pose</label>
+    <div class="grid" id="poseBtns"></div>
+  </div>
+
+  <button id="randomize">🎲 Randomize!</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   Character Creator — everything built from primitive meshes.
+   ============================================================ */
+
+// ---------- renderer / scene / camera ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xe8f4ff, 9, 18);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0xffffff, 0xffd9e8, 0.95));
+
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(3.5, 6, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -4; sun.shadow.camera.right = 4;
+sun.shadow.camera.top = 5;   sun.shadow.camera.bottom = -2;
+sun.shadow.camera.near = 1;  sun.shadow.camera.far = 20;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xbcd4ff, 0.3);
+fill.position.set(-4, 3, -3);
+scene.add(fill);
+
+// ---------- ground & stage ring ----------
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(9, 48),
+  new THREE.MeshStandardMaterial({ color: 0xdff0e4, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(1.25, 1.42, 48),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.005;
+scene.add(ring);
+
+// ---------- floating background doodads ----------
+const bgShapes = [];
+{
+  const geos = [
+    new THREE.TorusGeometry(0.3, 0.12, 12, 24),
+    new THREE.IcosahedronGeometry(0.32, 0),
+    new THREE.SphereGeometry(0.28, 16, 12),
+    new THREE.ConeGeometry(0.26, 0.5, 16),
+    new THREE.BoxGeometry(0.4, 0.4, 0.4),
+    new THREE.TorusKnotGeometry(0.22, 0.08, 48, 8)
+  ];
+  const cols = [0xffb3c6, 0xffd6a5, 0xfdffb3, 0xcaffbf, 0x9bf6ff, 0xbdb2ff];
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(geos[i], new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.9 }));
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const r = 3.6 + (i % 3) * 0.7;
+    m.position.set(Math.sin(a) * r, 1.2 + (i % 4) * 0.55, Math.cos(a) * r - 1.2);
+    m.userData = { baseY: m.position.y, sp: 0.4 + Math.random() * 0.5, ph: Math.random() * 6.28 };
+    scene.add(m);
+    bgShapes.push(m);
+  }
+}
+
+// ---------- materials ----------
+const MAT = {
+  skin:    new THREE.MeshStandardMaterial({ color: 0xf2b98d, roughness: 0.7 }),
+  shirt:   new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.85 }),
+  pants:   new THREE.MeshStandardMaterial({ color: 0x2e86de, roughness: 0.9 }),
+  hair:    new THREE.MeshStandardMaterial({ color: 0x5b3a29, roughness: 0.8 }),
+  hat:     new THREE.MeshStandardMaterial({ color: 0xe74c3c, roughness: 0.8 }),
+  shoe:    new THREE.MeshStandardMaterial({ color: 0x3b3b46, roughness: 0.6 }),
+  eye:     new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.25 }),
+  blush:   new THREE.MeshStandardMaterial({ color: 0xff9aa2, roughness: 0.9, transparent: true, opacity: 0.85 }),
+  smile:   new THREE.MeshStandardMaterial({ color: 0x8c5a4a, roughness: 0.6 }),
+  wood:    new THREE.MeshStandardMaterial({ color: 0x9c6b3f, roughness: 0.8 }),
+  gold:    new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.5, metalness: 0.4 }),
+  cushion: new THREE.MeshStandardMaterial({ color: 0xffc9de, roughness: 0.95 })
+};
+
+// ---------- small helpers ----------
+function mesh(geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+// cylinder whose top sits at the origin, hanging down (for limbs)
+function limb(rTop, rBot, len, mat) {
+  const g = new THREE.CylinderGeometry(rTop, rBot, len, 12);
+  g.translate(0, -len / 2, 0);
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true;
+  return m;
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+/* ============================================================
+   THE PERSON  (all meshes, no external models)
+   ============================================================ */
+const person = new THREE.Group();
+scene.add(person);
+
+const HIP_Y = 0.89;
+const hips = new THREE.Group();
+hips.position.y = HIP_Y;
+person.add(hips);
+
+// pelvis (covered by pants)
+const pelvis = mesh(new THREE.SphereGeometry(1, 20, 16), MAT.pants, 0, 0.02, 0);
+pelvis.scale.set(0.23, 0.17, 0.19);
+hips.add(pelvis);
+
+// spine / torso
+const spine = new THREE.Group();
+spine.position.y = 0.06;
+hips.add(spine);
+
+const chest = mesh(new THREE.SphereGeometry(1, 24, 18), MAT.shirt, 0, 0.33, 0);
+chest.scale.set(0.24, 0.30, 0.19);
+spine.add(chest);
+
+// chest (femme body shape) — scales with the sex control
+const chestBalls = [];
+for (const s of [1, -1]) {
+  const b = mesh(new THREE.SphereGeometry(0.085, 16, 12), MAT.shirt, s * 0.09, 0.28, 0.15);
+  spine.add(b);
+  chestBalls.push(b);
+}
+
+// neck
+spine.add(mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 12), MAT.skin, 0, 0.62, 0));
+
+// head + face
+const head = new THREE.Group();
+head.position.y = 0.72;
+spine.add(head);
+
+const headMesh = mesh(new THREE.SphereGeometry(0.17, 28, 22), MAT.skin, 0, 0, 0);
+headMesh.scale.set(1, 1.08, 0.98);
+head.add(headMesh);
+
+const eyeL = mesh(new THREE.SphereGeometry(0.023, 12, 10), MAT.eye, 0.065, 0.03, 0.145);
+const eyeR = mesh(new THREE.SphereGeometry(0.023, 12, 10), MAT.eye, -0.065, 0.03, 0.145);
+head.add(eyeL, eyeR);
+
+const smile = new THREE.Mesh(
+  new THREE.TorusGeometry(0.045, 0.011, 8, 20, Math.PI * 0.8),
+  MAT.smile
+);
+smile.position.set(0, -0.02, 0.152);
+smile.rotation.z = Math.PI * 1.1;
+head.add(smile);
+
+for (const s of [1, -1]) {
+  const blush = mesh(new THREE.SphereGeometry(0.028, 12, 10), MAT.blush, s * 0.105, -0.035, 0.125);
+  blush.scale.set(1, 0.65, 0.4);
+  blush.castShadow = false;
+  head.add(blush);
+}
+
+// ---------- arms ----------
+function buildArm(side) { // side: +1 = left (+x), -1 = right
+  const shoulder = new THREE.Group();
+  spine.add(shoulder);
+
+  shoulder.add(limb(0.055, 0.05, 0.34, MAT.skin));            // upper arm
+  const sleeve = limb(0.075, 0.07, 0.17, MAT.shirt);          // t-shirt sleeve
+  sleeve.position.y = 0.02;
+  shoulder.add(sleeve);
+
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.34;
+  shoulder.add(elbow);
+  elbow.add(mesh(new THREE.SphereGeometry(0.058, 14, 12), MAT.skin));
+  elbow.add(limb(0.05, 0.045, 0.30, MAT.skin));               // forearm
+  elbow.add(mesh(new THREE.SphereGeometry(0.065, 14, 12), MAT.skin, 0, -0.33, 0)); // hand
+
+  return { shoulder, elbow };
+}
+const armL = buildArm(1);
+const armR = buildArm(-1);
+
+// ---------- legs ----------
+function buildLeg(side) {
+  const hip = new THREE.Group();
+  hips.add(hip);
+
+  hip.add(limb(0.078, 0.07, 0.42, MAT.pants));                // thigh (pants)
+
+  const knee = new THREE.Group();
+  knee.position.y = -0.42;
+  hip.add(knee);
+  knee.add(mesh(new THREE.SphereGeometry(0.068, 14, 12), MAT.pants));
+  knee.add(limb(0.062, 0.055, 0.40, MAT.pants));              // shin (pants)
+
+  const foot = mesh(new THREE.BoxGeometry(0.115, 0.07, 0.23), MAT.shoe, 0, -0.435, 0.05);
+  knee.add(foot);
+
+  return { hip, knee };
+}
+const legL = buildLeg(1);
+const legR = buildLeg(-1);
+
+// ---------- cushion (appears for the sit pose) ----------
+const cushion = mesh(new THREE.SphereGeometry(0.34, 20, 14), MAT.cushion, 0, 0.21, 0.05);
+cushion.scale.set(1, 0.5, 1);
+cushion.visible = false;
+person.add(cushion);
+let cushionS = 0;
+
+/* ============================================================
+   HAIRSTYLES — 8 styles, each its own mesh group, swapped by control
+   ============================================================ */
+const HAIR_NAMES = ['Buzz', 'Bowl', 'Spiky', 'Pony', 'Buns', 'Long', 'Afro', 'Mohawk'];
+const hairStyles = [];
+
+function cap(r, theta, y = 0.01, z = -0.005) {
+  const m = mesh(new THREE.SphereGeometry(r, 24, 16, 0, Math.PI * 2, 0, Math.PI * theta), MAT.hair, 0, y, z);
+  return m;
+}
+{ // 0 — Buzz
+  const g = new THREE.Group();
+  g.add(cap(0.178, 0.55));
+  hairStyles.push(g);
+}
+{ // 1 — Bowl
+  const g = new THREE.Group();
+  const m = cap(0.19, 0.62, 0.0, -0.01);
+  m.scale.set(1.02, 1.05, 1.02);
+  g.add(m);
+  hairStyles.push(g);
+}
+{ // 2 — Spiky
+  const g = new THREE.Group();
+  g.add(cap(0.176, 0.5));
+  const coneGeo = new THREE.ConeGeometry(0.045, 0.16, 10);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const c = mesh(coneGeo, MAT.hair, Math.cos(a) * 0.095, 0.135, Math.sin(a) * 0.095);
+    c.rotation.z = -Math.cos(a) * 0.6;
+    c.rotation.x = Math.sin(a) * 0.6;
+    g.add(c);
+  }
+  g.add(mesh(new THREE.ConeGeometry(0.05, 0.19, 10), MAT.hair, 0, 0.17, 0));
+  hairStyles.push(g);
+}
+{ // 3 — Ponytail
+  const g = new THREE.Group();
+  g.add(cap(0.178, 0.55));
+  g.add(mesh(new THREE.SphereGeometry(0.05, 12, 10), MAT.hair, 0, 0.10, -0.16));
+  const tail = limb(0.045, 0.018, 0.38, MAT.hair);
+  const tailG = new THREE.Group();
+  tailG.position.set(0, 0.08, -0.17);
+  tailG.rotation.x = 0.45;
+  tailG.add(tail);
+  g.add(tailG);
+  hairStyles.push(g);
+}
+{ // 4 — Buns
+  const g = new THREE.Group();
+  g.add(cap(0.178, 0.55));
+  g.add(mesh(new THREE.SphereGeometry(0.075, 14, 12), MAT.hair, 0.13, 0.14, -0.02));
+  g.add(mesh(new THREE.SphereGeometry(0.075, 14, 12), MAT.hair, -0.13, 0.14, -0.02));
+  hairStyles.push(g);
+}
+{ // 5 — Long
+  const g = new THREE.Group();
+  g.add(cap(0.178, 0.58));
+  const back = mesh(new THREE.SphereGeometry(1, 18, 14), MAT.hair, 0, -0.10, -0.12);
+  back.scale.set(0.16, 0.26, 0.10);
+  g.add(back);
+  for (const s of [1, -1]) {
+    const strand = mesh(new THREE.SphereGeometry(1, 12, 10), MAT.hair, s * 0.145, -0.06, 0.02);
+    strand.scale.set(0.05, 0.14, 0.05);
+    g.add(strand);
+  }
+  hairStyles.push(g);
+}
+{ // 6 — Afro
+  const g = new THREE.Group();
+  const m = mesh(new THREE.SphereGeometry(0.27, 20, 16), MAT.hair, 0, 0.06, -0.04);
+  m.scale.set(1, 0.95, 1);
+  g.add(m);
+  hairStyles.push(g);
+}
+{ // 7 — Mohawk
+  const g = new THREE.Group();
+  const strip = mesh(new THREE.BoxGeometry(0.05, 0.15, 0.34), MAT.hair, 0, 0.16, -0.02);
+  strip.rotation.x = -0.08;
+  g.add(strip);
+  hairStyles.push(g);
+}
+hairStyles.forEach((hs, i) => { hs.visible = i === 0; head.add(hs); });
+let hairIndex = 0;
+
+/* ============================================================
+   HAT — beanie with pom-pom, toggleable
+   ============================================================ */
+const hat = new THREE.Group();
+{
+  const c = mesh(new THREE.SphereGeometry(0.19, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), MAT.hat, 0, 0.02, 0);
+  hat.add(c);
+  const band = mesh(new THREE.TorusGeometry(0.183, 0.035, 10, 24), MAT.hat, 0, 0.035, 0);
+  band.rotation.x = Math.PI / 2;
+  hat.add(band);
+  hat.add(mesh(new THREE.SphereGeometry(0.055, 12, 10), MAT.hat, 0, 0.22, 0));
+}
+hat.visible = false;
+head.add(hat);
+
+/* ============================================================
+   NAME PLAQUE — canvas texture, redrawn as you type
+   ============================================================ */
+const plaqueCanvas = document.createElement('canvas');
+plaqueCanvas.width = 512;
+plaqueCanvas.height = 256;
+const pctx = plaqueCanvas.getContext('2d');
+const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+plaqueTex.anisotropy = 4;
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawPlaque(name) {
+  const c = pctx;
+  c.clearRect(0, 0, 512, 256);
+  c.fillStyle = '#fff8ea';
+  c.fillRect(0, 0, 512, 256);
+  c.strokeStyle = '#e0a43e'; c.lineWidth = 14;
+  roundRect(c, 10, 10, 492, 236, 26); c.stroke();
+  c.strokeStyle = '#f6d492'; c.lineWidth = 4;
+  roundRect(c, 26, 26, 460, 204, 18); c.stroke();
+
+  c.textAlign = 'center';
+  c.fillStyle = '#c07a2c';
+  c.font = 'italic 30px Georgia, serif';
+  c.fillText('hello, my name is', 256, 92);
+
+  let size = 74;
+  c.font = 'bold ' + size + 'px "Comic Sans MS", "Segoe UI", sans-serif';
+  const txt = (name || '').trim() || '…';
+  while (c.measureText(txt).width > 420 && size > 26) {
+    size -= 4;
+    c.font = 'bold ' + size + 'px "Comic Sans MS", "Segoe UI", sans-serif';
+  }
+  c.fillStyle = '#4a3524';
+  c.fillText(txt, 256, 180);
+
+  c.fillStyle = '#e0a43e';
+  c.font = '26px serif';
+  c.fillText('✦', 62, 212);
+  c.fillText('✦', 450, 212);
+
+  plaqueTex.needsUpdate = true;
+}
+
+const plaque = new THREE.Group();
+plaque.position.set(0, 0, 0.95);
+scene.add(plaque);
+{
+  const post = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.55, 12), MAT.wood, 0, 0.275, 0);
+  plaque.add(post);
+  plaque.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 16), MAT.wood, 0, 0.025, 0));
+
+  const board = new THREE.Group();
+  board.position.y = 0.62;
+  board.rotation.x = -0.5;
+  plaque.add(board);
+
+  const frontMat = new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.6 });
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.74, 0.38, 0.045),
+    [MAT.gold, MAT.gold, MAT.gold, MAT.gold, frontMat, MAT.gold]
+  );
+  box.castShadow = true;
+  board.add(box);
+}
+drawPlaque('Pip');
+
+/* ============================================================
+   CONFETTI — celebration particles
+   ============================================================ */
+const confetti = [];
+{
+  const geo = new THREE.PlaneGeometry(0.05, 0.07);
+  const cols = [0xff6b6b, 0xfeca57, 0x48dbfb, 0x1dd1a1, 0xff9ff3, 0x5f27cd, 0xffa502];
+  for (let i = 0; i < 120; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: cols[i % cols.length], side: THREE.DoubleSide
+    }));
+    m.visible = false;
+    scene.add(m);
+    confetti.push({
+      mesh: m,
+      vel: new THREE.Vector3(),
+      av: new THREE.Vector3(),
+      life: 0
+    });
+  }
+}
+function burstConfetti() {
+  for (const p of confetti) {
+    p.mesh.position.set(rand(-0.5, 0.5), rand(1.9, 2.6), rand(-0.5, 0.5));
+    p.vel.set(rand(-1.4, 1.4), rand(1.6, 3.6), rand(-1.4, 1.4));
+    p.av.set(rand(-8, 8), rand(-8, 8), rand(-8, 8));
+    p.life = rand(1.4, 2.3);
+    p.mesh.visible = true;
+  }
+}
+function updateConfetti(dt) {
+  for (const p of confetti) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    p.vel.y -= 4.5 * dt;
+    p.vel.x *= 0.995; p.vel.z *= 0.995;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.mesh.rotation.x += p.av.x * dt;
+    p.mesh.rotation.y += p.av.y * dt;
+    p.mesh.rotation.z += p.av.z * dt;
+    if (p.mesh.position.y < 0.03 || p.life <= 0) {
+      p.life = 0;
+      p.mesh.visible = false;
+    }
+  }
+}
+
+/* ============================================================
+   ORBIT CAMERA (custom, so Three.js stays a single script tag)
+   ============================================================ */
+const ctrl = {
+  theta: 0.45, phi: 1.18, radius: 3.6,
+  tTheta: 0.45, tPhi: 1.18, tRadius: 3.6,
+  target: new THREE.Vector3(0, 1.0, 0)
+};
+const pointers = new Map();
+let prevPinch = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  prevPinch = 0;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  if (pointers.size === 1) {
+    ctrl.tTheta -= (e.clientX - p.x) * 0.006;
+    ctrl.tPhi = clamp(ctrl.tPhi - (e.clientY - p.y) * 0.006, 0.2, 1.5);
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 2) {
+    const pts = [...pointers.values()];
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (prevPinch > 0) ctrl.tRadius = clamp(ctrl.tRadius * prevPinch / Math.max(d, 1), 1.8, 8);
+    prevPinch = d;
+  }
+});
+function endPointer(e) { pointers.delete(e.pointerId); prevPinch = 0; }
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  ctrl.tRadius = clamp(ctrl.tRadius * Math.exp(e.deltaY * 0.0012), 1.8, 8);
+}, { passive: false });
+
+function updateCamera() {
+  const k = 0.12;
+  ctrl.theta += (ctrl.tTheta - ctrl.theta) * k;
+  ctrl.phi += (ctrl.tPhi - ctrl.phi) * k;
+  ctrl.radius += (ctrl.tRadius - ctrl.radius) * k;
+  const sp = Math.sin(ctrl.phi), cp = Math.cos(ctrl.phi);
+  camera.position.set(
+    ctrl.target.x + ctrl.radius * sp * Math.sin(ctrl.theta),
+    ctrl.target.y + ctrl.radius * cp,
+    ctrl.target.z + ctrl.radius * sp * Math.cos(ctrl.theta)
+  );
+  camera.lookAt(ctrl.target);
+}
+
+/* ============================================================
+   STATE + UI
+   ============================================================ */
+const state = {
+  sex: 'femme',
+  height: 1,
+  shoulder: 0.5,
+  pose: 'stand'
+};
+
+// sex morph parameters (lerped every frame so the body smoothly changes)
+const SEX_TARGETS = {
+  femme: { shoulderMul: 0.92, hipMul: 1.18, chest: 1, headMul: 1.0 },
+  masc:  { shoulderMul: 1.14, hipMul: 0.94, chest: 0, headMul: 1.04 }
+};
+const g = { ...SEX_TARGETS.femme };
+
+const $ = id => document.getElementById(id);
+
+// ----- name -----
+$('name').addEventListener('input', e => drawPlaque(e.target.value));
+
+// ----- sex -----
+document.querySelectorAll('[data-sex]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.sex = btn.dataset.sex;
+    document.querySelectorAll('[data-sex]').forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
+
+// ----- sliders -----
+$('height').addEventListener('input', e => {
+  state.height = parseFloat(e.target.value);
+  $('hVal').textContent = Math.round(state.height * 100) + '%';
+});
+$('shoulder').addEventListener('input', e => {
+  state.shoulder = parseFloat(e.target.value);
+  const v = state.shoulder;
+  $('sVal').textContent = v < 0.33 ? 'narrow' : v < 0.66 ? 'medium' : 'broad';
+});
+
+// ----- swatch factory -----
+function makeSwatches(elId, colors, onPick) {
+  const el = $(elId);
+  colors.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'sw';
+    d.style.background = c;
+    d.title = c;
+    d.addEventListener('click', () => {
+      el.querySelectorAll('.sw').forEach(s => s.classList.remove('active'));
+      d.classList.add('active');
+      onPick(c);
+    });
+    el.appendChild(d);
+  });
+}
+function setSwatch(elId, index) {
+  const el = $(elId);
+  el.querySelectorAll('.sw').forEach((s, i) => s.classList.toggle('active', i === index));
+}
+
+const SKINS   = ['#ffd9b8', '#f2b98d', '#e09a6a', '#c88558', '#9c6238', '#6b4226', '#4a2d18'];
+const HAIRC   = ['#2f2b28', '#5b3a29', '#a5673f', '#e8c39e', '#d35400', '#bdc3c7', '#ff6b81', '#6c5ce7'];
+const SHIRTS  = ['#ff6b6b', '#feca57', '#48dbfb', '#1dd1a1', '#5f27cd', '#ff9ff3', '#f368e0', '#54a0ff'];
+const PANTS   = ['#2e86de', '#341f97', '#576574', '#222f3e', '#c8d6e5', '#ee5253', '#10ac84', '#e67e22'];
+const HATC    = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#ff9ff3'];
+
+makeSwatches('skinSw', SKINS, c => MAT.skin.color.set(c));
+makeSwatches('hairSw', HAIRC, c => MAT.hair.color.set(c));
+makeSwatches('shirtSw', SHIRTS, c => MAT.shirt.color.set(c));
+makeSwatches('pantsSw', PANTS, c => MAT.pants.color.set(c));
+makeSwatches('hatSw', HATC, c => MAT.hat.color.set(c));
+// highlight the swatch matching each material's default color
+setSwatch('skinSw', SKINS.indexOf('#f2b98d'));
+setSwatch('hairSw', HAIRC.indexOf('#5b3a29'));
+setSwatch('shirtSw', SHIRTS.indexOf('#ff6b6b'));
+setSwatch('pantsSw', PANTS.indexOf('#2e86de'));
+setSwatch('hatSw', HATC.indexOf('#e74c3c'));
+
+// ----- hair style buttons -----
+const hairBtnsEl = $('hairBtns');
+HAIR_NAMES.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.className = 'btn' + (i === 0 ? ' active' : '');
+  b.textContent = n;
+  b.addEventListener('click', () => setHair(i));
+  hairBtnsEl.appendChild(b);
+});
+function setHair(i) {
+  hairIndex = i;
+  hairStyles.forEach((g2, j) => g2.visible = j === i);
+  [...hairBtnsEl.children].forEach((b, j) => b.classList.toggle('active', j === i));
+}
+
+// ----- hat toggle -----
+$('hatOn').addEventListener('change', e => hat.visible = e.target.checked);
+
+// ----- pose buttons -----
+const POSE_DEFS = [
+  ['stand', '🧍 Stand'],
+  ['wave',  '👋 Wave'],
+  ['sit',   '🪑 Sit'],
+  ['dance', '💃 Dance']
+];
+const poseBtnsEl = $('poseBtns');
+POSE_DEFS.forEach(([id, label], i) => {
+  const b = document.createElement('button');
+  b.className = 'btn' + (i === 0 ? ' active' : '');
+  b.textContent = label;
+  b.addEventListener('click', () => setPose(id));
+  poseBtnsEl.appendChild(b);
+});
+function setPose(id) {
+  state.pose = id;
+  [...poseBtnsEl.children].forEach((b, j) => b.classList.toggle('active', POSE_DEFS[j][0] === id));
+}
+
+// ----- randomize + celebration -----
+let celebrateT = 0;
+let spinAngle = 0;
+
+$('randomize').addEventListener('click', () => {
+  // sex
+  state.sex = Math.random() < 0.5 ? 'femme' : 'masc';
+  document.querySelectorAll('[data-sex]').forEach(b =>
+    b.classList.toggle('active', b.dataset.sex === state.sex));
+
+  // sliders
+  state.height = parseFloat(rand(0.8, 1.2).toFixed(2));
+  $('height').value = state.height;
+  $('hVal').textContent = Math.round(state.height * 100) + '%';
+  state.shoulder = parseFloat(rand(0.05, 0.95).toFixed(2));
+  $('shoulder').value = state.shoulder;
+  $('sVal').textContent = state.shoulder < 0.33 ? 'narrow' : state.shoulder < 0.66 ? 'medium' : 'broad';
+
+  // colors
+  const si = Math.floor(Math.random() * SKINS.length);
+  MAT.skin.color.set(SKINS[si]); setSwatch('skinSw', si);
+  const hi = Math.floor(Math.random() * HAIRC.length);
+  MAT.hair.color.set(HAIRC[hi]); setSwatch('hairSw', hi);
+  const ci = Math.floor(Math.random() * SHIRTS.length);
+  MAT.shirt.color.set(SHIRTS[ci]); setSwatch('shirtSw', ci);
+  const pi = Math.floor(Math.random() * PANTS.length);
+  MAT.pants.color.set(PANTS[pi]); setSwatch('pantsSw', pi);
+
+  // hair style
+  setHair(Math.floor(Math.random() * HAIR_NAMES.length));
+
+  // hat
+  const hatOn = Math.random() < 0.65;
+  $('hatOn').checked = hatOn;
+  hat.visible = hatOn;
+  if (hatOn) {
+    const hi2 = Math.floor(Math.random() * HATC.length);
+    MAT.hat.color.set(HATC[hi2]); setSwatch('hatSw', hi2);
+  }
+
+  // pose
+  setPose(pick(POSE_DEFS)[0]);
+
+  // celebrate!
+  celebrateT = 1.8;
+  burstConfetti();
+  const btn = $('randomize');
+  btn.classList.remove('party');
+  void btn.offsetWidth;
+  btn.classList.add('party');
+});
+
+/* ============================================================
+   POSES — joint targets, smoothly blended; whole body changes
+   ============================================================ */
+// joint order: [x, y, z]
+const POSES = {
+  stand: {
+    shL: [0, 0, 0.15],  shR: [0, 0, -0.15],
+    elL: [-0.2, 0, 0],  elR: [-0.2, 0, 0],
+    hipL: [0, 0, 0],    hipR: [0, 0, 0],
+    kneeL: [0, 0, 0],   kneeR: [0, 0, 0],
+    spine: [0, 0, 0],   head: [0, 0, 0],
+    hipY: 0
+  },
+  wave: {
+    shL: [0, 0, 0.15],  shR: [-0.2, 0, -2.3],
+    elL: [-0.2, 0, 0],  elR: [-0.5, 0, -0.3],
+    hipL: [0, 0, 0],    hipR: [0, 0, 0],
+    kneeL: [0, 0, 0],   kneeR: [0, 0, 0],
+    spine: [0, 0, 0],   head: [0, 0, 0.1],
+    hipY: 0
+  },
+  sit: {
+    shL: [-0.55, 0, 0.12], shR: [-0.55, 0, -0.12],
+    elL: [-0.7, 0, 0],     elR: [-0.7, 0, 0],
+    hipL: [-1.45, 0, 0.1], hipR: [-1.45, 0, -0.1],
+    kneeL: [1.45, 0, 0],   kneeR: [1.45, 0, 0],
+    spine: [0.08, 0, 0],   head: [-0.05, 0, 0],
+    hipY: -0.35
+  },
+  dance: {
+    shL: [0, 0, 2.5],   shR: [0, 0, -2.5],
+    elL: [-0.6, 0, 0],  elR: [-0.6, 0, 0],
+    hipL: [0, 0, 0],    hipR: [0, 0, 0],
+    kneeL: [0.15, 0, 0], kneeR: [0.15, 0, 0],
+    spine: [0, 0, 0],   head: [0, 0, 0],
+    hipY: 0
+  }
+};
+
+// current (blended) joint state
+const cur = {};
+for (const k in POSES.stand) {
+  cur[k] = Array.isArray(POSES.stand[k]) ? [...POSES.stand[k]] : POSES.stand[k];
+}
+
+function poseTarget(t) {
+  const P = POSES[state.pose];
+  const tgt = {};
+  for (const k in P) tgt[k] = Array.isArray(P[k]) ? [...P[k]] : P[k];
+
+  if (state.pose === 'wave') {
+    tgt.shR[2] += Math.sin(t * 7) * 0.28;
+    tgt.elR[2] = Math.sin(t * 7) * 0.3;
+  }
+  if (state.pose === 'dance') {
+    tgt.shL[2] = 2.4 + Math.sin(t * 5) * 0.4;
+    tgt.shR[2] = -2.4 + Math.sin(t * 5 + Math.PI) * 0.4;
+    tgt.elL[0] = -0.5 + Math.sin(t * 5) * 0.25;
+    tgt.elR[0] = -0.5 + Math.sin(t * 5 + Math.PI) * 0.25;
+    tgt.spine[1] = Math.sin(t * 2.5) * 0.28;
+    tgt.spine[2] = Math.sin(t * 2.5) * 0.08;
+    tgt.head[2] = Math.sin(t * 2.5) * 0.15;
+    tgt.head[1] = Math.sin(t * 1.25) * 0.2;
+    tgt.hipL[0] = Math.sin(t * 5) * 0.3;
+    tgt.hipR[0] = Math.sin(t * 5 + Math.PI) * 0.3;
+    tgt.kneeL[0] = 0.2 + Math.max(0, Math.sin(t * 5)) * 0.25;
+    tgt.kneeR[0] = 0.2 + Math.max(0, Math.sin(t * 5 + Math.PI)) * 0.25;
+    tgt.hipY = Math.abs(Math.sin(t * 5)) * 0.05;
+  }
+  if (celebrateT > 0) {
+    // arms thrown up, waving frantically
+    tgt.shL = [0, 0, 2.9 + Math.sin(t * 12) * 0.2];
+    tgt.shR = [0, 0, -2.9 - Math.sin(t * 12) * 0.2];
+    tgt.elL = [-0.4, 0, 0];
+    tgt.elR = [-0.4, 0, 0];
+    tgt.head = [-0.15, 0, 0];
+  }
+  return tgt;
+}
+
+function updatePose(dt, t) {
+  const tgt = poseTarget(t);
+  const k = 1 - Math.exp(-dt * 7);
+  for (const key in tgt) {
+    if (Array.isArray(tgt[key])) {
+      for (let i = 0; i < 3; i++) cur[key][i] += (tgt[key][i] - cur[key][i]) * k;
+    } else {
+      cur[key] += (tgt[key] - cur[key]) * k;
+    }
+  }
+
+  armL.shoulder.rotation.set(cur.shL[0], cur.shL[1], cur.shL[2]);
+  armR.shoulder.rotation.set(cur.shR[0], cur.shR[1], cur.shR[2]);
+  armL.elbow.rotation.set(cur.elL[0], cur.elL[1], cur.elL[2]);
+  armR.elbow.rotation.set(cur.elR[0], cur.elR[1], cur.elR[2]);
+  legL.hip.rotation.set(cur.hipL[0], cur.hipL[1], cur.hipL[2]);
+  legR.hip.rotation.set(cur.hipR[0], cur.hipR[1], cur.hipR[2]);
+  legL.knee.rotation.set(cur.kneeL[0], cur.kneeL[1], cur.kneeL[2]);
+  legR.knee.rotation.set(cur.kneeR[0], cur.kneeR[1], cur.kneeR[2]);
+  spine.rotation.set(cur.spine[0], cur.spine[1], cur.spine[2]);
+  head.rotation.set(cur.head[0], cur.head[1], cur.head[2]);
+  hips.position.y = HIP_Y + cur.hipY;
+
+  // cushion fades/scales in for sitting
+  const cTarget = state.pose === 'sit' ? 1 : 0;
+  cushionS += (cTarget - cushionS) * k;
+  cushion.visible = cushionS > 0.02;
+  cushion.scale.set(cushionS, 0.5 * cushionS, cushionS);
+
+  // celebration hop + spin, or dance wobble, or settle
+  if (celebrateT > 0) {
+    celebrateT -= dt;
+    person.position.y = Math.abs(Math.sin(t * 9)) * 0.16;
+    spinAngle += dt * 10;
+    person.rotation.y = spinAngle;
+    if (celebrateT <= 0) person.position.y = 0;
+  } else {
+    person.position.y += (0 - person.position.y) * k;
+    const wobble = state.pose === 'dance' ? Math.sin(t * 2.5) * 0.18 : 0;
+    spinAngle += (wobble - spinAngle) * k * 0.6;
+    person.rotation.y = spinAngle;
+  }
+}
+
+/* ============================================================
+   BODY SHAPE — sex morph + shoulder slider + idle life
+   ============================================================ */
+let blinkTimer = 2.5;
+let blinkT = 0;
+
+function updateBody(dt, t) {
+  // smooth sex morph
+  const target = SEX_TARGETS[state.sex];
+  const k = 1 - Math.exp(-dt * 6);
+  for (const key in target) g[key] += (target[key] - g[key]) * k;
+
+  const sh = state.shoulder;
+  const shoulderX = 0.24 * (0.72 + 0.55 * sh) * g.shoulderMul;
+  armL.shoulder.position.set(shoulderX, 0.50, 0);
+  armR.shoulder.position.set(-shoulderX, 0.50, 0);
+
+  // chest width follows shoulder slider + sex
+  const breathe = 1 + Math.sin(t * 2.2) * 0.018;
+  chest.scale.set(
+    (0.20 + 0.09 * sh) * g.shoulderMul,
+    0.30 * breathe,
+    0.17 + 0.04 * sh
+  );
+
+  // hips / legs follow sex
+  pelvis.scale.set(0.23 * g.hipMul, 0.17, 0.19);
+  legL.hip.position.x = 0.105 * g.hipMul;
+  legR.hip.position.x = -0.105 * g.hipMul;
+
+  // chest (femme) morphs in/out
+  const cs = Math.max(0.001, g.chest);
+  chestBalls[0].scale.setScalar(cs);
+  chestBalls[1].scale.setScalar(cs);
+
+  head.scale.setScalar(g.headMul);
+
+  // blinking
+  blinkTimer -= dt;
+  if (blinkTimer <= 0) { blinkT = 0.13; blinkTimer = rand(2.2, 5); }
+  if (blinkT > 0) {
+    blinkT -= dt;
+    eyeL.scale.y = eyeR.scale.y = 0.15;
+  } else {
+    eyeL.scale.y = eyeR.scale.y = 1;
+  }
+
+  // subtle head idle on top of pose
+  head.rotation.y += Math.sin(t * 0.6) * 0.04;
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // height slider: scale from the feet so the figure stays on the ground
+  person.scale.setScalar(state.height);
+
+  updateCamera();
+  updatePose(dt, t);
+  updateBody(dt, t);
+  updateConfetti(dt);
+
+  // floating background doodads
+  for (const m of bgShapes) {
+    m.rotation.x += dt * 0.25;
+    m.rotation.y += dt * 0.35;
+    m.position.y = m.userData.baseY + Math.sin(t * m.userData.sp + m.userData.ph) * 0.18;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vesper OS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:#151038}
+button{font-family:inherit}
+
+/* ---------- boot screen ---------- */
+#boot{position:fixed;inset:0;z-index:20000;background:#0d081f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .6s ease}
+#boot.done{opacity:0;pointer-events:none}
+.bootlogo{font-size:44px;font-weight:700;color:#ffd9a0;text-shadow:0 0 30px rgba(255,150,60,.6)}
+.bootver{font-size:13px;color:#9a8fc0;letter-spacing:2px;text-transform:uppercase}
+#bar{width:320px;height:10px;border-radius:6px;background:#2a2350;overflow:hidden;margin-top:10px}
+#barfill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#ff9a3c,#ff5e8a);transition:width .12s linear}
+#bootstatus{font-size:13px;color:#8f84b8;height:18px}
+
+/* ---------- desktop / sunset wallpaper ---------- */
+#desktop{position:fixed;inset:0;opacity:0;transition:opacity .9s ease;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(255,196,96,.5), transparent 60%),
+    linear-gradient(to top,
+      #ff9e4d 0%,
+      #ff6f61 22%,
+      #d95ba0 42%,
+      #7a4fbf 62%,
+      #2c2260 82%,
+      #151038 100%);
+}
+#desktop.show{opacity:1}
+#stars{position:absolute;inset:0;pointer-events:none}
+.star{position:absolute;background:#fff;border-radius:50%;animation:tw linear infinite}
+@keyframes tw{50%{opacity:.15}}
+.sun{position:absolute;left:50%;bottom:110px;width:130px;height:130px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(circle at 50% 40%, #fff7d6, #ffd27a 55%, #ff9a3c);
+  box-shadow:0 0 90px 35px rgba(255,170,60,.55);pointer-events:none}
+.cloud{position:absolute;left:0;border-radius:999px;background:rgba(255,205,160,.18);filter:blur(10px);pointer-events:none;animation:drift linear infinite}
+@keyframes drift{from{transform:translateX(-20vw)}to{transform:translateX(115vw)}}
+.hill{position:absolute;bottom:-60px;border-radius:50%;background:linear-gradient(#2a1745,#170d2b);pointer-events:none}
+.hill.h1{left:-12%;width:75%;height:190px}
+.hill.h2{right:-18%;width:85%;height:230px}
+
+#osname{position:absolute;top:26px;left:34px;color:#fff;font-size:42px;font-weight:700;letter-spacing:1px;
+  text-shadow:0 2px 22px rgba(255,150,50,.85),0 1px 3px rgba(0,0,0,.4);pointer-events:none}
+#osname small{display:block;font-size:14px;font-weight:400;letter-spacing:3px;text-transform:uppercase;opacity:.85;margin-top:2px}
+
+#icons{position:absolute;top:140px;left:22px;display:flex;flex-direction:column;gap:10px}
+.icon{width:88px;padding:8px 4px;text-align:center;color:#fff;cursor:pointer;border-radius:10px;user-select:none;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.icon:hover{background:rgba(255,255,255,.16)}
+.icon .glyph{display:block;font-size:34px;line-height:1.2}
+.icon .lbl{display:block;font-size:12px;margin-top:2px}
+
+/* ---------- windows ---------- */
+#windows{position:absolute;inset:0 0 48px 0;pointer-events:none}
+.win{position:absolute;display:flex;flex-direction:column;pointer-events:auto;background:rgba(28,18,54,.94);
+  border:1px solid rgba(255,255,255,.18);border-radius:10px;box-shadow:0 14px 44px rgba(0,0,0,.5);overflow:hidden}
+.win.active{border-color:rgba(255,190,110,.55);box-shadow:0 16px 50px rgba(0,0,0,.6)}
+.titlebar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.08);cursor:grab;user-select:none;touch-action:none}
+.titlebar:active{cursor:grabbing}
+.titlebar .tico{font-size:15px}
+.titlebar .t{flex:1;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.winbtn{width:24px;height:24px;border-radius:6px;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:13px;line-height:1;cursor:pointer}
+.winbtn:hover{background:rgba(255,255,255,.32)}
+.winbtn.close:hover{background:#e5484d}
+.winbody{flex:1;padding:10px;color:#eee;overflow:auto}
+
+/* ---------- taskbar ---------- */
+#taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;z-index:10000;display:flex;align-items:center;gap:8px;
+  padding:0 10px;background:rgba(18,10,38,.8);backdrop-filter:blur(8px);border-top:1px solid rgba(255,255,255,.15)}
+#startBtn{border:none;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:600;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#ff9a3c,#ff5e8a)}
+#startBtn:hover{filter:brightness(1.15)}
+#tasks{display:flex;gap:6px;overflow:hidden;flex:1}
+.task{border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;color:#fff;cursor:pointer;max-width:160px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,255,255,.14)}
+.task:hover{background:rgba(255,255,255,.26)}
+.task.min{opacity:.55;background:rgba(255,255,255,.07);border:1px dashed rgba(255,255,255,.35)}
+#clock{margin-left:auto;text-align:right;color:#ffe9c9;line-height:1.15;font-variant-numeric:tabular-nums}
+#clock .ct{display:block;font-size:15px;font-weight:600}
+#clock .cd{display:block;font-size:10.5px;opacity:.75}
+
+/* ---------- start menu ---------- */
+#startMenu{position:absolute;bottom:56px;left:10px;width:250px;z-index:10001;display:none;padding:8px;
+  background:rgba(24,14,48,.95);border:1px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 16px 50px rgba(0,0,0,.55)}
+#startMenu.open{display:block}
+.mhead{padding:8px 10px 10px;color:#ffd9a0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:6px}
+.menuitem{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:#fff;font-size:14px;cursor:pointer}
+.menuitem:hover{background:rgba(255,255,255,.13)}
+.menuitem .mi{font-size:20px;width:24px;text-align:center}
+
+/* ---------- notepad ---------- */
+.notearea{width:100%;height:230px;resize:none;border-radius:8px;border:1px solid rgba(255,255,255,.2);
+  background:#160f2e;color:#f5eeff;font:14px/1.5 ui-monospace,Consolas,monospace;padding:10px;outline:none}
+.notearea:focus{border-color:rgba(255,190,110,.6)}
+.notehint{margin-top:6px;font-size:11.5px;color:#9a8fc0}
+
+/* ---------- calculator ---------- */
+.cdisp{background:#160f2e;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px 12px;
+  font-size:27px;text-align:right;color:#fff;min-height:48px;font-variant-numeric:tabular-nums;overflow:hidden}
+.csub{min-height:18px;text-align:right;font-size:12.5px;color:#ffb347;margin:3px 2px}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.cgrid button{height:42px;border:none;border-radius:8px;background:#463a78;color:#fff;font-size:16px;cursor:pointer}
+.cgrid button:hover{background:#5a4c96}
+.cgrid button:active{transform:translateY(1px)}
+.cgrid .op{background:#7a4fbf}
+.cgrid .op:hover{background:#8f61d6}
+.cgrid .danger{background:#a83a4a}
+.cgrid .danger:hover{background:#c04556}
+.cgrid .eq{background:#2e9e5b;grid-row:span 2}
+.cgrid .eq:hover{background:#37b96c}
+.cgrid .zero{grid-column:span 2}
+.cgraph{margin-top:12px;border-top:1px solid rgba(255,255,255,.14);padding-top:10px}
+.cgraph label{display:block;font-size:12.5px;color:#c9bfe8;margin-bottom:5px}
+.cgraphrow{display:flex;gap:6px}
+.cfin{flex:1;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#160f2e;color:#fff;
+  padding:7px 9px;font:13px ui-monospace,Consolas,monospace;outline:none}
+.cfin:focus{border-color:rgba(255,190,110,.6)}
+.cfbtn{border:none;border-radius:8px;background:#ff9a3c;color:#241236;font-weight:700;padding:7px 12px;cursor:pointer}
+.cfbtn:hover{filter:brightness(1.12)}
+.cfcv{display:block;margin-top:9px;border-radius:8px;border:1px solid rgba(255,255,255,.18)}
+.cferr{min-height:16px;margin-top:4px;font-size:11.5px;color:#ff8f8f}
+
+/* ---------- files ---------- */
+.flist{display:flex;flex-direction:column;gap:4px}
+.frow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;color:#eee;font-size:14px}
+.frow:hover{background:rgba(255,255,255,.08)}
+.frow.sel{background:rgba(255,170,80,.22);outline:1px solid rgba(255,190,110,.5)}
+.frow .fi{font-size:20px}
+.frow .fn{flex:1}
+.frow .fs{font-size:12px;color:#9a8fc0}
+.fbar{margin-top:10px;display:flex;gap:8px}
+.ftrash{border:none;border-radius:8px;background:#a83a4a;color:#fff;padding:8px 14px;font-size:13.5px;cursor:pointer}
+.ftrash:hover:not(:disabled){background:#c04556}
+.ftrash:disabled{opacity:.45;cursor:default}
+.fstatus{margin-top:8px;font-size:12px;color:#9a8fc0;min-height:16px}
+
+/* ---------- games ---------- */
+.hud{font-size:12.5px;color:#ffd9a0;min-height:20px;margin-bottom:6px}
+.gcv{display:block;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#160f2e;touch-action:none}
+.btnrow{margin-top:8px;display:flex;gap:8px}
+.gbtn{border:none;border-radius:8px;background:#463a78;color:#fff;padding:7px 14px;font-size:13px;cursor:pointer}
+.gbtn:hover{background:#5a4c96}
+.mgrid{display:grid;grid-template-columns:repeat(4,64px);gap:7px;justify-content:center}
+.card{width:64px;height:64px;border-radius:10px;background:#463a78;border:1px solid rgba(255,255,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:30px;color:#c9bfe8;cursor:pointer;user-select:none}
+.card:hover{background:#5a4c96}
+.card.flipped{background:#fff3e0;color:#241236}
+.card.done{background:#2e9e5b;border-color:#7CFC9A;cursor:default}
+</style>
+</head><body>
+
+<div id="boot">
+  <div class="bootlogo">🌆 Vesper OS</div>
+  <div class="bootver">sunset edition · v1.0</div>
+  <div id="bar"><div id="barfill"></div></div>
+  <div id="bootstatus">Starting…</div>
+</div>
+
+<div id="desktop">
+  <div id="stars"></div>
+  <div class="sun"></div>
+  <div class="cloud" style="top:16%;width:230px;height:46px;animation-duration:95s;animation-delay:-30s"></div>
+  <div class="cloud" style="top:29%;width:160px;height:34px;animation-duration:70s;animation-delay:-55s"></div>
+  <div class="cloud" style="top:10%;width:290px;height:52px;animation-duration:120s;animation-delay:-90s"></div>
+  <div class="hill h1"></div>
+  <div class="hill h2"></div>
+  <div id="osname">Vesper OS<small>sunset edition</small></div>
+  <div id="icons"></div>
+  <div id="windows"></div>
+  <div id="startMenu"></div>
+  <div id="taskbar">
+    <button id="startBtn">🌆 Start</button>
+    <div id="tasks"></div>
+    <div id="clock"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ================= boot sequence ================= */
+const bootEl = document.getElementById("boot");
+const fillEl = document.getElementById("barfill");
+const statusEl = document.getElementById("bootstatus");
+const bootMsgs = [
+  [0,  "Starting Vesper OS…"],
+  [18, "Loading kernel…"],
+  [38, "Mounting filesystem…"],
+  [58, "Starting window manager…"],
+  [78, "Painting the sunset…"],
+  [92, "Almost ready…"]
+];
+let bootP = 0;
+const bootTimer = setInterval(() => {
+  bootP = Math.min(100, bootP + 1 + Math.random() * 3);
+  fillEl.style.width = bootP + "%";
+  let msg = bootMsgs[0][1];
+  for (const [t, s] of bootMsgs) if (bootP >= t) msg = s;
+  statusEl.textContent = msg;
+  if (bootP >= 100) {
+    clearInterval(bootTimer);
+    statusEl.textContent = "Welcome";
+    setTimeout(() => {
+      bootEl.classList.add("done");
+      document.getElementById("desktop").classList.add("show");
+      setTimeout(() => { bootEl.style.display = "none"; }, 700);
+    }, 350);
+  }
+}, 45);
+
+/* ================= clock ================= */
+const clockEl = document.getElementById("clock");
+function tickClock() {
+  const d = new Date();
+  const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const dt = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  clockEl.innerHTML = '<span class="ct">' + t + '</span><span class="cd">' + dt + "</span>";
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+/* ================= stars ================= */
+const starsEl = document.getElementById("stars");
+for (let i = 0; i < 70; i++) {
+  const s = document.createElement("span");
+  s.className = "star";
+  s.style.left = Math.random() * 100 + "%";
+  s.style.top = Math.random() * 45 + "%";
+  const sz = Math.random() * 1.7 + 0.8;
+  s.style.width = s.style.height = sz + "px";
+  s.style.animationDuration = (2 + Math.random() * 4) + "s";
+  s.style.animationDelay = (Math.random() * 4) + "s";
+  starsEl.appendChild(s);
+}
+
+/* ================= window manager ================= */
+const openWins = {};
+let activeWin = null;
+let zTop = 10;
+let cascade = 0;
+
+function focusWin(w) {
+  if (!w) return;
+  activeWin = w;
+  w.el.style.zIndex = ++zTop;
+  document.querySelectorAll(".win").forEach(el => el.classList.toggle("active", el === w.el));
+}
+
+function minimizeWin(w) {
+  w.minimized = true;
+  w.el.style.display = "none";
+  w.btn.classList.add("min");
+  if (w.onHide) w.onHide();
+  if (activeWin === w) activeWin = null;
+}
+
+function restoreWin(w) {
+  w.minimized = false;
+  w.el.style.display = "flex";
+  w.btn.classList.remove("min");
+  focusWin(w);
+  if (w.onShow) w.onShow();
+}
+
+function closeWin(w) {
+  if (w.cleanup) w.cleanup();
+  w.el.remove();
+  w.btn.remove();
+  delete openWins[w.id];
+  if (activeWin === w) activeWin = null;
+}
+
+function makeDraggable(el, tb) {
+  tb.addEventListener("pointerdown", e => {
+    if (e.target.closest(".winbtn")) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    const ol = el.offsetLeft, ot = el.offsetTop;
+    tb.setPointerCapture(e.pointerId);
+    const move = ev => {
+      let nl = ol + ev.clientX - sx;
+      let nt = ot + ev.clientY - sy;
+      nl = Math.max(-el.offsetWidth + 80, Math.min(nl, window.innerWidth - 80));
+      nt = Math.max(0, Math.min(nt, window.innerHeight - 90));
+      el.style.left = nl + "px";
+      el.style.top = nt + "px";
+    };
+    const up = () => {
+      tb.removeEventListener("pointermove", move);
+      tb.removeEventListener("pointerup", up);
+      tb.removeEventListener("pointercancel", up);
+    };
+    tb.addEventListener("pointermove", move);
+    tb.addEventListener("pointerup", up);
+    tb.addEventListener("pointercancel", up);
+  });
+}
+
+function openApp(id) {
+  closeStartMenu();
+  const app = APPS[id];
+  if (openWins[id]) {
+    const w = openWins[id];
+    if (w.minimized) restoreWin(w); else focusWin(w);
+    return;
+  }
+  const el = document.createElement("div");
+  el.className = "win";
+  el.style.width = app.w + "px";
+  el.style.height = app.h + "px";
+  el.style.left = (90 + (cascade * 36) % 260) + "px";
+  el.style.top = (56 + (cascade * 30) % 150) + "px";
+  cascade++;
+
+  const tb = document.createElement("div");
+  tb.className = "titlebar";
+  const tico = document.createElement("span"); tico.className = "tico"; tico.textContent = app.icon;
+  const tt = document.createElement("span"); tt.className = "t"; tt.textContent = app.title;
+  const bmin = document.createElement("button"); bmin.className = "winbtn"; bmin.textContent = "–"; bmin.title = "Minimize";
+  const bclose = document.createElement("button"); bclose.className = "winbtn close"; bclose.textContent = "✕"; bclose.title = "Close";
+  tb.append(tico, tt, bmin, bclose);
+
+  const body = document.createElement("div");
+  body.className = "winbody";
+  el.append(tb, body);
+  document.getElementById("windows").appendChild(el);
+
+  const task = document.createElement("button");
+  task.className = "task";
+  task.textContent = app.icon + " " + app.title;
+  document.getElementById("tasks").appendChild(task);
+
+  const w = { id, el, btn: task, minimized: false, cleanup: null, _key: null, onHide: null, onShow: null };
+  openWins[id] = w;
+
+  task.addEventListener("click", () => { if (w.minimized) restoreWin(w); else minimizeWin(w); });
+  bmin.addEventListener("click", e => { e.stopPropagation(); minimizeWin(w); });
+  bclose.addEventListener("click", e => { e.stopPropagation(); closeWin(w); });
+  el.addEventListener("pointerdown", () => focusWin(w));
+  makeDraggable(el, tb);
+
+  app.build(body, w);
+  focusWin(w);
+}
+
+/* route keys to the active window's game */
+document.addEventListener("keydown", e => {
+  if (!activeWin || activeWin.minimized || !activeWin._key) return;
+  const k = e.key;
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," ","Enter","w","a","s","d","W","A","S","D"].includes(k)) {
+    e.preventDefault();
+    activeWin._key(e);
+  }
+});
+
+/* ================= app: Notepad (persists via localStorage) ================= */
+function buildNotepad(body) {
+  body.innerHTML = "";
+  const ta = document.createElement("textarea");
+  ta.className = "notearea";
+  ta.placeholder = "Type here… your text is autosaved.";
+  try { ta.value = localStorage.getItem("vesper.notepad") || ""; } catch (e) { ta.value = ""; }
+  ta.addEventListener("input", () => {
+    try { localStorage.setItem("vesper.notepad", ta.value); } catch (e) {}
+  });
+  const hint = document.createElement("div");
+  hint.className = "notehint";
+  hint.textContent = "Autosaves as you type — close and reopen this window to verify.";
+  body.append(ta, hint);
+  ta.focus();
+}
+
+/* ================= app: Calculator + function grapher ================= */
+function fmtNum(n) {
+  if (!isFinite(n)) return "Error";
+  return String(Math.round(n * 1e10) / 1e10);
+}
+function compute(a, b, op) {
+  switch (op) {
+    case "+": return a + b;
+    case "−": return a - b;
+    case "×": return a * b;
+    case "÷": return b === 0 ? Infinity : a / b;
+  }
+  return b;
+}
+
+function parseFunction(src) {
+  src = String(src).replace(/\s+/g, "");
+  if (!src) throw new Error("Empty expression");
+  let i = 0;
+  const FUNCS = {
+    sin: Math.sin, cos: Math.cos, tan: Math.tan,
+    asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sqrt: Math.sqrt, abs: Math.abs, log: Math.log10, ln: Math.log,
+    exp: Math.exp, floor: Math.floor, ceil: Math.ceil, round: Math.round, sign: Math.sign
+  };
+  const peek = () => src[i];
+  function expr() {
+    let n = term();
+    while (peek() === "+" || peek() === "-") {
+      const op = src[i++];
+      n = { t: op, l: n, r: term() };
+    }
+    return n;
+  }
+  function term() {
+    let n = unary();
+    for (;;) {
+      const c = peek();
+      if (c === "*" || c === "/") { i++; n = { t: c, l: n, r: unary() }; }
+      else if (c !== undefined && (c === "x" || c === "X" || c === "(" || /[0-9.]/.test(c) || /[a-z]/i.test(c))) {
+        n = { t: "*", l: n, r: unary() }; /* implicit multiplication: 2x, 3(x+1) */
+      } else break;
+    }
+    return n;
+  }
+  function unary() {
+    if (peek() === "-") { i++; return { t: "neg", a: unary() }; }
+    if (peek() === "+") { i++; return unary(); }
+    return power();
+  }
+  function power() {
+    const b = primary();
+    if (peek() === "^") { i++; return { t: "^", l: b, r: unary() }; }
+    return b;
+  }
+  function primary() {
+    const c = peek();
+    if (c === undefined) throw new Error("Unexpected end of expression");
+    if (c === "(") {
+      i++;
+      const n = expr();
+      if (peek() !== ")") throw new Error("Missing )");
+      i++;
+      return n;
+    }
+    if (/[0-9.]/.test(c)) {
+      const m = /^(\d+\.?\d*|\.\d+)/.exec(src.slice(i));
+      if (!m) throw new Error("Bad number");
+      i += m[0].length;
+      return { t: "num", v: parseFloat(m[0]) };
+    }
+    for (const name of Object.keys(FUNCS)) {
+      if (src.startsWith(name, i)) {
+        i += name.length;
+        if (peek() !== "(") throw new Error("Expected ( after " + name);
+        i++;
+        const a = expr();
+        if (peek() !== ")") throw new Error("Missing )");
+        i++;
+        return { t: "fn", f: FUNCS[name], a };
+      }
+    }
+    if (src.startsWith("pi", i)) { i += 2; return { t: "num", v: Math.PI }; }
+    if (src.startsWith("e", i)) { i++; return { t: "num", v: Math.E }; }
+    if (c === "x" || c === "X") { i++; return { t: "x" }; }
+    throw new Error('Unexpected "' + c + '"');
+  }
+  const ast = expr();
+  if (i < src.length) throw new Error('Unexpected "' + src.slice(i) + '"');
+  return compile(ast);
+}
+function compile(n) {
+  switch (n.t) {
+    case "num": { const v = n.v; return () => v; }
+    case "x": return x => x;
+    case "neg": { const a = compile(n.a); return x => -a(x); }
+    case "+": { const a = compile(n.l), b = compile(n.r); return x => a(x) + b(x); }
+    case "-": { const a = compile(n.l), b = compile(n.r); return x => a(x) - b(x); }
+    case "*": { const a = compile(n.l), b = compile(n.r); return x => a(x) * b(x); }
+    case "/": { const a = compile(n.l), b = compile(n.r); return x => a(x) / b(x); }
+    case "^": { const a = compile(n.l), b = compile(n.r); return x => Math.pow(a(x), b(x)); }
+    case "fn": { const a = compile(n.a), f = n.f; return x => f(a(x)); }
+  }
+  throw new Error("Bad node");
+}
+
+function niceStep(range, target) {
+  const raw = range / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 5, 10]) if (raw <= m * mag) return m * mag;
+  return 10 * mag;
+}
+function fmtTick(v) { return String(Math.round(v * 1000) / 1000); }
+
+function drawGraph(cv, fn) {
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = "#140d26";
+  ctx.fillRect(0, 0, W, H);
+  const xmin = -10, xmax = 10;
+  const ys = [];
+  for (let i = 0; i <= W; i++) {
+    const x = xmin + (xmax - xmin) * i / W;
+    let y = NaN;
+    try { y = fn(x); } catch (e) {}
+    ys.push(y);
+  }
+  const fin = ys.filter(v => isFinite(v));
+  if (!fin.length) {
+    ctx.fillStyle = "#ff8f8f";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("No finite values in this range", 12, H / 2);
+    return;
+  }
+  let ymin = Math.min.apply(null, fin), ymax = Math.max.apply(null, fin);
+  if (ymax - ymin < 1e-6) { ymin -= 1; ymax += 1; }
+  const pad = (ymax - ymin) * 0.12;
+  ymin -= pad; ymax += pad;
+  const X = x => (x - xmin) / (xmax - xmin) * W;
+  const Y = y => H - (y - ymin) / (ymax - ymin) * H;
+
+  /* grid */
+  const xs = niceStep(xmax - xmin, 8), ystep = niceStep(ymax - ymin, 6);
+  ctx.strokeStyle = "rgba(255,255,255,.08)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = Math.ceil(xmin / xs) * xs; x <= xmax; x += xs) { const px = X(x); ctx.moveTo(px, 0); ctx.lineTo(px, H); }
+  for (let y = Math.ceil(ymin / ystep) * ystep; y <= ymax; y += ystep) { const py = Y(y); ctx.moveTo(0, py); ctx.lineTo(W, py); }
+  ctx.stroke();
+
+  /* axes */
+  ctx.strokeStyle = "rgba(255,255,255,.8)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const y0 = Y(0);
+  if (y0 >= 0 && y0 <= H) { ctx.moveTo(0, y0); ctx.lineTo(W, y0); }
+  const x0 = X(0);
+  ctx.moveTo(x0, 0); ctx.lineTo(x0, H);
+  ctx.stroke();
+
+  /* tick labels */
+  ctx.fillStyle = "rgba(255,255,255,.65)";
+  ctx.font = "10px sans-serif";
+  for (let x = Math.ceil(xmin / xs) * xs; x <= xmax; x += xs) {
+    if (Math.abs(x) < 1e-9) continue;
+    ctx.fillText(fmtTick(x), X(x) + 2, Math.min(H - 4, Math.max(11, y0 + 12)));
+  }
+  for (let y = Math.ceil(ymin / ystep) * ystep; y <= ymax; y += ystep) {
+    if (Math.abs(y) < 1e-9) continue;
+    ctx.fillText(fmtTick(y), Math.min(W - 26, Math.max(2, x0 + 4)), Y(y) - 3);
+  }
+
+  /* curve */
+  ctx.strokeStyle = "#ffb347";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let pen = false;
+  const range = ymax - ymin;
+  for (let i = 0; i <= W; i++) {
+    const y = ys[i];
+    if (!isFinite(y)) { pen = false; continue; }
+    const py = Y(y);
+    if (py < -60 || py > H + 60) { pen = false; continue; }
+    if (!pen) { ctx.moveTo(i, py); pen = true; }
+    else {
+      const prev = ys[i - 1];
+      if (isFinite(prev) && Math.abs(y - prev) > range * 2) ctx.moveTo(i, py);
+      else ctx.lineTo(i, py);
+    }
+  }
+  ctx.stroke();
+}
+
+function buildCalc(body) {
+  body.innerHTML = "";
+  const disp = document.createElement("div"); disp.className = "cdisp"; disp.textContent = "0";
+  const sub = document.createElement("div"); sub.className = "csub";
+  const grid = document.createElement("div"); grid.className = "cgrid";
+  const st = { cur: "0", acc: null, op: null, fresh: true };
+
+  function show() {
+    disp.textContent = st.cur;
+    sub.textContent = st.op !== null ? fmtNum(st.acc) + " " + st.op : "";
+  }
+  function clearAll() { st.cur = "0"; st.acc = null; st.op = null; st.fresh = true; show(); }
+  function inputDigit(d) {
+    if (st.cur === "Error") clearAll();
+    if (st.fresh) { st.cur = (d === ".") ? "0." : d; st.fresh = false; }
+    else if (d === ".") { if (!st.cur.includes(".")) st.cur += "."; }
+    else st.cur = (st.cur === "0") ? d : st.cur + d;
+    show();
+  }
+  function setOp(o) {
+    if (st.cur === "Error") return;
+    const v = parseFloat(st.cur);
+    if (st.op !== null && !st.fresh) {
+      const r = compute(st.acc, v, st.op);
+      st.acc = r; st.cur = fmtNum(r);
+    } else st.acc = v;
+    st.op = o; st.fresh = true; show();
+  }
+  function equals() {
+    if (st.op === null || st.cur === "Error") return;
+    const r = compute(st.acc, parseFloat(st.cur), st.op);
+    st.cur = fmtNum(r); st.acc = r; st.op = null; st.fresh = true; show();
+  }
+  function backspace() {
+    if (st.fresh || st.cur === "Error") return;
+    st.cur = st.cur.slice(0, -1);
+    if (st.cur === "" || st.cur === "-") st.cur = "0";
+    show();
+  }
+
+  const keys = [
+    ["C", "danger", clearAll], ["⌫", "op", backspace], ["÷", "op", () => setOp("÷")], ["×", "op", () => setOp("×")],
+    ["7", "", () => inputDigit("7")], ["8", "", () => inputDigit("8")], ["9", "", () => inputDigit("9")], ["−", "op", () => setOp("−")],
+    ["4", "", () => inputDigit("4")], ["5", "", () => inputDigit("5")], ["6", "", () => inputDigit("6")], ["+", "op", () => setOp("+")],
+    ["1", "", () => inputDigit("1")], ["2", "", () => inputDigit("2")], ["3", "", () => inputDigit("3")], ["=", "eq", equals],
+    ["0", "zero", () => inputDigit("0")], [".", "", () => inputDigit(".")]
+  ];
+  for (const [label, cls, fn] of keys) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener("click", fn);
+    grid.appendChild(b);
+  }
+
+  /* grapher */
+  const gwrap = document.createElement("div"); gwrap.className = "cgraph";
+  const glab = document.createElement("label"); glab.textContent = "Graph f(x)  (try x^2, sin(x), 1/x, sqrt(x))";
+  const row = document.createElement("div"); row.className = "cgraphrow";
+  const inp = document.createElement("input"); inp.className = "cfin"; inp.value = "sin(x)"; inp.spellcheck = false;
+  const btn = document.createElement("button"); btn.className = "cfbtn"; btn.textContent = "Graph";
+  const cv = document.createElement("canvas"); cv.className = "cfcv"; cv.width = 300; cv.height = 170;
+  const err = document.createElement("div"); err.className = "cferr";
+  function plot() {
+    try {
+      drawGraph(cv, parseFunction(inp.value));
+      err.textContent = "";
+    } catch (e) {
+      err.textContent = e.message;
+    }
+  }
+  btn.addEventListener("click", plot);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") plot(); });
+  row.append(inp, btn);
+  gwrap.append(glab, row, cv, err);
+
+  body.append(disp, sub, grid, gwrap);
+  show();
+  plot();
+}
+
+/* ================= app: Files ================= */
+function buildFiles(body) {
+  body.innerHTML = "";
+  let files = [
+    { name: "readme.txt", icon: "📄", size: "2 KB" },
+    { name: "photo.jpg", icon: "🖼️", size: "1.4 MB" },
+    { name: "song.mp3", icon: "🎵", size: "4.6 MB" }
+  ];
+  let sel = "readme.txt";
+  let trashCount = 0;
+
+  const list = document.createElement("div"); list.className = "flist";
+  const bar = document.createElement("div"); bar.className = "fbar";
+  const trash = document.createElement("button"); trash.className = "ftrash";
+  const status = document.createElement("div"); status.className = "fstatus";
+
+  function render(msg) {
+    list.innerHTML = "";
+    files.forEach(f => {
+      const row = document.createElement("div");
+      row.className = "frow" + (f.name === sel ? " sel" : "");
+      const fi = document.createElement("span"); fi.className = "fi"; fi.textContent = f.icon;
+      const fn = document.createElement("span"); fn.className = "fn"; fn.textContent = f.name;
+      const fs = document.createElement("span"); fs.className = "fs"; fs.textContent = f.size;
+      row.append(fi, fn, fs);
+      row.addEventListener("click", () => { sel = f.name; render(); });
+      list.appendChild(row);
+    });
+    trash.textContent = "🗑 Trash (" + trashCount + ")";
+    trash.disabled = !sel;
+    const s = files.find(f => f.name === sel);
+    status.textContent = msg || (
+      files.length
+        ? files.length + " item" + (files.length === 1 ? "" : "s") + " — " + (s ? s.name + " selected" : "nothing selected")
+        : "Folder is empty"
+    );
+  }
+
+  trash.addEventListener("click", () => {
+    if (!sel) return;
+    const f = files.find(x => x.name === sel);
+    files = files.filter(x => x.name !== sel);
+    trashCount++;
+    sel = files.length ? files[0].name : null;
+    render(f.name + " moved to trash");
+  });
+
+  bar.appendChild(trash);
+  body.append(list, bar, status);
+  render();
+}
+
+/* ================= game 1: Snake ================= */
+function buildSnake(body, win) {
+  body.innerHTML = "";
+  const hud = document.createElement("div"); hud.className = "hud";
+  const cv = document.createElement("canvas"); cv.width = 300; cv.height = 300; cv.className = "gcv";
+  const btnRow = document.createElement("div"); btnRow.className = "btnrow";
+  const restart = document.createElement("button"); restart.className = "gbtn"; restart.textContent = "Restart";
+  const ctx = cv.getContext("2d");
+  const N = 15, CELL = 20;
+  let snake, dir, queue, food, score, over, started, timer = null;
+
+  function placeFood() {
+    let f;
+    do { f = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; }
+    while (snake.some(s => s[0] === f[0] && s[1] === f[1]));
+    food = f;
+  }
+  function reset() {
+    snake = [[7, 7], [6, 7], [5, 7]];
+    dir = { x: 1, y: 0 }; queue = []; score = 0; over = false; started = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    placeFood(); draw();
+    hud.textContent = "Press an arrow key (or WASD) to start";
+  }
+  function start() {
+    if (started || over) return;
+    started = true;
+    hud.textContent = "Score: 0";
+    timer = setInterval(tick, 110);
+  }
+  function tick() {
+    if (queue.length) {
+      const d = queue.shift();
+      if (!(d.x === -dir.x && d.y === -dir.y)) dir = d;
+    }
+    const h = [snake[0][0] + dir.x, snake[0][1] + dir.y];
+    if (h[0] < 0 || h[0] >= N || h[1] < 0 || h[1] >= N || snake.some(s => s[0] === h[0] && s[1] === h[1])) {
+      gameOver();
+      return;
+    }
+    snake.unshift(h);
+    if (h[0] === food[0] && h[1] === food[1]) { score++; hud.textContent = "Score: " + score; placeFood(); }
+    else snake.pop();
+    draw();
+  }
+  function gameOver() {
+    over = true;
+    if (timer) { clearInterval(timer); timer = null; }
+    draw();
+    hud.textContent = "Game over — score " + score + ". Press Enter or Restart.";
+  }
+  function draw() {
+    ctx.fillStyle = "#160f2e"; ctx.fillRect(0, 0, 300, 300);
+    ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 1;
+    for (let i = 1; i < N; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, 300);
+      ctx.moveTo(0, i * CELL); ctx.lineTo(300, i * CELL);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ff5e6c";
+    ctx.beginPath();
+    ctx.arc(food[0] * CELL + CELL / 2, food[1] * CELL + CELL / 2, CELL / 2 - 3, 0, 7);
+    ctx.fill();
+    snake.forEach((s, i) => {
+      ctx.fillStyle = i === 0 ? "#7CFC9A" : "#3ecf6a";
+      ctx.fillRect(s[0] * CELL + 1, s[1] * CELL + 1, CELL - 2, CELL - 2);
+    });
+    if (over) {
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, 300, 300);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+      ctx.font = "bold 20px sans-serif"; ctx.fillText("Game over", 150, 140);
+      ctx.font = "13px sans-serif"; ctx.fillText("Score " + score + " — press Enter", 150, 165);
+      ctx.textAlign = "left";
+    }
+  }
+  restart.addEventListener("click", reset);
+  cv.addEventListener("pointerdown", start);
+  win._key = e => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+    const d = map[k];
+    if (d) { start(); queue.push({ x: d[0], y: d[1] }); }
+    if (e.key === "Enter" && over) reset();
+  };
+  win.onHide = () => { if (timer) { clearInterval(timer); timer = null; } };
+  win.onShow = () => { if (started && !over && !timer) timer = setInterval(tick, 110); };
+  win.cleanup = () => { if (timer) clearInterval(timer); };
+  btnRow.appendChild(restart);
+  body.append(hud, cv, btnRow);
+  reset();
+}
+
+/* ================= game 2: Memory Match ================= */
+function buildMemory(body, win) {
+  body.innerHTML = "";
+  const EMOJI = ["🌙", "⭐", "🌊", "🔥", "🍊", "🎵", "🌸", "⚡"];
+  const hud = document.createElement("div"); hud.className = "hud";
+  const grid = document.createElement("div"); grid.className = "mgrid";
+  const btnRow = document.createElement("div"); btnRow.className = "btnrow";
+  const restart = document.createElement("button"); restart.className = "gbtn"; restart.textContent = "Restart";
+  let first = null, lock = false, moves = 0, matched = 0;
+
+  function build() {
+    grid.innerHTML = "";
+    first = null; lock = false; moves = 0; matched = 0;
+    hud.textContent = "Find all 8 pairs";
+    const deck = EMOJI.concat(EMOJI)
+      .map(v => ({ v, r: Math.random() }))
+      .sort((a, b) => a.r - b.r)
+      .map(o => o.v);
+    deck.forEach(v => {
+      const c = document.createElement("div");
+      c.className = "card"; c.textContent = "?"; c._v = v;
+      c.addEventListener("click", () => {
+        if (lock || c.classList.contains("flipped")) return;
+        c.classList.add("flipped"); c.textContent = v;
+        if (!first) { first = c; return; }
+        moves++;
+        hud.textContent = "Moves: " + moves;
+        if (first._v === v) {
+          first.classList.add("done"); c.classList.add("done");
+          matched += 2; first = null;
+          if (matched === 16) hud.textContent = "You win in " + moves + " moves! 🎉";
+        } else {
+          lock = true;
+          const a = first; first = null;
+          setTimeout(() => {
+            a.classList.remove("flipped"); c.classList.remove("flipped");
+            a.textContent = "?"; c.textContent = "?";
+            lock = false;
+          }, 750);
+        }
+      });
+      grid.appendChild(c);
+    });
+  }
+  restart.addEventListener("click", build);
+  btnRow.appendChild(restart);
+  body.append(hud, grid, btnRow);
+  build();
+}
+
+/* ================= game 3: Breakout ================= */
+function buildBreakout(body, win) {
+  body.innerHTML = "";
+  const hud = document.createElement("div"); hud.className = "hud";
+  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 240; cv.className = "gcv";
+  const btnRow = document.createElement("div"); btnRow.className = "btnrow";
+  const restart = document.createElement("button"); restart.className = "gbtn"; restart.textContent = "Restart";
+  const ctx = cv.getContext("2d");
+  const W = 320, H = 240;
+  const COLORS = ["#ff5e6c", "#ffb347", "#ffe66d", "#7CFC9A"];
+  let paddle, ball, bricks, score, lives, over, won, raf = null;
+
+  function reset() {
+    paddle = { x: W / 2 - 35, w: 70, h: 10, y: H - 16 };
+    ball = { x: W / 2, y: paddle.y - 8, r: 6, vx: 0, vy: 0, stuck: true };
+    bricks = [];
+    const cols = 8, rows = 4, bw = 34, bh = 13, gap = 4;
+    const offX = (W - (cols * bw + (cols - 1) * gap)) / 2, offY = 26;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++)
+        bricks.push({ x: offX + c * (bw + gap), y: offY + r * (bh + gap), w: bw, h: bh, color: COLORS[r] });
+    score = 0; lives = 3; over = false; won = false;
+    hud.textContent = "Move mouse to steer — click or press Space to launch";
+    loop();
+  }
+  function launch() {
+    if (ball.stuck && !over) {
+      ball.stuck = false;
+      ball.vx = (Math.random() < 0.5 ? -1 : 1) * 2.4;
+      ball.vy = -3.2;
+    }
+  }
+  cv.addEventListener("mousemove", e => {
+    const r = cv.getBoundingClientRect();
+    paddle.x = Math.max(0, Math.min(W - paddle.w, e.clientX - r.left - paddle.w / 2));
+  });
+  cv.addEventListener("pointerdown", launch);
+  win._key = e => {
+    if (e.key === " ") launch();
+    if (e.key === "Enter" && over) reset();
+  };
+  function loop() {
+    if (raf) cancelAnimationFrame(raf);
+    const step = () => {
+      if (!over) {
+        if (ball.stuck) {
+          ball.x = paddle.x + paddle.w / 2;
+          ball.y = paddle.y - ball.r - 1;
+        } else {
+          ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -1; }
+          if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx *= -1; }
+          if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -1; }
+          if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y + ball.r <= paddle.y + paddle.h + 8 &&
+              ball.x >= paddle.x - 4 && ball.x <= paddle.x + paddle.w + 4) {
+            ball.vy = -Math.abs(ball.vy);
+            ball.vx = ((ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2)) * 3;
+            ball.y = paddle.y - ball.r;
+          }
+          for (let i = 0; i < bricks.length; i++) {
+            const b = bricks[i];
+            if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w &&
+                ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+              bricks.splice(i, 1); score += 10;
+              const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+              if (Math.abs(ball.x - bcx) / b.w > Math.abs(ball.y - bcy) / b.h) ball.vx *= -1;
+              else ball.vy *= -1;
+              break;
+            }
+          }
+          if (!bricks.length) { won = true; over = true; hud.textContent = "You win! Score " + score + " 🎉"; }
+          if (ball.y > H + 20) {
+            lives--;
+            if (lives <= 0) { over = true; hud.textContent = "Game over — score " + score + ". Press Enter or Restart."; }
+            else {
+              ball.stuck = true;
+              hud.textContent = "Lives: " + lives + " — click or Space to launch";
+            }
+          }
+        }
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function draw() {
+    ctx.fillStyle = "#160f2e"; ctx.fillRect(0, 0, W, H);
+    bricks.forEach(b => { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); });
+    ctx.fillStyle = "#cfd6ff"; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "12px sans-serif";
+    ctx.fillText("Score " + score, 8, 14);
+    ctx.textAlign = "right"; ctx.fillText("Lives " + lives, W - 8, 14); ctx.textAlign = "left";
+    if (over) {
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(won ? "You win!" : "Game over", W / 2, 110);
+      ctx.font = "13px sans-serif";
+      ctx.fillText("Score " + score + " — press Enter", W / 2, 135);
+      ctx.textAlign = "left";
+    }
+  }
+  restart.addEventListener("click", reset);
+  win.onHide = () => { if (raf) { cancelAnimationFrame(raf); raf = null; } };
+  win.onShow = () => { if (!raf) loop(); };
+  win.cleanup = () => { if (raf) cancelAnimationFrame(raf); };
+  btnRow.appendChild(restart);
+  body.append(hud, cv, btnRow);
+  reset();
+}
+
+/* ================= app registry, start menu, desktop icons ================= */
+const APPS = {
+  notepad:  { title: "Notepad",       icon: "📝", w: 400, h: 340, build: buildNotepad },
+  calc:     { title: "Calculator",    icon: "🧮", w: 344, h: 566, build: buildCalc },
+  files:    { title: "Files",         icon: "🗂️", w: 360, h: 300, build: buildFiles },
+  snake:    { title: "Snake",         icon: "🐍", w: 340, h: 404, build: buildSnake },
+  memory:   { title: "Memory Match",  icon: "🃏", w: 320, h: 400, build: buildMemory },
+  breakout: { title: "Breakout",      icon: "🧱", w: 360, h: 344, build: buildBreakout }
+};
+
+const menu = document.getElementById("startMenu");
+const mhead = document.createElement("div");
+mhead.className = "mhead";
+mhead.textContent = "🌆 Vesper OS";
+menu.appendChild(mhead);
+for (const id of Object.keys(APPS)) {
+  const a = APPS[id];
+  const it = document.createElement("div");
+  it.className = "menuitem";
+  const mi = document.createElement("span"); mi.className = "mi"; mi.textContent = a.icon;
+  const nm = document.createElement("span"); nm.textContent = a.title;
+  it.append(mi, nm);
+  it.addEventListener("click", () => openApp(id));
+  menu.appendChild(it);
+}
+function closeStartMenu() { menu.classList.remove("open"); }
+const startBtn = document.getElementById("startBtn");
+startBtn.addEventListener("click", e => { e.stopPropagation(); menu.classList.toggle("open"); });
+document.addEventListener("click", e => {
+  if (!menu.contains(e.target) && e.target !== startBtn) closeStartMenu();
+});
+
+const iconsEl = document.getElementById("icons");
+for (const id of Object.keys(APPS)) {
+  const a = APPS[id];
+  const ic = document.createElement("div");
+  ic.className = "icon";
+  const g = document.createElement("span"); g.className = "glyph"; g.textContent = a.icon;
+  const l = document.createElement("span"); l.className = "lbl"; l.textContent = a.title;
+  ic.append(g, l);
+  ic.addEventListener("click", () => openApp(id));
+  iconsEl.appendChild(ic);
+}
+</script>
+</body>
+</html>

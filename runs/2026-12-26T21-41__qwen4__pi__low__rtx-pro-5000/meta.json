@@ -26,5 +26,5 @@
   "ended_at": "2026-12-26T21:49:04Z",
   "status": "complete",
   "error": null,
-  "destroyed": false
+  "destroyed": true
 }

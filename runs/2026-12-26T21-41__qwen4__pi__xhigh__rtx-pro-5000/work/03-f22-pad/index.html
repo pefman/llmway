@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F-22 on the Pad</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0d1117; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; left: 14px; bottom: 12px; z-index: 2;
+    color: #d7e0ea; font: 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: rgba(10, 14, 20, 0.55); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; padding: 8px 12px; pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  #hud b { color: #ffd166; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="hud"><b>F-22 RAPTOR &mdash; PRE-FLIGHT ON THE PAD</b><br>drag to orbit &middot; scroll / pinch to zoom</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------------
+  // Renderer / scene / camera
+  // ------------------------------------------------------------------
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9cc4e4);
+  scene.fog = new THREE.Fog(0x9cc4e4, 45, 130);
+
+  var camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
+  var TARGET = new THREE.Vector3(0, 1.5, 0.4); // aimed at the jet
+
+  // ------------------------------------------------------------------
+  // Lights
+  // ------------------------------------------------------------------
+  var hemi = new THREE.HemisphereLight(0xcfe5ff, 0x59645a, 0.85);
+  scene.add(hemi);
+
+  var sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+  sun.position.set(14, 18, 9);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+  sun.shadow.camera.top = 14;   sun.shadow.camera.bottom = -14;
+  sun.shadow.camera.near = 2;   sun.shadow.camera.far = 60;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  // ------------------------------------------------------------------
+  // Materials
+  // ------------------------------------------------------------------
+  function std(color, rough, metal, extra) {
+    var m = new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: rough, metalness: metal }, extra || {}));
+    return m;
+  }
+  var MAT = {
+    skin:   std(0x8a94a0, 0.42, 0.55),          // raven gray skin
+    skinDS: std(0x8a94a0, 0.42, 0.55, { side: THREE.DoubleSide, flatShading: true }),
+    dark:   std(0x23272e, 0.6, 0.4),
+    darker: std(0x14171c, 0.7, 0.3),
+    nozzle: std(0x33363c, 0.45, 0.8),
+    tire:   std(0x1c1e22, 0.95, 0.0),
+    hub:    std(0xb9c0c8, 0.35, 0.8),
+    strut:  std(0xd7dce2, 0.3, 0.9),
+    white:  std(0xf2f4f6, 0.5, 0.1),
+    yellow: std(0xf2c230, 0.55, 0.15),
+    red:    std(0xc8452c, 0.5, 0.2),
+    olive:  std(0x5c6b4f, 0.8, 0.1),
+    seat:   std(0x3d4450, 0.85, 0.1),
+    tub:    std(0x171a20, 0.9, 0.1),
+    glass:  new THREE.MeshPhysicalMaterial({
+              color: 0x9fc4e8, metalness: 0, roughness: 0.08,
+              transparent: true, opacity: 0.32, side: THREE.DoubleSide,
+              clearcoat: 1, clearcoatRoughness: 0.1, depthWrite: false
+            }),
+    suit:   std(0x2e4d8f, 0.8, 0.05),
+    vest:   std(0xf0a018, 0.7, 0.05),
+    skinTone: std(0xd9a066, 0.75, 0.0),
+    helmet: std(0xe8e8e8, 0.4, 0.1),
+    boot:   std(0x2a2a2e, 0.9, 0.0),
+    tractor: std(0xd84315, 0.55, 0.25),
+    tractorDark: std(0x8a2a0d, 0.6, 0.3),
+    cart:   std(0x3f6f4f, 0.7, 0.2),
+    crate:  std(0x9a7b4f, 0.85, 0.0),
+    padLine: std(0xe8c11d, 0.8, 0.0),
+    joint:  std(0x7d838a, 0.95, 0.0)
+  };
+
+  // ------------------------------------------------------------------
+  // Geometry helpers (all meshes, no textures)
+  // ------------------------------------------------------------------
+  function box(w, h, d, mat) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+  function cyl(rt, rb, h, mat, seg) {
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 20), mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+  function sph(r, mat, ws, hs) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(r, ws || 18, hs || 14), mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+  function put(mesh, x, y, z, parent) {
+    mesh.position.set(x, y, z);
+    (parent || scene).add(mesh);
+    return mesh;
+  }
+
+  // Lofted fuselage: sections of [x,y] points stacked along z.
+  // skipTop(i): when true, the top-skin strip between section i and i+1 is
+  // omitted (used to cut the cockpit opening).
+  function loft(sections, mat, skipTop) {
+    var pos = [], idx = [];
+    var n = sections[0].pts.length;
+    for (var i = 0; i < sections.length; i++) {
+      var s = sections[i];
+      for (var j = 0; j < n; j++) pos.push(s.pts[j][0], s.pts[j][1], s.z);
+    }
+    for (i = 0; i < sections.length - 1; i++) {
+      for (j = 0; j < n; j++) {
+        if (j === n - 1 && skipTop && skipTop(i)) continue; // open cockpit strip
+        var a = i * n + j, b = i * n + (j + 1) % n;
+        var c = (i + 1) * n + (j + 1) % n, d = (i + 1) * n + j;
+        idx.push(a, b, c, a, c, d);
+      }
+    }
+    // end caps (fan around centroid)
+    function cap(si, flip) {
+      var s = sections[si], cx = 0, cy = 0;
+      for (var k = 0; k < n; k++) { cx += s.pts[k][0]; cy += s.pts[k][1]; }
+      cx /= n; cy /= n;
+      var ci = pos.length / 3;
+      pos.push(cx, cy, s.z);
+      for (k = 0; k < n; k++) {
+        var p = si * n + k, q = si * n + (k + 1) % n;
+        if (flip) idx.push(ci, q, p); else idx.push(ci, p, q);
+      }
+    }
+    cap(0, true);
+    cap(sections.length - 1, false);
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    var m = new THREE.Mesh(g, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+
+  // Flat plate from a convex 2D polygon (used for wings, stabs, tails, doors).
+  function plate(pts2, t, mat) {
+    var shape = new THREE.Shape();
+    shape.moveTo(pts2[0][0], pts2[0][1]);
+    for (var i = 1; i < pts2.length; i++) shape.lineTo(pts2[i][0], pts2[i][1]);
+    shape.closePath();
+    var g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
+    g.translate(0, 0, -t / 2);
+    var m = new THREE.Mesh(g, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+
+  // Blocky lettering built from boxes (no textures). 3x5 grid per glyph.
+  var GLYPHS = {
+    '2': [[0, 2, 3, 1], [2, 1, 1, 2], [0, 0, 3, 1], [0, -2, 1, 2], [0, -2, 3, 1]],
+    'T': [[0, 2, 3, 1], [0, 0, 1, 5]],
+    'U': [[-1, 0, 1, 5], [1, 0, 1, 5], [0, -2, 3, 1]],
+    'G': [[0, 2, 3, 1], [-1, 0, 1, 5], [0, -2, 3, 1], [1, -1, 1, 2], [0.3, 0, 1.6, 1]]
+  };
+  function textMesh(str, cell, thick, mat) {
+    var g = new THREE.Group();
+    var adv = 4 * cell;
+    var x0 = -((str.length - 1) * adv) / 2;
+    for (var i = 0; i < str.length; i++) {
+      var glyph = GLYPHS[str[i]];
+      for (var k = 0; k < glyph.length; k++) {
+        var s = glyph[k]; // [col, row, wCells, hCells]
+        var w = s[2] * cell, h = s[3] * cell;
+        var cx = x0 + i * adv + (s[0] - 1) * cell;
+        var cy = (s[1] - 2) * cell;
+        var b = box(w, h, thick, mat);
+        b.position.set(cx, cy, 0);
+        b.castShadow = false;
+        g.add(b);
+      }
+    }
+    return g;
+  }
+
+  // ------------------------------------------------------------------
+  // Ground: concrete pad + surroundings + markings
+  // ------------------------------------------------------------------
+  var ground = new THREE.Mesh(new THREE.CircleGeometry(90, 48), std(0x55605a, 1.0, 0.0));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.06;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  var pad = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 0.24, 56), std(0x9aa0a6, 0.96, 0.0));
+  pad.position.y = -0.12;
+  pad.receiveShadow = true;
+  scene.add(pad);
+
+  // expansion joints
+  var jointMat = MAT.joint;
+  var j1 = put(box(18.6, 0.02, 0.06, jointMat), 0, 0.012, 0); j1.castShadow = false;
+  var j2 = put(box(0.06, 0.02, 18.6, jointMat), 0, 0.012, 0); j2.castShadow = false;
+  // yellow lead-in line (runs under the jet, visible fore/aft)
+  var yl = put(box(0.16, 0.02, 17.5, MAT.padLine), 0, 0.014, 0.5); yl.castShadow = false;
+  // pad edge dashes
+  for (var di = 0; di < 12; di++) {
+    var ang = di / 12 * Math.PI * 2;
+    var dash = put(box(0.9, 0.02, 0.18, MAT.white), Math.cos(ang) * 8.9, 0.012, Math.sin(ang) * 8.9);
+    dash.rotation.y = -ang;
+    dash.castShadow = false;
+  }
+
+  // ------------------------------------------------------------------
+  // The F-22
+  // ------------------------------------------------------------------
+  var jet = new THREE.Group();
+  scene.add(jet);
+
+  // -- fuselage (lofted chined body) --
+  function section(z, topY, botY, tw, w, kw) {
+    var midUp = topY - (topY - botY) * 0.35;
+    var midLo = botY + (topY - botY) * 0.30;
+    return {
+      z: z,
+      pts: [
+        [ tw, topY], [ w, midUp], [ w * 0.98, midLo], [ kw, botY],
+        [-kw, botY], [-w * 0.98, midLo], [-w, midUp], [-tw, topY]
+      ]
+    };
+  }
+  var fuselage = loft([
+    section( 6.30, 1.30, 1.12, 0.06, 0.14, 0.07),
+    section( 5.20, 1.52, 0.98, 0.22, 0.48, 0.20),
+    section( 3.80, 1.72, 0.82, 0.50, 0.95, 0.42),
+    section( 3.30, 1.78, 0.80, 0.57, 1.07, 0.48),
+    section( 2.20, 1.90, 0.76, 0.72, 1.32, 0.60),
+    section( 0.90, 1.98, 0.75, 0.81, 1.47, 0.68),
+    section( 0.20, 2.02, 0.74, 0.85, 1.55, 0.72),
+    section(-1.80, 1.98, 0.78, 0.80, 1.45, 0.68),
+    section(-3.80, 1.80, 0.92, 0.62, 1.05, 0.50),
+    section(-5.60, 1.62, 1.08, 0.45, 0.72, 0.36)
+  ], MAT.skinDS, function (i) { return i === 3 || i === 4; }); // cockpit opening z 0.9..3.3
+  jet.add(fuselage);
+
+  // -- engine nozzles --
+  [-0.42, 0.42].forEach(function (x) {
+    var noz = cyl(0.30, 0.26, 0.55, MAT.nozzle, 22);
+    noz.rotation.x = Math.PI / 2;
+    put(noz, x, 1.34, -5.72, jet);
+    var inner = cyl(0.20, 0.20, 0.5, MAT.darker, 18);
+    inner.rotation.x = Math.PI / 2;
+    put(inner, x, 1.34, -5.80, jet);
+  });
+
+  // -- wings (trapezoidal, slight thickness) --
+  var wingR = plate([[0.9, 2.0], [4.5, -0.5], [4.5, -1.5], [1.1, -2.5]], 0.12, MAT.skinDS);
+  wingR.rotation.x = Math.PI / 2; // shape (x,z) -> horizontal, thickness along y
+  wingR.position.y = 1.18;
+  jet.add(wingR);
+  var wingL = plate([[-0.9, 2.0], [-4.5, -0.5], [-4.5, -1.5], [-1.1, -2.5]], 0.12, MAT.skinDS);
+  wingL.rotation.x = Math.PI / 2;
+  wingL.position.y = 1.18;
+  jet.add(wingL);
+
+  // -- horizontal stabilizers --
+  var stabR = plate([[0.55, -3.6], [2.5, -4.6], [2.5, -5.2], [0.62, -5.3]], 0.08, MAT.skinDS);
+  stabR.rotation.x = Math.PI / 2;
+  stabR.position.y = 1.52;
+  jet.add(stabR);
+  var stabL = plate([[-0.55, -3.6], [-2.5, -4.6], [-2.5, -5.2], [-0.62, -5.3]], 0.08, MAT.skinDS);
+  stabL.rotation.x = Math.PI / 2;
+  stabL.position.y = 1.52;
+  jet.add(stabL);
+
+  // -- canted vertical tails --
+  function makeTail(side) { // side: +1 right, -1 left
+    var g = new THREE.Group();
+    // shape in (z, y) relative to pivot, extruded along x (thickness)
+    var pts = [[-3.0, 0.0], [-4.35, 1.6], [-5.30, 1.55], [-5.35, -0.08]];
+    var shape = new THREE.Shape();
+    shape.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+    shape.closePath();
+    var geo = new THREE.ExtrudeGeometry(shape, { depth: 0.09, bevelEnabled: false });
+    geo.translate(0, 0, -0.045);
+    geo.rotateY(-Math.PI / 2); // shape-x -> world z, thickness -> world x
+    var m = new THREE.Mesh(geo, MAT.skinDS);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    // "22" tail number on the flat outer face of the fin
+    var num = textMesh('22', 0.13, 0.035, MAT.white);
+    num.rotation.y = side * Math.PI / 2;
+    num.position.set(side * 0.065, 0.55, -4.3);
+    g.add(num);
+    g.position.set(side * 0.72, 1.55, 0);
+    g.rotation.z = -side * 0.42; // cant outward
+    return g;
+  }
+  jet.add(makeTail(1));
+  jet.add(makeTail(-1));
+
+  // -- intake mouths (dark angled insets on the flanks) --
+  [1, -1].forEach(function (s) {
+    var intake = box(0.14, 0.5, 0.85, MAT.darker);
+    intake.position.set(s * 1.0, 1.22, 3.35);
+    intake.rotation.y = -s * 0.32;
+    intake.rotation.z = s * 0.1;
+    jet.add(intake);
+  });
+
+  // -- "22" also stenciled on the intake flank, clear of the taper --
+
+  // -- cockpit tub (dark interior, open top) --
+  var tub = new THREE.Group();
+  jet.add(tub);
+  put(box(1.04, 0.06, 2.3, MAT.tub), 0, 1.66, 2.1, tub);            // floor
+  put(box(0.06, 0.36, 2.3, MAT.tub), -0.52, 1.84, 2.1, tub);        // left wall
+  put(box(0.06, 0.36, 2.3, MAT.tub), 0.52, 1.84, 2.1, tub);         // right wall
+  put(box(1.04, 0.36, 0.06, MAT.tub), 0, 1.84, 0.98, tub);          // rear wall
+  put(box(1.04, 0.30, 0.06, MAT.tub), 0, 1.81, 3.22, tub);          // front wall (lower)
+
+  // -- ejection seat (visible through the open canopy) --
+  var seat = new THREE.Group();
+  jet.add(seat);
+  put(box(0.44, 0.10, 0.42, MAT.seat), 0, 1.74, 1.72, seat);        // pan
+  var back = put(box(0.44, 0.52, 0.10, MAT.seat), 0, 1.98, 1.48, seat); // backrest
+  back.rotation.x = 0.16;
+  put(box(0.30, 0.16, 0.10, MAT.seat), 0, 2.28, 1.44, seat);        // headrest
+  put(box(0.10, 0.30, 0.30, MAT.dark), -0.26, 1.80, 1.70, seat);    // side consoles
+  put(box(0.10, 0.30, 0.30, MAT.dark), 0.26, 1.80, 1.70, seat);
+  // instrument panel + HUD
+  var inst = put(box(0.6, 0.26, 0.06, MAT.darker), 0, 1.92, 2.85, seat);
+  inst.rotation.x = -0.35;
+  var hud = put(box(0.2, 0.14, 0.02, std(0x7fd4ff, 0.3, 0.2, { emissive: 0x2a7ea8, emissiveIntensity: 0.7 })), 0, 2.06, 2.72, seat);
+  hud.rotation.x = -0.35;
+  // control stick + throttle
+  put(cyl(0.02, 0.025, 0.18, MAT.dark, 10), 0.14, 1.86, 2.1, seat);
+  put(box(0.06, 0.12, 0.16, MAT.dark), -0.24, 1.82, 2.0, seat);
+
+  // -- canopy: open (hinged at rear), transparent --
+  var canopyPivot = new THREE.Group();
+  canopyPivot.position.set(0, 1.94, 0.95);
+  canopyPivot.rotation.x = -0.95; // swung open ~54 degrees
+  jet.add(canopyPivot);
+
+  var canopyGlass = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 26, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+    MAT.glass
+  );
+  canopyGlass.scale.set(0.52, 0.46, 1.18);
+  canopyGlass.position.set(0, 0.02, 1.12);
+  canopyGlass.castShadow = false; // transparent: keep shadow clean
+  canopyPivot.add(canopyGlass);
+
+  // canopy frame rim (elliptical ring matching the canopy footprint) + windshield bow
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 10, 40), MAT.dark);
+  rim.rotation.x = Math.PI / 2;      // lay the ring flat
+  rim.position.set(0, 0.03, 1.12);
+  rim.scale.set(0.52, 1.18, 1);      // ellipse: width x length
+  rim.castShadow = true;
+  canopyPivot.add(rim);
+  var bow = put(box(0.9, 0.05, 0.06, MAT.dark), 0, 0.15, 2.05, canopyPivot);
+  bow.rotation.x = 0.45;
+
+  // -- internal weapons bay: open doors, missiles visible --
+  var bay = new THREE.Group();
+  jet.add(bay);
+  // dark bay tub hanging just below the belly skin, so the open doors reveal it
+  put(box(1.14, 0.05, 2.3, MAT.tub), 0, 0.745, 1.3, bay);           // tub ceiling (meets belly)
+  put(box(0.05, 0.24, 2.3, MAT.tub), -0.565, 0.63, 1.3, bay);       // side walls
+  put(box(0.05, 0.24, 2.3, MAT.tub), 0.565, 0.63, 1.3, bay);
+  put(box(1.14, 0.24, 0.05, MAT.tub), 0, 0.63, 0.18, bay);          // front bulkhead
+  put(box(1.14, 0.24, 0.05, MAT.tub), 0, 0.63, 2.42, bay);          // rear bulkhead
+  // launcher rails + two AMRAAMs
+  put(box(0.9, 0.05, 0.12, MAT.dark), 0, 0.715, 0.7, bay);
+  put(box(0.9, 0.05, 0.12, MAT.dark), 0, 0.715, 1.9, bay);
+  [-0.24, 0.24].forEach(function (x) {
+    var body = cyl(0.085, 0.085, 1.5, MAT.white, 16);
+    body.rotation.x = Math.PI / 2;
+    put(body, x, 0.64, 1.3, bay);
+    var nose = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.3, 16), MAT.red);
+    nose.rotation.x = Math.PI / 2; // point forward (+z)
+    nose.castShadow = true;
+    put(nose, x, 0.64, 2.2, bay);
+    // small fins
+    [[0, 0.12], [0, -0.12], [0.12, 0], [-0.12, 0]].forEach(function (f) {
+      var fin = box(0.02, 0.14, 0.16, MAT.dark);
+      fin.position.set(x + f[0], 0.64 + f[1], 0.62);
+      bay.add(fin);
+    });
+  });
+  // doors hinged at the outer edges, swung open downward/outward
+  var doorR = new THREE.Group();
+  doorR.position.set(0.57, 0.76, 1.3);
+  doorR.rotation.z = 2.0;
+  jet.add(doorR);
+  var doorRMesh = box(0.55, 0.045, 2.24, MAT.skin);
+  doorRMesh.position.set(-0.275, 0, 0);
+  doorR.add(doorRMesh);
+  var doorL = new THREE.Group();
+  doorL.position.set(-0.57, 0.76, 1.3);
+  doorL.rotation.z = -2.0;
+  jet.add(doorL);
+  var doorLMesh = box(0.55, 0.045, 2.24, MAT.skin);
+  doorLMesh.position.set(0.275, 0, 0);
+  doorL.add(doorLMesh);
+
+  // -- landing gear (on the ground) --
+  function wheel(r, w) {
+    var g = new THREE.Group();
+    var t = cyl(r, r, w, MAT.tire, 22);
+    t.rotation.z = Math.PI / 2; // axle along x
+    g.add(t);
+    var h = cyl(r * 0.45, r * 0.45, w + 0.02, MAT.hub, 16);
+    h.rotation.z = Math.PI / 2;
+    g.add(h);
+    return g;
+  }
+  // nose gear
+  var noseStrut = cyl(0.055, 0.065, 0.62, MAT.strut, 14);
+  put(noseStrut, 0, 0.62, 4.3, jet);
+  var noseWheel = wheel(0.30, 0.20);
+  put(noseWheel, 0, 0.30, 4.3, jet);
+  var noseBrace = cyl(0.03, 0.03, 0.5, MAT.strut, 10);
+  noseBrace.position.set(0, 0.62, 4.05);
+  noseBrace.rotation.x = 0.5;
+  jet.add(noseBrace);
+  // main gear
+  [1, -1].forEach(function (s) {
+    var strut = cyl(0.07, 0.085, 0.5, MAT.strut, 14);
+    put(strut, s * 1.25, 0.62, -0.6, jet);
+    var w = wheel(0.40, 0.26);
+    put(w, s * 1.25, 0.40, -0.6, jet);
+    var brace = cyl(0.032, 0.032, 0.55, MAT.strut, 10);
+    brace.position.set(s * 1.05, 0.6, -0.35);
+    brace.rotation.z = s * 0.5;
+    brace.rotation.x = -0.35;
+    jet.add(brace);
+  });
+
+  // -- open service panel (left flank, aft of the wing sweep) --
+  var panelHinge = new THREE.Group();
+  panelHinge.position.set(-1.24, 1.62, -3.0);
+  panelHinge.rotation.z = -1.45; // swung open (nearly horizontal awning)
+  jet.add(panelHinge);
+  var panelMesh = box(0.045, 0.55, 0.75, MAT.skin);
+  panelMesh.position.set(0, -0.275, 0);
+  panelHinge.add(panelMesh);
+  // dark opening + components behind it
+  var opening = box(0.04, 0.5, 0.6, MAT.darker);
+  opening.position.set(-1.21, 1.36, -3.0);
+  jet.add(opening);
+  put(box(0.06, 0.12, 0.16, MAT.red), -1.25, 1.42, -3.12, jet);
+  put(box(0.06, 0.10, 0.12, MAT.yellow), -1.25, 1.30, -2.90, jet);
+  put(cyl(0.02, 0.02, 0.3, MAT.dark, 8), -1.25, 1.36, -2.76, jet).rotation.x = Math.PI / 2;
+
+  // ------------------------------------------------------------------
+  // Crew members (mesh-built, posed, animated)
+  // ------------------------------------------------------------------
+  function makeCrew() {
+    var g = new THREE.Group();
+    var legL = put(box(0.14, 0.62, 0.16, MAT.suit), -0.10, 0.31, 0, g);
+    var legR = put(box(0.14, 0.62, 0.16, MAT.suit), 0.10, 0.31, 0, g);
+    put(box(0.15, 0.09, 0.24, MAT.boot), -0.10, 0.045, 0.03, g);
+    put(box(0.15, 0.09, 0.24, MAT.boot), 0.10, 0.045, 0.03, g);
+    var torso = put(box(0.40, 0.56, 0.24, MAT.vest), 0, 0.90, 0, g);
+    put(box(0.42, 0.10, 0.26, MAT.suit), 0, 0.66, 0, g); // belt/hip
+    var head = sph(0.115, MAT.skinTone, 16, 12);
+    put(head, 0, 1.30, 0, g);
+    var helmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.125, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      MAT.helmet
+    );
+    helmet.castShadow = true;
+    helmet.position.set(0, 1.32, 0);
+    g.add(helmet);
+    // arms pivot at the shoulders
+    function arm(side) {
+      var sh = new THREE.Group();
+      sh.position.set(side * 0.245, 1.12, 0);
+      var a = box(0.10, 0.46, 0.10, MAT.suit);
+      a.position.y = -0.23;
+      sh.add(a);
+      var hand = sph(0.055, MAT.skinTone, 10, 8);
+      hand.position.y = -0.48;
+      sh.add(hand);
+      g.add(sh);
+      return sh;
+    }
+    var lArm = arm(-1), rArm = arm(1);
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return { group: g, lArm: lArm, rArm: rArm, head: head, torso: torso, legL: legL, legR: legR };
+  }
+
+  // 1) crew at the open service panel (left flank, clear of the wing)
+  var crewPanel = makeCrew();
+  crewPanel.group.position.set(-1.70, 0, -3.0);
+  crewPanel.group.rotation.y = Math.PI / 2; // face the jet (+x)
+  scene.add(crewPanel.group);
+
+  // 2) crew crouched under the right wing
+  var crewWing = makeCrew();
+  crewWing.group.position.set(2.3, 0, -0.9);
+  crewWing.group.rotation.y = -Math.PI / 2; // face inboard toward the gear
+  // crouch: fold legs, tip torso forward
+  crewWing.legL.scale.y = 0.55; crewWing.legL.position.y = 0.17;
+  crewWing.legR.scale.y = 0.55; crewWing.legR.position.y = 0.17;
+  crewWing.torso.rotation.x = 0.55;
+  crewWing.torso.position.y = 0.68;
+  crewWing.head.position.set(0, 0.92, 0.18);
+  crewWing.lArm.position.y = 1.05; // shoulders ducked below the wing underside
+  crewWing.rArm.position.y = 1.05;
+  crewWing.group.children.forEach(function (c) {
+    if (c.geometry && c.geometry.type === 'SphereGeometry' && c.position.y > 1.2) {
+      c.position.set(0, 0.94, 0.20); // helmet follows the head
+    }
+  });
+  crewWing.lArm.rotation.x = -1.15;
+  crewWing.rArm.rotation.x = -1.35;
+  scene.add(crewWing.group);
+
+  // 3) crew on the ladder at the canopy (climbing loop)
+  var ladder = new THREE.Group();
+  scene.add(ladder);
+  var ladBase = new THREE.Vector3(-2.16, 0, 2.0);
+  var ladTop = new THREE.Vector3(-1.24, 2.05, 2.0);
+  (function buildLadder() {
+    var dir = new THREE.Vector3().subVectors(ladTop, ladBase);
+    var len = dir.length();
+    var tilt = Math.atan2(dir.x, dir.y); // lean toward the jet
+    [-0.25, 0.25].forEach(function (dz) {
+      var rail = box(0.06, len, 0.06, MAT.hub);
+      rail.position.copy(ladBase).add(ladTop).multiplyScalar(0.5);
+      rail.position.z += dz;
+      rail.rotation.z = -tilt;
+      ladder.add(rail);
+    });
+    for (var i = 1; i <= 5; i++) {
+      var f = i / 6;
+      var p = new THREE.Vector3().lerpVectors(ladBase, ladTop, f);
+      var rung = box(0.05, 0.05, 0.56, MAT.hub);
+      rung.position.copy(p);
+      ladder.add(rung);
+    }
+  })();
+  var crewLadder = makeCrew();
+  crewLadder.group.rotation.y = Math.PI / 2; // face the jet
+  // bent legs on the rungs, arms up gripping the rails
+  crewLadder.legL.rotation.x = 0.7;
+  crewLadder.legR.rotation.x = 0.35;
+  crewLadder.lArm.rotation.x = -2.5;
+  crewLadder.rArm.rotation.x = -2.5;
+  scene.add(crewLadder.group);
+
+  // 4) crew moving a cart (ping-pong loop along the left side)
+  var crewCart = makeCrew();
+  crewCart.group.rotation.y = 0;
+  scene.add(crewCart.group);
+  var cart = new THREE.Group();
+  scene.add(cart);
+  put(box(0.72, 0.08, 1.15, MAT.cart), 0, 0.34, 0, cart);           // deck
+  put(box(0.5, 0.42, 0.6, MAT.crate), 0, 0.60, -0.1, cart);         // crate being moved
+  put(box(0.52, 0.06, 0.62, MAT.olive), 0, 0.84, -0.1, cart);       // crate lid
+  var cartWheels = [];
+  [[-0.3, 0.42], [0.3, 0.42], [-0.3, -0.42], [0.3, -0.42]].forEach(function (p) {
+    var w = cyl(0.10, 0.10, 0.06, MAT.tire, 14);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(p[0], 0.10, p[1]);
+    cart.add(w);
+    cartWheels.push(w);
+  });
+  // push handle (on the crew side)
+  put(box(0.05, 0.55, 0.05, MAT.cart), -0.3, 0.62, 0.55, cart);
+  put(box(0.05, 0.55, 0.05, MAT.cart), 0.3, 0.62, 0.55, cart);
+  put(box(0.65, 0.05, 0.05, MAT.cart), 0, 0.88, 0.55, cart);
+
+  // ------------------------------------------------------------------
+  // Tow tractor at the nose, "TUG" on both flanks
+  // ------------------------------------------------------------------
+  var tug = new THREE.Group();
+  tug.position.set(0, 0, 7.6);
+  scene.add(tug);
+  put(box(1.5, 0.5, 2.5, MAT.tractor), 0, 0.55, 0, tug);            // body
+  put(box(1.1, 0.5, 0.9, MAT.tractorDark), 0, 0.98, -0.55, tug);    // cab
+  put(box(0.9, 0.3, 0.06, std(0x9fd4e8, 0.15, 0.4, { transparent: true, opacity: 0.6 })), 0, 1.02, -0.12, tug); // windshield
+  put(box(1.55, 0.16, 0.3, MAT.dark), 0, 0.34, 1.25, tug);          // front bumper
+  put(box(1.55, 0.16, 0.3, MAT.dark), 0, 0.34, -1.25, tug);         // rear bumper
+  // beacon (own material so it can pulse)
+  var beaconMat = MAT.yellow.clone();
+  beaconMat.emissive = new THREE.Color(0xff9900);
+  var beacon = put(cyl(0.06, 0.07, 0.1, beaconMat, 10), 0, 1.28, -0.55, tug);
+  // wheels
+  [[-0.72, 0.8], [0.72, 0.8], [-0.72, -0.8], [0.72, -0.8]].forEach(function (p) {
+    var w = cyl(0.30, 0.30, 0.22, MAT.tire, 20);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(p[0], 0.30, p[1]);
+    tug.add(w);
+    var h = cyl(0.13, 0.13, 0.24, MAT.hub, 12);
+    h.rotation.z = Math.PI / 2;
+    h.position.set(p[0], 0.30, p[1]);
+    tug.add(h);
+  });
+  // "TUG" lettering on both sides
+  [1, -1].forEach(function (s) {
+    var t = textMesh('TUG', 0.10, 0.035, MAT.white);
+    t.rotation.y = s * Math.PI / 2;
+    t.position.set(s * 0.77, 0.55, 0.35);
+    tug.add(t);
+  });
+  // tow bar from tractor to the nose gear
+  var towBar = cyl(0.035, 0.035, 2.3, MAT.dark, 10);
+  towBar.rotation.x = Math.PI / 2;
+  towBar.position.set(0, 0.30, 6.35);
+  scene.add(towBar);
+  put(box(0.12, 0.1, 0.12, MAT.dark), 0, 0.30, 5.25, scene); // hitch at nose gear
+
+  // ------------------------------------------------------------------
+  // Orbit camera (drag / wheel / touch, aimed at the jet)
+  // ------------------------------------------------------------------
+  var orbit = {
+    theta: 0.85, phi: 1.12, radius: 15.5,
+    tTheta: 0.85, tPhi: 1.12, tRadius: 15.5,
+    dragging: false, lastX: 0, lastY: 0,
+    idle: 0, pinch: 0
+  };
+  var dom = renderer.domElement;
+
+  dom.addEventListener('pointerdown', function (e) {
+    orbit.dragging = true; orbit.idle = 0;
+    orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+    dom.setPointerCapture(e.pointerId);
+  });
+  dom.addEventListener('pointermove', function (e) {
+    if (!orbit.dragging) return;
+    var dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+    orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+    orbit.tTheta -= dx * 0.0055;
+    orbit.tPhi = Math.max(0.18, Math.min(1.5, orbit.tPhi - dy * 0.0045));
+    orbit.idle = 0;
+  });
+  window.addEventListener('pointerup', function () { orbit.dragging = false; });
+  dom.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    orbit.tRadius = Math.max(6.5, Math.min(34, orbit.tRadius * (1 + e.deltaY * 0.001)));
+    orbit.idle = 0;
+  }, { passive: false });
+  // basic pinch zoom
+  dom.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2) {
+      var d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      if (orbit.pinch) {
+        orbit.tRadius = Math.max(6.5, Math.min(34, orbit.tRadius * (orbit.pinch / d)));
+      }
+      orbit.pinch = d;
+      orbit.idle = 0;
+    }
+  }, { passive: true });
+  dom.addEventListener('touchend', function () { orbit.pinch = 0; });
+
+  function updateCamera(dt) {
+    orbit.idle += dt;
+    if (!orbit.dragging && orbit.idle > 3) orbit.tTheta += dt * 0.07; // gentle auto-orbit
+    var k = 1 - Math.pow(0.0001, dt); // frame-rate independent damping
+    orbit.theta += (orbit.tTheta - orbit.theta) * k;
+    orbit.phi += (orbit.tPhi - orbit.phi) * k;
+    orbit.radius += (orbit.tRadius - orbit.radius) * k;
+    var sp = Math.sin(orbit.phi), cp = Math.cos(orbit.phi);
+    camera.position.set(
+      TARGET.x + orbit.radius * sp * Math.sin(orbit.theta),
+      TARGET.y + orbit.radius * cp,
+      TARGET.z + orbit.radius * sp * Math.cos(orbit.theta)
+    );
+    camera.lookAt(TARGET);
+  }
+
+  // ------------------------------------------------------------------
+  // Animation: every crew action loops; paths stay clear of the jet
+  // ------------------------------------------------------------------
+  var clock = new THREE.Clock();
+
+  function tri(t) { // 0..1 ping-pong
+    var p = t % 2;
+    return p < 1 ? p : 2 - p;
+  }
+
+  function animateCrew(t) {
+    // -- panel crew: wrenching at the open service panel --
+    var pw = Math.sin(t * 2.2);
+    crewPanel.rArm.rotation.x = -1.75 + pw * 0.3;
+    crewPanel.rArm.rotation.z = 0.25 + Math.sin(t * 2.2 + 1) * 0.1;
+    crewPanel.lArm.rotation.x = -0.5 + Math.sin(t * 2.2 + 2) * 0.12;
+    crewPanel.torso.rotation.z = Math.sin(t * 1.1) * 0.04;
+    crewPanel.head.rotation.y = Math.sin(t * 0.7) * 0.15;
+
+    // -- wing crew: crouched, working under the right wing --
+    var ww = Math.sin(t * 2.8 + 1.3);
+    crewWing.rArm.rotation.x = -1.35 + ww * 0.35;
+    crewWing.lArm.rotation.x = -1.15 + Math.sin(t * 2.8 + 2.6) * 0.25;
+    crewWing.torso.rotation.x = 0.55 + Math.sin(t * 1.4) * 0.05;
+    crewWing.head.rotation.x = -0.3 + Math.sin(t * 0.9) * 0.1;
+
+    // -- ladder crew: climbing loop up and down the ladder --
+    var climb = (Math.sin(t * 0.9) + 1) / 2;          // 0..1
+    var ly = 0.45 + climb * 1.2;                      // feet height on the rungs
+    var lx = -2.16 + (ly / 2.05) * 0.92 - 0.35;       // follow the rail lean, stand outboard
+    crewLadder.group.position.set(lx, ly, 2.0);
+    crewLadder.lArm.rotation.x = -2.5 + Math.sin(t * 1.8) * 0.18;
+    crewLadder.rArm.rotation.x = -2.5 - Math.sin(t * 1.8) * 0.18;
+    crewLadder.legL.rotation.x = 0.7 + Math.sin(t * 1.8 + 1.5) * 0.15;
+    crewLadder.legR.rotation.x = 0.35 - Math.sin(t * 1.8 + 1.5) * 0.15;
+
+    // -- cart crew: push the cart along a looping path clear of the jet --
+    var z0 = 1.4, z1 = 4.2;
+    var p = tri(t * 0.22);                 // ping-pong 0..1
+    var cz = z0 + (z1 - z0) * p;
+    var dir = (t * 0.22) % 2 < 1 ? 1 : -1; // direction of travel
+    var cx = -3.6;
+    crewCart.group.position.set(cx, 0, cz);
+    crewCart.group.rotation.y = dir > 0 ? 0 : Math.PI;
+    // pushing pose: arms reach back to the handle, lean into the work
+    crewCart.lArm.rotation.x = 1.25 + Math.sin(t * 5) * 0.08;
+    crewCart.rArm.rotation.x = 1.25 + Math.sin(t * 5 + 0.6) * 0.08;
+    crewCart.torso.rotation.x = 0.18;
+    crewCart.legL.rotation.x = Math.sin(t * 5) * 0.35;
+    crewCart.legR.rotation.x = -Math.sin(t * 5) * 0.35;
+    // cart trails behind the crew member
+    var back = dir > 0 ? -1 : 1;
+    cart.position.set(cx, 0, cz + back * 1.05);
+    cart.rotation.y = dir > 0 ? 0 : Math.PI;
+    cartWheels.forEach(function (w) { w.rotation.x = cz * 4; });
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.elapsedTime;
+    animateCrew(t);
+    beaconMat.emissiveIntensity = 0.6 + 0.5 * Math.sin(t * 5); // tug beacon pulse
+    updateCamera(dt);
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  loop();
+})();
+  </script>
+</body>
+</html>

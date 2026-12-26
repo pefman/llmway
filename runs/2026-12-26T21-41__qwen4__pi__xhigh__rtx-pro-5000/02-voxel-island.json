@@ -1,0 +1,880 @@
+{
+  "id": "02-voxel-island",
+  "title": "Voxel flying island",
+  "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+  "artifact": "work/02-voxel-island/index.html",
+  "output": "Done. `/data/work/xhigh/02-voxel-island/index.html` (29 KB) is the only file — all CSS in `<style>`, all JS in one `<script>`, and a single Three.js r128 CDN tag. Verified via `node --check`, a stubbed-THREE runtime smoke test (full scene build + 30 animation frames), and a geometry analysis of every zone.\n\n**The island** — a ~60-unit voxel disk floating in the sky with a tapered dirt/stone underside, drifting cloud clusters, and shimmering water. All static geometry is bucketed by color into ~13.5k instanced boxes.\n\nHow each requirement is covered:\n\n1. **Beach** — sand ring auto-generated around the bay and channel (125 beach cells), with palm trees.\n2. **Airport** — flat apron west side: striped runway with threshold marks, terminal, glass control tower, and a parked plane with spinning propeller.\n3. **Bank** — columned neoclassical building with a canvas-texture **BANK** sign (gold border) on both facades, facing the road.\n4. **Hotel strip** — four colored hotels with window-texture facades lined along the waterfront street.\n5. **Marina** — wooden pier with pilings extending into the bay, four bobbing sailboats moored alongside.\n6. **Villa with pool** — white villa on the south peninsula with blue pool, coping, lounger, and umbrella.\n7. **Bridge** — spans the channel with railings and piers; the loop road and traffic cross it.\n8. **HOLLYWOOD sign** — 132 white voxel letters (5×7 font) on a terrace carved into the hill, readable from the south.\n9. **Cars** — five colored cars circulating the loop road at different speeds/lanes.\n10. **People** — ten pedestrians ping-pong along four pavement strips with walk-bob animation.\n11. **Car chase** — red leader weaves around the loop while a blue pursuer with flashing light bar closes the gap in waves; both move continuously.\n12. **Helicopter** — circuits at height 13.5 with banked turn, spinning main/tail rotors, skids, and bobbing.\n13. **Camera** — slow auto-orbit (~90 s/revolution) with gentle elevation sway; orbit distance adapts to window aspect ratio so the whole island always stays in frame.",
+  "reasoning": "Let me plan this out. I need to build a single self-contained HTML file using Three.js (one CDN script tag). Requirements:\n\n1. Beach along the waterline\n2. Airport with runway and airplane\n3. Bank with readable \"BANK\" text\n4. Hotel strip along the waterline\n5. Marina with boats\n6. Villa with pool\n7. Bridge\n8. Readable \"HOLLYWOOD\" sign on a hill\n9. Cars moving on roads\n10. People moving on sidewalks\n11. Car chase: two cars, one chasing the other, both moving constantly\n12. Helicopter in the air\n13. Camera slowly orbits, island stays in frame\n\nLet me design the island:\n\n- Island: roughly circular/elliptical voxel island floating in the sky, with water around it? \"Floating voxel island\" — a floating island in the sky. But there's water/beach/marina... so the island has its own water (lagoon/pool), or the island floats above the clouds and has a beach at the waterline. Let me make a floating island: a grassy top surface, dirt/rock bottom tapering downward (voxel style), surrounded by a ring of ocean on top? Hmm, \"beach along the waterline\" — the island can have a lake/sea area. Simplest: the island is a big voxel platform floating in the sky, with a \"sea\" area on top (blue water voxels at a slightly lower level), a beach ring around the sea, and the rest is land. Actually, a floating island with a sea on top is weird but fine — it's stylized. Or the island floats above the clouds, and the \"water\" is a small ocean area on the island surface.\n\nLet me design the layout on a grid. Use a grid of voxels, e.g., 64x64 cells, each cell 1 unit. Island shape: rounded rectangle/ellipse.\n\nLayout plan (top view, x right, z down):\n- Island center at origin. Radius ~30.\n- Sea: a bay on one side (e.g., south, +z). Water fills that area at y=0 (water level). Beach = sand ring around the water.\n- Airport: flat area on the west side, runway (long dark strip with markings), airplane on or near the runway.\n- Bank: building with \"BANK\" text on the facade — use a canvas texture for the text.\n- Hotel strip: row of hotels along the waterfront (north side or along the beach).\n- Marina: pier extending into the water with boats.\n- Villa with pool: house with a blue pool.\n- Bridge: connects the island to a small islet, or spans a channel. Can span a channel connecting the bay to a lagoon, or connect the main island to a small floating islet with a palm tree. Let me make a small islet connected by a bridge.\n- HOLLYWOOD sign on a hill: hill (stacked voxel terraces) with white letters made of voxels or canvas texture. Voxel letters are cooler: build letters from small boxes. \"HOLLYWOOD\" is 9 letters. Can define a 5x7 pixel font for each letter and place white boxes. That's doable.\n- Roads: grid of roads; cars (box cars) moving along road paths (loop).\n- People: small capsule/box people walking on sidewalks (paths parallel to roads).\n- Car chase: two cars, one chasing the other along a road loop, both moving constantly.\n- Helicopter: body + rotating rotor, flying in a circle.\n- Camera: slow orbit around the island center, radius/height such that the whole island fits in frame.\n\nImplementation approach: use InstancedMesh for voxels for performance? Simpler: merge geometry, or just use many meshes — could be thousands. Better to use InstancedMesh with per-instance color for terrain voxels. Let me use a single InstancedMesh for all static voxels (terrain, buildings, etc.) with instance colors. That's efficient and simple.\n\nBut text (BANK, HOLLYWOOD) needs readable text. Options: canvas texture on a plane/box face. For BANK: create a canvas with \"BANK\" text, apply as texture to a plane on the building facade. For HOLLYWOOD: voxel letters (white boxes) — readable from a distance. Voxel letters are more \"voxel\"-y. Let me do voxel letters with a 5x7 font.\n\nActually, for simplicity and readability, I could also use canvas textures for both. But voxel letters look better on a hill. Let me do voxel letters for HOLLYWOOD (white boxes on the hillside, facing the camera direction... but the camera orbits, so the sign should face outward, e.g., south). Hmm, camera orbits 360°, so the sign is only readable from one side. That's fine — \"readable\" means it's readable when visible. Or make letters double-sided (boxes are 3D anyway).\n\nLet me define the font for the letters H, O, L, Y, W, D in a 5x7 grid.\n\nStandard 5x7 font:\nH:\n```\nX...X\nX...X\nX...X\nXXXXX\nX...X\nX...X\nX...X\n```\nO:\n```\n.XXX.\nX...X\nX...X\nX...X\nX...X\nX...X\n.XXX.\n```\nL:\n```\nX....\nX....\nX....\nX....\nX....\nX....\nXXXXX\n```\nY:\n```\nX...X\nX...X\n.X.X.\n..X..\n..X..\n..X..\n..X..\n```\nW:\n```\nX...X\nX...X\nX...X\nX.X.X\nX.X.X\nXX.XX\nX...X\n```\nHmm, W in 5x7:\n```\nX...X\nX...X\nX...X\nX.X.X\nX.X.X\nX.X.X\n.X.X.\n```\nD:\n```\nXXXX.\nX...X\nX...X\nX...X\nX...X\nX...X\nXXXX.\n```\n\nHOLLYWOOD = H O L L Y W O O D. 9 letters × 5 columns + spacing. Each letter 5 wide, 1 spacing → 9*6-1 = 53 voxels wide. That's big; scale letters to ~0.5 units each → ~26 units wide. Hill needs to be big enough. Or make letters smaller (0.4). Let me place the sign on the hill facing south (+z), with the hill on the north side of the island.\n\nActually, let me reconsider the island layout. Grid 64x64, cell size 1. Island radius ~30.\n\nZones:\n- North (z < -10): hill with HOLLYWOOD sign, maybe residential area.\n- West (x < -10): airport with runway.\n- East (x > 10): marina + bay water on the east side?\n- South (z > 10): beach + hotel strip along the waterline.\n\nWater: let me make a bay on the south/east side. Actually simpler: water occupies the southeast quadrant area. Beach = sand ring around the water.\n\nLet me define terrain generation procedurally:\n- For each grid cell (x, z) in [-32, 32):\n  - Distance from center d = sqrt(x² + z²) (maybe elliptical).\n  - If d > islandRadius → no land (edge).\n  - Water area: define a bay region, e.g., where (x > 8 && z > 8) or a circular bay centered at (18, 18) with radius 12. Water cells: water surface at y=0.5 (top of water block), land top at y=1.\n  - Beach: sand cells adjacent to water (within 2 cells of water) → sand color.\n  - Otherwise grass.\n  - Hill: within radius 8 of hill center (-14, -16), height increases toward center, up to ~6.\n  - Airport area: flatten — force height to 1 in the airport rectangle.\n\nVoxel rendering: for each land cell, render a column of voxels from bottom (tapering) to top. For a floating island look, the bottom should taper: depth below top depends on distance from center (deeper in the middle). Render only the top few voxels + a few below for the sides? Rendering full columns for 64x64 = 4096 columns × ~8 voxels = 32k instances — fine for InstancedMesh.\n\nActually, to keep instance count manageable: render top voxel + 3 below for each column, plus tapering bottom: for cells near the edge, fewer. Let me compute: for each cell, topY (1 or hill height), bottomY = -(depth), depth = max(1, floor((islandRadius - d) * 0.5)) or so. Total instances ≈ sum of column heights. Average depth ~8 → 4096*9 ≈ 37k. InstancedMesh handles that fine.\n\nWater: render water cells as blue translucent boxes at y=0.5, maybe with slight animation (skip animation, or gentle up-down via shader — keep simple, static or subtle).\n\nBuildings: also built from voxels (boxes) — bank, hotel, villa, airport terminal, control tower. Use the same InstancedMesh with colors, or separate meshes. Simpler: add building voxels to the same instanced mesh (each building = a few boxes). But InstancedMesh uses unit cubes scaled per instance — can set scale per instance via matrix. Yes, compose matrix with position, quaternion, scale. So buildings can be boxes of arbitrary size within the same instanced mesh.\n\nText: BANK sign — canvas texture on a plane attached to the bank building. HOLLYWOOD — voxel letters (white boxes) as instances in the instanced mesh (white color).\n\nRoads: dark flat boxes on the ground (thin boxes at y=1.02). Roads: let me make a ring road + a few streets. Cars move along defined paths (arrays of waypoints). Car = group of boxes (body, cabin, wheels). People = small boxes (body + head) walking along sidewalk paths.\n\nCar chase: two cars on the same loop, the second offset behind, maybe with slight speed variation... \"both moving constantly\" — just keep both moving. Maybe the chasing car weaves slightly. Keep it simple: same path, chase car slightly faster with oscillating offset? If it catches up and passes, that's fine. Let me have the chase car follow with a fixed gap but with sinusoidal speed variation for drama.\n\nHelicopter: group with body, tail, main rotor (spinning), tail rotor, flying in a circle at height ~15, maybe bobbing up and down.\n\nCamera: slow orbit: angle += dt * speed; camera position = center + (R cos a, H, R sin a), lookAt island center (0, 2, 0). R ~55, H ~35 to fit the island (radius ~32) in frame. Maybe adjust with fov 50. \"Whole island stays in frame\" — compute: island radius 32, camera distance sqrt(55² + 35²) ≈ 65. Half-angle needed: atan(32/65) ≈ 26°. Vertical fov 50 → half 25°, horizontal is wider (aspect). Hmm, tight. Let me use R=60, H=40, fov 55. Distance ≈ 72, atan(32/72)=24°. OK. Maybe add a slight vertical bob too. Keep it simple.\n\nLighting: ambient + directional (sun), maybe hemisphere. Sky: gradient background via scene.background color + fog. Add clouds? Floating island in the sky — add a few floating cloud voxels around/below for atmosphere. Nice touch: a few white box clusters drifting slowly.\n\nAlso add: palm trees (voxel trunk + leaves) on the beach, streetlights maybe skip.\n\nLet me write the code structure:\n\n```html\n<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>Voxel Island</title>\n<style>\n  html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb}\n  canvas{display:block}\n  #info{position:fixed;...}\n</style>\n</head>\n<body>\n<script src=\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js\"></script>\n<script>\n// all code\n</script>\n</body>\n</html>\n```\n\nNote: three.min.js UMD build — available up to r160? The UMD build (build/three.min.js) was removed after r160? Actually three.js deprecated the UMD build in r150+ and removed it in r160? Let me recall: three.js removed `build/three.min.js` in r160? The non-module build `three.min.js` was deprecated in r150 and removed in r160. Safer: use r128 UMD from cdnjs (very common): https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. That's reliable and widely cached. r128 has InstancedMesh, instanceColor? InstancedMesh was added in r109. setColorAt was added in r117? instanceColor support in r125+? Let me check: `InstancedMesh.setColorAt` was introduced in r117? I think setColorAt exists in r128 (added around r117-r120). Hmm. Actually, instanceColor was added in r117 (March 2021)? r128 is April 2021. I think setColorAt is available in r128. To be safe, I can avoid instanceColor and instead use multiple InstancedMeshes per color/material. That's robust: group voxels by color, one InstancedMesh per color. Colors: grass, sand, dirt, rock, water, road, building colors, white (letters), etc. Maybe 15 colors → 15 InstancedMeshes. Fine.\n\nAlternatively use unpkg three@0.152.2/build/three.min.js (UMD still exists up to 0.152? UMD removed in r160; 0.152 still has three.min.js). Let me use cdnjs r128 — most battle-tested. In r128: THREE.InstancedMesh exists, setMatrixAt exists. instanceColor: I recall `setColorAt` was added in r117? Let me think... InstancedMesh was introduced in r109 with instanceMatrix. instanceColor was added in r117? There was a PR \"InstancedMesh: add support for per-instance color\" — I think it landed in r117 or r118. r128 > r118, so setColorAt should exist. But to be extra safe, let me use the per-color InstancedMesh approach — no dependency on instanceColor. Actually, per-color meshes are simple and safe. Let me do that.\n\nHmm, but that complicates the \"addVoxel\" API slightly — just bucket by color key. Fine.\n\nLet me define a helper:\n\n```js\nconst buckets = {}; // color -> array of {x,y,z,sx,sy,sz}\nfunction vox(color, x, y, z, sx=1, sy=1, sz=1){ (buckets[color] ||= []).push({x,y,z,sx,sy,sz}); }\n```\n\nThen build InstancedMesh per bucket with BoxGeometry(1,1,1) and MeshLambertMaterial({color}).\n\nWater: separate mesh with transparent material, maybe animate opacity/position slightly.\n\nTerrain generation:\n\n```js\nconst R = 30; // island radius\nfunction isIsland(x,z){ const d = Math.hypot(x, z*1.15); return d < R; } // slightly elliptical\n```\n\nHmm, let me keep it circular with R=30, grid -32..31.\n\nWater bay: define bay as a circle centered at (16, 14) with radius 11, clipped to the island. Also maybe a channel for the bridge? Bridge: let me put the bridge over a narrow channel connecting the bay to a small lagoon, or the bridge connects the island to a small islet. Let me make a small islet at (26, 22)? That's outside the island radius... The islet can be its own small floating voxel cluster connected by a bridge from the island edge. Bridge spans from the island edge to the islet over water. But water is only on the island top... The islet floats separately with its own small water? Hmm.\n\nSimpler bridge: a bridge over a river/channel cut through the island. Let me cut a channel: a strip of water from the bay toward the center, e.g., along a curve... Straight channel: from bay center (16,14) toward (0, 6)? Then the bridge crosses the channel at some point, connecting the two land halves. That gives a meaningful bridge.\n\nLet me define the water region:\n- Bay: circle center (17, 13), radius 10.\n- Channel: rectangle from x=2 to x=17, z between 8 and 12 (width 4)? Let me make the channel: cells where z is in [8,11] and x is in [0, 20] → water. Then the bridge crosses at x≈8, spanning z from 7 to 12, deck at y=2, with arch supports.\n\nBeach: sand cells within distance 2 of water cells (and on land).\n\nAirport: rectangle x in [-26,-12], z in [-6, 10]? Runway along z? Let me put the runway along x: x in [-26,-12], z in [0,3] (width 3), dark asphalt with white dashed centerline and threshold stripes. Airplane parked near the runway or taking off? \"Runway and airplane\" — a static airplane on the runway is fine, or a plane slowly taxiing/taking off in a loop would be fun. Requirement is just \"airplane\". Let me make a plane that taxis and takes off in a loop? That adds complexity; a parked plane with propeller spinning is nice. Let me do a parked plane with spinning propeller. Actually, a plane doing slow takeoff loops would be cool but risky. Let me keep it parked with spinning propeller.\n\nAirport area should be flat: force terrain height to 1 in the airport rectangle, and no water there.\n\nBank: building near the center, e.g., at (-4, -4)? Let me place zones:\n\n- Hill with HOLLYWOOD: center (-12, -18), radius 9, height up to 7. Sign on the south-facing slope, letters facing +z (south). Camera orbits so it's visible from the south.\n- Airport: west: x in [-27,-13], z in [-4, 8]. Runway along x at z=2, from x=-26 to x=-14. Plane at (-18, 4) facing +x. Terminal building at (-20, -2), control tower at (-15, -3).\n- Bank: center-south, at (2, -6)? Let me put the bank at (0, -8), facing south (+z), with BANK text on the south facade.\n- Hotel strip: along the north waterfront? Water is southeast. Hotel strip along the beach: along the south/west edge of the bay. Let me place 4 hotels along the beach arc near the bay: positions around (2, 16), (8, 18), (14, 19), (20, 18)? Need land there. Island radius 30, so (14,19) has d=23.6 <30 OK. But the bay circle center (17,13) r=10 covers (14,19)? Distance from (14,19) to (17,13) = sqrt(9+36)=6.7 <10 → water. Hmm. Let me move the bay: center (18, 16), radius 9. Then hotels at (4,14), (9,16), (14,17), (19,17)? Check water: (14,17) to (18,16): distance ~4.1 <9 → water. Ugh.\n\nLet me restructure: bay in the southeast corner. Bay circle center (20, 18), radius 9. Land hotels along the beach to the west of the bay: (6, 16), (10, 17), (14, 17), (18, 16)? (18,16) to (20,18) distance = 2.8 → water. So hotels at (4,15), (8,16), (12,16), (16,15)? (16,15) to (20,18): distance 5 <9 → water. Hmm, the bay is big. Let me shrink the bay radius to 7, center (21, 19). Then beach ring around it. Hotels along the beach north of the bay: (10, 14), (14, 14), (18, 13), (22, 12)? Check island boundary: (22,12) d=25 <30 OK. Water check: (18,13) to (21,19): distance sqrt(9+36)=6.7 <7 → water. Ugh.\n\nAlternative: hotels along the west coast (a separate small beach?). Requirement: \"hotel strip along the waterline\" — water could be the bay. Let me place hotels in an arc along the beach west/north of the bay, computing positions that are on land and near water.\n\nMaybe simpler: make the bay a crescent: water where distance from (20,17) is in [5, 9]? No...\n\nLet me do this: water = circle center (19, 17), radius 8. Beach = land cells within 2 of water. Hotels: place 4 hotels on land cells adjacent to the beach, north of the bay: (12, 12), (16, 11), (20, 10), (24, 12)? Check water distance: (12,12)→(19,17): sqrt(49+25)=8.6 >8 land, near beach (8.6-8=0.6 → beach ring covers up to distance 10). Good, hotel at (12,12) is on the beach edge. (16,11): distance sqrt(9+36)=6.7 <8 → water! No good.\n\nOK, let me place hotels along the north shore of the bay: the bay center is (19,17); north shore is z ≈ 17-8=9 to 11. Hotels at z=10-11, x from 12 to 24: (12,10): distance to center sqrt(49+49)=9.9 land ✓ (beach ring: 9.9-8=1.9 → sand within 2 → yes beach). (16,10): sqrt(9+49)=7.6 <8 water ✗.\n\nThe bay is too close to the north. Let me move the bay center further southeast: (22, 20), radius 7. Island radius 30: (22,20) d=29.7 — the bay touches the island edge, making it an open bay (good — open to the sea? but the island floats in the sky; the water is contained... stylized, fine). Actually, if the bay touches the edge, water spills over the edge — visually fine (water voxels at the edge). Hmm, but \"floating island\" with water at the edge might look like it's spilling. Let me keep the bay fully inside: center (18, 16), radius 6.5. Then:\n\n- Water cells: distance to (18,16) < 6.5.\n- Beach: land cells within 2.5 of water.\n- Hotels along the northwest shore: (10, 12), (13, 10), (16, 9), (19, 9)? Check: (10,12)→(18,16): sqrt(64+16)=8.9 land ✓ beach? 8.9-6.5=2.4 <2.5 ✓ beach. (13,10): sqrt(25+36)=7.8 land, 7.8-6.5=1.3 beach ✓. (16,9): sqrt(4+49)=7.3 beach ✓. (19,9): sqrt(1+49)=7.1 beach ✓. Island boundary: all d<30 ✓.\n\nHotels face the water (south/southeast). Hotel strip = 4 similar buildings along the shore.\n\n- Marina: pier extending into the bay from the beach at (14, 13)? Pier: wooden planks extending from land into water, e.g., from (13,12) toward the bay center, plus boats (small hulls with masts) moored alongside. Marina at the west side of the bay: pier from (12.5, 13) extending southeast into the water. Boats: 3-4 small boats floating on the water near the pier.\n\n- Villa with pool: on the west side of the bay, on a nice spot: (8, 18)? Check water: (8,18)→(18,16): sqrt(100+4)=10.2 land ✓. Villa at (8,18), pool (blue box) beside it. Maybe also a palm tree.\n\n- Bridge: over the channel. Channel from the bay toward the center: rectangle x in [4, 18], z in [14.5, 17.5]? That cuts through the hotel area? Hotels at z≤10, fine. Channel z in [14,17], x in [2,18] → water. Then the bay (center (18,16) r6.5) connects to the channel. Bridge crosses the channel at x=8: deck from z=13 to z=18, y=2.5, with pillars. Road continues over the bridge.\n\nWait, but the channel cuts the island in two? Channel x in [2,18] — the east part (x>18) is the bay area anyway. The channel separates the south land (z>17, x in [2,18]) from the rest. South land: z in [17, ~26], x in [2,18] — a southern peninsula. The bridge connects them, and a road runs over it. Good: the road loop can go over the bridge.\n\nHmm wait, the villa at (8,18) is now in the channel water (z=18 is in [14,17]? no, 18 > 17, so land, south of the channel). Villa at (8, 20)? Let me place the villa on the southern peninsula: (8, 21), pool at (10, 21). Check island: d=sqrt(64+441)=22.5 <30 ✓.\n\nActually, let me reconsider — maybe simpler to skip the channel and have the bridge span a narrow inlet. The channel approach is fine. Let me finalize the water:\n\nwater(x,z) = dist((x,z),(18,16)) < 6.5 OR (x in [3,18] && z in [14,17]).\n\nHmm, the channel overlaps with the bay. Also make sure the channel doesn't hit the airport (x≤-13) ✓, bank (0,-8) ✓.\n\nBeach: land cells within 2.5 of any water cell. Compute by checking neighbors.\n\nRoads: let me define a road network as segments (thin dark boxes). Main loop road: a rounded rectangle loop around the center, avoiding water. Let me define waypoints for a car loop:\n\nLoop A (main): rectangle-ish loop: (-20,-10) → (10,-10) → (10, 8) → ... need to avoid water/channel. Let me design roads:\n\n- East-west road at z=-8: from x=-24 to x=14 (passes by the bank at (0,-8)? Bank at (2,-12)? Let me place the bank at (2, -12), facing south... hmm, the road at z=-8 passes in front. Bank facade faces the road (north, -z)? Text should face the camera... camera orbits; let me put BANK text on two facades (north and south) or on the roof? Let me put it on the front facade facing the road (north side, facing -z), and also on the back. Actually, simplest: put BANK text on all four sides? Or on a sign board on the roof? Let me put it on the two long facades.\n\nLet me lay out the road grid:\n- Road H1: z = -8, x from -24 to 16.\n- Road H2: z = 6, x from -24 to 12? Then curves...\n- Road V1: x = -20, z from -8 to 6?\n- Road V2: x = 12, z from -8 to 6, then continues to the bridge? Bridge at x=8...\n\nLet me simplify: one main loop road (for cars + chase) and a few streets.\n\nLoop waypoints (clockwise):\nP1 (-20, -8) → P2 (12, -8) → P3 (12, 4) → P4 (8, 8)?? Hmm, need to reach the bridge at x=8, channel z 14-17. Bridge deck from z=12 to z=19 at x=8. Road over the bridge: from (8, 8) to (8, 20), then along the peninsula... then back? The peninsula is small; the loop would be: ... (8,8) → (8,20) → (14, 22) → (16, 14)?? That crosses water (channel z14-17 x3-18: (16,14) is water ✗).\n\nAlternative: the loop goes over the bridge and back on a parallel road? Two parallel bridges? No. Let me make the loop: main island loop + a spur to the peninsula. Cars on the main loop; the chase can also be on the main loop. The bridge just needs to exist and maybe one car crosses it occasionally.\n\nSimpler: the road loop includes the bridge as a straight section: loop = (-20,-8) → (12,-8) → (12,6) → (8,6) → (8,20) [over bridge] → (4,22) → (-4,20) → (-12,12) → (-20,4) → (-20,-8). Check water crossings: (8,6)→(8,20): crosses channel z14-17 at x=8 → bridge there ✓. (4,22)→(-4,20): land? (4,22): d=22.4 ✓ land; channel z14-17 not crossed (z≥20) ✓. (-4,20)→(-12,12): land ✓. (-12,12)→(-20,4): passes near the airport? Airport x -27..-13, z -4..8: (-12,12)→(-20,4) crosses x=-13 at z≈11 — airport z range -4..8, so z=11 is outside ✓. But wait, the airport rectangle — let me define the airport flat area as x in [-27,-13], z in [-6, 6]. Runway at z=0..2? Let me put the runway along x at z=1, from x=-26 to x=-14, width 3 (z in [-0.5, 2.5]... grid cells z=0,1,2). Road (-12,12)→(-20,4): at x=-13, z = 12 - (1/8)*8 = 11 → outside airport z≤6 ✓.\n\nAlso road H1 z=-8 from x=-24 to 12: passes through the airport? Airport z -6..6, z=-8 is outside ✓. Bank at (2,-12)? Then the bank faces the road at z=-8 (north facade faces -z... road is at z=-8, bank at z=-12, so the bank's north facade (z=-11 side) faces the road. Text on that facade. Also add text on the south facade for visibility from both sides.\n\nHmm wait, I said the bank at (0,-8) earlier — let me place the bank building at (2, -12), size 6x4 (x: -1..5, z: -14..-10), facing north toward the road at z=-8. BANK text on the north facade (facing -z) and south facade.\n\nCars: loop path with waypoints; cars move along the polyline at constant speed, orienting along the direction. 4-6 regular cars + 2 chase cars. Chase: car A leads, car B chases 4 units behind, both on the loop; B's speed = A's speed + sin oscillation to close the gap slightly. Both always moving ✓.\n\nPeople: walk on sidewalks — offset paths parallel to roads (e.g., 1.2 units to the side of the road). 8-10 people, each with a small loop path or back-and-forth on a segment. Let me give each person a rectangular loop path near the roads, walking back and forth or looping. Simplest: each person walks along a segment back and forth (ping-pong), with bobbing animation.\n\nSidewalks: light gray thin boxes alongside roads.\n\nHelicopter: circle at radius 20, height 14, around center (0,0), rotor spinning, maybe slight tilt. Also a searchlight? Keep simple.\n\nPlane: parked at (-18, 4), facing +x (runway direction). Propeller spinning. Maybe also a second small plane? One is enough.\n\nBoats: 3 boats in the bay near the marina pier, gently bobbing (sin).\n\nClouds: 5-6 cloud clusters (white boxes) at various positions around/below the island, drifting slowly (rotate around center or move x and wrap).\n\nPalm trees: a few on the beach: brown trunk boxes + green leaf boxes.\n\nHill: terraced hill at (-12,-18): height = base + max(0, floor((9 - dist)*0.8))? Let me compute: hill center (-12,-18), radius 9. Height at center ~7. Terrain top y = 1 + hillHeight. HOLLYWOOD sign on the south slope: letters at z ≈ -12 (south edge of the hill), facing +z. Hill center z=-18, radius 9 → south edge z=-9. Letters at z=-10, on the slope. Letter height 7 rows × 0.5 = 3.5 units tall, placed on the slope... the slope is terraced; letters float on the hillside — acceptable (like the real sign on a hillside). Place letters at y from slopeY to slopeY+3.5. Compute the terrain height at the letter position and place the letters just above it.\n\nActually, simpler: flatten a terrace for the sign: in the hill area, force a flat terrace at height 4 for z in [-13,-11], x in [-20,-4]? Then letters stand on the terrace at y=4. Hmm, terracing the hill: height function with terraces: h = floor(smooth * 3) levels. Let me do: hillH(d) = max(0, ceil((9-d) * 0.9)) → levels 0..8. Then a terrace naturally forms. Sign terrace: for cells within the sign rectangle (x -21..-3, z -13..-11), set height to a fixed 3? That might look weird. Alternative: place letters on the slope, each letter column at its own terrain height — letters follow the slope. That looks natural (like the real Hollywood sign on a slope). Let me do that: for each letter voxel, y = terrainHeight(x,z) + row*0.5 + 0.25.\n\nWait, orientation: letters face +z (south). The hill is at z=-18, so the south slope faces the island center/south. Camera orbit sees it from the south ✓.\n\nLetter size: 0.5 per pixel → letter width 2.5, height 3.5. 9 letters: total width 9*2.5 + 8*0.5 (spacing) = 22.5+4 = 26.5. Hill radius 9 → diameter 18 < 26.5. Too wide. Let me make letters 0.35: width 1.75, total 9*1.75+8*0.35 = 15.75+2.8 = 18.55. Still ~ hill diameter. Let me widen the hill: radius 12, center (-12,-16). Then the hill spans x -24..0, z -28..-4. Island radius 30: (-24,-16) d=28.8 ✓ barely inside. Hmm, the airport is at x -27..-13, z -6..6 — the hill at z -28..-4 overlaps with the airport area at z -6..-4, x -24..-13. Conflict. Let me move the airport south: airport z in [0, 10]? Runway at z=5? Then the hill z -28..-6 is fine. Let me redo:\n\n- Hill: center (-13, -17), radius 11. Spans x -24..-2, z -28..-6. Island check: (-24,-17): d=29.5 ✓; (-13,-28): d=30.9 ✗ outside! Island radius 30 — the hill pokes out. Let me shrink: radius 9, center (-13,-16): spans z -25..-7, x -22..-4. (-13,-25): d=28.2 ✓. (-22,-16): d=27.2 ✓. OK, hill radius 9, but the sign needs width ~18.5 → spans x -22..-4 at the south slope z≈-8..-10. At z=-9, the hill's x range: dz=7 from center, dx = sqrt(81-49)=5.7 → x -18.7..-7.3, width 11.4 < 18.5. Still too narrow at that z.\n\nOptions: smaller letters (0.28 → total width 14.8) and place them at z=-11 (dz=5, dx=sqrt(81-25)=7.5 → width 15) — barely fits. Or make the hill an elongated ellipse (wider in x): hill radius function with elliptical distance: dx²/1.6² + dz²... Let me make the hill elliptical: rx=13, rz=8, center (-13,-16). Spans x -26..0 — (-26,-16) d=30.5 ✗. Center (-12,-16), rx=12, rz=8: x -24..0, z -24..-8. (-24,-16) d=28.8 ✓, (-12,-24) d=26.8 ✓. Sign at south slope z≈-9: dz=7, (7/8)²=0.77, remaining 0.23 → dx = 12*sqrt(0.23)=5.7 → width 11.5. Hmm, the slope narrows.\n\nAlternative: put the sign on a flattened terrace: force a flat area at height 3 for the sign rectangle (x -21..-3, z -11..-9), blending with the hill. The terrace cut into the hillside looks like a real sign clearing. Let me do that: in terrain generation, if the cell is in the sign rectangle → height = 3 (flat). The hill rises behind it (z < -11). Letters stand on the terrace at y=3, facing +z, with the hill rising behind — looks great.\n\nSign rectangle: x -21..-3 (width 18), z -11..-9. Letters: 9 letters, size 0.35, spacing 0.35: total width 9*1.75 + 8*0.35 = 18.55 — slightly wider than 18. Let me use size 0.33, spacing 0.33: 9*1.65+8*0.33 = 14.85+2.64 = 17.5 ✓ fits in 18. Letter height 7*0.33 = 2.3. Terrace at y=3, letters from y=3 to 5.3. Hill behind rises to ~7.\n\nHill height function: elliptical distance e = sqrt((dx/12)² + (dz/8)²), center (-12,-16). h = max(0, round((1-e)*8)) → at center e=0 → 8; at edge e=1 → 0. Terrace override in the sign rectangle → 3. Also ensure the terrace area is within the hill footprint (e<1): at (-12,-10): dz=6, (6/8)²=0.5625, dx=0 → e=0.75 <1 ✓ hill exists there (h=round(0.25*8)=2). Terrace sets it to 3 — slightly raised, fine. At (-21,-10): dx=-9, (9/12)²=0.5625, dz=6 → e=sqrt(1.125)>1 → outside the hill, flat land h=0 → terrace 3 creates a floating plateau edge... The terrace is a raised flat area; its edges are cliffs — voxel style, fine. Actually, let me blend: terrace height = max(terrainH, 3)? At (-21,-10) terrain 0 → 3. The plateau extends beyond the hill — looks like a mesa. Acceptable, or shrink the sign rectangle to x -19..-5. Let me use x -19..-5 (width 14), letters size 0.26, spacing 0.26: total 9*1.3+8*0.26 = 11.7+2.08=13.8 ✓. Letter height 1.8. Hmm, small letters might be hard to read.\n\nAlternative: make the whole hill bigger and move the airport. Let me reconsider the layout — maybe the airport in the southwest, hill in the north-center.\n\nNew layout:\n- Island radius 30, center (0,0).\n- Bay: center (18, 16), radius 6.5 (southeast).\n- Channel: x 3..18, z 14..17 → connects to the bay. Southern peninsula: z 18..26, x 0..16 area.\n- Hill: center (-8, -16), elliptical rx=14, rz=9 → spans x -22..6, z -25..-7. Island check: (-22,-16) d=27.2 ✓; (-8,-25) d=26.2 ✓; (6,-16) d=17 ✓. Sign terrace: x -16..0, z -12..-10 (width 16), height 3. Letters size 0.3, spacing 0.3: total 9*1.5+8*0.3 = 13.5+2.4 = 15.9 ✓ fits in 16. Letter height 2.1.\n- Airport: southwest: x -27..-14, z 2..12? Island check: (-27,12) d=29.5 ✓. Runway along x at z=7, x -26..-15, width 3 (z 6..8). Plane at (-20, 10) facing +x? Or on the runway. Terminal at (-24, 3), tower at (-16, 3). Flat area: force height 1 in the rectangle x -28..-13, z 1..13.\n- Bank: (4, -6)? Near the center, facing the road. Road H1 at z=-8... let me put the bank at (4, -12), hmm, the hill spans x -22..6, z -25..-7 — the bank at (4,-12) is inside the hill footprint! e at (4,-12): dx=12 → (12/14)²=0.73, dz=4 → (4/9)²=0.2 → e=0.96 → hill height ~0.3 → nearly flat. Borderline. Let me move the bank to (8, -10): e: dx=16 → >1 → flat ✓. Bank at (8,-10), size 6x4 (x 5..11, z -12..-8), facing north toward the road at z=-6? Let me set road H1 at z=-6, x -24..14. Bank's north facade at z=-8 faces the road ✓. BANK text on the north facade (facing -z) and south facade.\n\nHmm wait, the hill spans z -25..-7, x -22..6; road H1 at z=-6 is just south of the hill ✓.\n\n- Hotels: along the beach northwest of the bay: (10, 10), (14, 9), (18, 8), (22, 9)? Water check (center (18,16) r6.5): (10,10): distance sqrt(64+36)=10 ✓ land; beach? 10-6.5=3.5 >2.5 → not beach, grass. Hmm, hotels should be along the waterline — on the beach. Let me compute the beach ring: land cells within 2.5 of water. Water edge at distance 6.5 from (18,16). Beach cells at distance 6.5..9. Hotels at distance ~7.5-8.5 from the bay center, on the north/northwest side:\n  - (11, 10): distance sqrt(49+36)=9.2 — a bit far.\n  - (12, 11): sqrt(36+25)=7.8 ✓ beach.\n  - (16, 10): sqrt(4+36)=6.3 → water ✗.\n  - (14, 10): sqrt(16+36)=7.2 ✓ beach.\n  - (18, 9): sqrt(0+49)=7 ✓ beach.\n  - (22, 10): sqrt(16+36)=7.2 ✓ beach. Island: (22,10) d=24.2 ✓.\n  Hotels at (12,11), (14,10)?? Too close together (2 apart). Let me space them: (11,11), (15,10), (19,9), (23,10)? (11,11): sqrt(49+25)=8.6 beach ✓ (8.6-6.5=2.1<2.5 ✓). (15,10): sqrt(9+36)=6.7 ✓ beach. (19,9): sqrt(1+49)=7.1 ✓. (23,10): sqrt(25+36)=7.8 ✓ beach, island d=25.1 ✓.\n  Hotels face the water (south/southeast). Each hotel: 4x3 footprint, 3-4 stories, colorful, with window texture? Windows via small dark boxes or canvas texture. Let me add window rows as thin dark boxes on the facade — or simpler: use a canvas texture for the hotel facade with windows. Canvas texture per hotel color... let me keep it simple: buildings are solid-color boxes + a few window boxes (dark) on the water-facing facade. Or a canvas texture with windows — one shared texture, tinted by material color? Texture * color multiplication works (white windows on a colored background). Let me make a window texture (grid of dark windows on white), apply to hotel boxes with material color tint. In r128, MeshLambertMaterial with map + color works.\n\n  But my instanced mesh approach uses one material per color bucket — hotels with textures need a separate mesh. Fine: hotels as individual meshes (4 buildings), not instanced. Actually, let me simplify: all buildings as individual Box meshes (few dozen), terrain as instanced. Buildings: bank, 4 hotels, villa, terminal, tower, maybe a few generic houses. ~15 meshes — fine.\n\n- Villa with pool: on the peninsula or west side of the bay: (6, 20)? Peninsula: z 18..26, x 0..16. Villa at (6, 21), pool at (9, 21) (blue box 3x2, y=1.05). Palm trees nearby. Check water: channel z14..17 — villa z=21 ✓ land. Island d=sqrt(36+441)=21.8 ✓.\n\n- Marina: pier from the beach at (12, 13) into the bay: pier planks from (12,13) toward (17,15)? Direction into the water. Let me make the pier along x: from (11, 12) to (17, 14)? Water check: (17,14): distance to (18,16) = sqrt(1+4)=2.2 <6.5 water ✓. Pier: brown boxes at y=0.8, width 1.2. Boats moored on both sides at (14, 11.5), (15, 15.5), (17, 12.5)? Water check: (14,11.5): sqrt(16+20.25)=6.0 <6.5 ✓ water. (15,15.5): sqrt(9+0.25)=3 ✓. (17,12.5): sqrt(1+12.25)=3.6 ✓. Boats bob on the water.\n\n- Bridge: over the channel at x=8: deck from z=12.5 to z=18.5, y=2.2, width 2.5, with railings and 2 pillars at z=14, 17 (in the water). Road over the bridge: the loop road passes through (8, 6) → (8, 20).\n\nWait, the channel is z 14..17, x 3..18. The bridge at x=8 crosses z 14..17 ✓. Deck z 12.5..18.5 covers it.\n\nRoads (thin dark boxes at y=1.03, width 1.6):\n- H1: z=-6, x -24..14.\n- V1: x=-20, z -6..8? Connects H1 to the airport area? Airport z 1..13... V1 at x=-20 from z=-6 to z=2 (airport edge). Hmm.\n- Loop road for cars: let me define the loop: (-20,-6) → (12,-6) → (12,4) → (8,4)?? Then (8,4) → (8,20) over the bridge → (2,22) → (-6,18) → (-14,10) → (-20,2) → (-20,-6). Check water crossings: (8,4)→(8,20): crosses channel z14..17 at x=8 → bridge ✓. (2,22)→(-6,18): land ✓. (-6,18)→(-14,10): land ✓ (channel x≥3). (-14,10)→(-20,2): airport rectangle x -28..-13, z 1..13: crosses x=-14 at z≈2.5 — inside the airport! The road would cut through the airport apron. Let me adjust: (-6,18)→(-12,12)→(-20,4)→(-20,-6): (-12,12)→(-20,4): crosses x=-13 at z≈4.7 — airport z 1..13, x -28..-13: point (-13, 4.7) is inside the airport ✗. Hmm. Let me shrink the airport: x -27..-15, z 2..12. Then (-12,12)→(-20,4): at x=-15, z = 12 - (3/8)*8 = 9 → inside the airport (z 2..12) ✗ still.\n\nLet me route the loop west of the airport: (-6,18)→(-10,14)→(-16,10)?? Still crosses. The airport is in the west; the loop should pass south of it: (-6,18)→(-14,16)→(-22,10)→(-24,2)→(-24,-6)→(-20,-6)? (-22,10): airport x -27..-15, z 2..12 → inside ✗.\n\nOK, let me move the airport to the northwest instead: x -27..-15, z -14..-4? But the hill spans x -22..6, z -25..-7 — overlaps at x -22..-15, z -14..-7. Conflict again.\n\nLet me reorganize the quadrants:\n- North (z<0): hill (center-north), airport (northwest), bank (northeast?).\n- South (z>0): bay (southeast), hotels (bay shore), peninsula (south), villa (peninsula), marina (bay).\n\nAirport northwest: x -27..-15, z -14..-2. Hill: center (2, -16), rx=12, rz=8 → spans x -10..14, z -24..-8. No overlap with the airport (x≥-10 vs airport x≤-15) ✓. Island check: (2,-24) d=24 ✓; (14,-16) d=21.4 ✓; (-10,-16) d=18.9 ✓. Sign terrace: x -6..8, z -12..-10, height 3. Letters face +z (south), toward the island center. Camera sees from the south ✓.\n\nBank: northeast: (16, -8)? Facing the road. Road H1 at z=-6? Let me put the bank at (16, -10), size 6x4 (x 13..19, z -12..-8), facing north toward the road at z=-6. Island: (19,-12) d=22.5 ✓. Hill check: (16,-10): dx=14 → (14/12)²>1 → outside the hill ✓ flat.\n\nRoads:\n- H1 (main east-west): z=-6, x -24..20. Passes in front of the bank (z=-8 facade) ✓, south of the hill ✓, north of the airport? Airport z -14..-2 — H1 at z=-6 crosses the airport x range -24..-15 at z=-6 → inside the airport ✗. Hmm. Let me move the airport south: z -12..0? Still crosses z=-6.\n\nLet me put the airport entrance from the south: airport x -27..-15, z -10..2, runway along x at z=-4? H1 at z=-6 crosses it. Let me move H1 to z=-12? Then the bank at (16,-14)... getting complicated.\n\nAlternative: the road network doesn't need to be a perfect grid; the loop road can go around the airport. Loop: start at (-14, -12) [south of the airport? airport z -10..2 → -12 is south ✓]... wait, \"south\" is +z. Airport z -10..2; a road at z=-12 is north of it. Let me define the airport as x -27..-15, z -8..4 (runway at z=-2, along x). Loop road: (-13, -10) → ... hmm.\n\nLet me simplify: the loop road is a rounded rectangle avoiding all special zones:\nWaypoints: (-12, -12) → (14, -12) → (14, -2) → (10, 2) → (8, 6) → (8, 20) [bridge] → (2, 22) → (-8, 18) → (-12, 10) → (-12, -2) → (-12, -12).\nCheck zones:\n- Airport x -27..-15: loop x≥-12 ✓ west of the airport.\n- Hill x -10..14, z -24..-8: loop segment (-12,-12)→(14,-12): at z=-12, the hill's z range -24..-8 includes -12! The road crosses the hill footprint at x -10..14. Hill height at z=-12: dz=4 from center (2,-16), (4/8)²=0.25; at x=2: e=0.5 → h=round(0.5*8)=4. The road would cut through the hill ✗.\n\nLet me move the hill further north: center (2, -19), rz=7 → spans z -26..-12. Island: (2,-26) d=26 ✓. Loop at z=-12: hill edge at z=-12 (dz=7 → e=1 → h=0) ✓ just barely. Sign terrace: x -6..8, z -14..-12? At z=-13: dz=6, (6/7)²=0.73; at x=2: e=0.86 → h=round(0.14*8)=1. Terrace height 3 → raised plateau ✓. Letters at z=-13, facing +z, with the hill rising behind (z<-13) ✓.\n\nHmm, but the terrace at z -14..-12 and the road at z=-12 — adjacent, fine.\n\n- Bank (16,-10): loop segment (14,-12)→(14,-2) at x=14 passes near the bank x 13..19 — the road at x=14 cuts through the bank footprint (x 13..19, z -12..-8) ✗. Let me move the bank to (18, -10): x 15..21, z -12..-8. Road at x=14 ✓ west of the bank. Bank faces west toward the road? Text on the west facade (facing -x) and east facade. Or the bank faces south toward a street. Let me add a short street: from (14,-10) east to (22,-10)? That's a T-junction with the loop. Bank at (18,-14), facing north toward the street at z=-10. Bank x 15..21, z -16..-12. Island: (21,-16) d=26.4 ✓. Hill check: (18,-14): dx=16 → outside ✓.\n\n- Hotels (11,11), (15,10), (19,9), (23,10): loop segment (14,-2)→(10,2)→(8,6): hotels at z≥9 ✓ south of the loop. Road to the hotels? Add a street: from (10,2) south to (10,10)? Then east along z=10 to (23,10)? That street passes through the villa? Villa at (6,21) ✓ no. Street V3: x=10, z 2..10; street H3: z=10, x 10..23? Check water: bay center (18,16) r6.5: (18,10): distance 6 → water ✗! The street at z=10 crosses the bay at x 12..24? Distance from (18,16) to (x,10): sqrt((x-18)²+36) <6.5 → (x-18)² < 6.25 → x 15.5..20.5 → water. So the street at z=10 crosses water at x 15.5..20.5 ✗. Let me move the hotel street to z=8: (x,8): sqrt((x-18)²+64) ≥ 8 > 6.5 ✓ no water. Hotels at z 9..11 face north toward the street at z=8? Hotels face the water (south) — they're between the street (z=8) and the water (z≥12). Fine: hotels face south toward the water, street behind them.\n\nWait, hotels at (11,11), (15,10), (19,9), (23,10) — the street at z=8 runs along their north side ✓. Street H3: z=8, x 8..24. Connects to the loop at (10,2)? Let me connect: street V3: x=9, z 2..8; street H3: z=8, x 9..24. Check V3 at x=9, z 2..8: water? Bay distance sqrt(81+(z-16)²) ≥ 9 > 6.5 ✓.\n\n- Marina pier at (11,12)→(17,14): near street H3 (z=8) ✓ accessible.\n- Peninsula road: the loop goes (8,20)→(2,22)→(-8,18): on the peninsula ✓. Villa at (6,21): near the loop segment (8,20)→(2,22) ✓.\n\n- Channel x 3..18, z 14..17: loop segment (8,6)→(8,20) crosses at x=8 → bridge ✓. Street H3 at z=8 ✓ north of the channel. Hotels z 9..11 ✓ north of the channel (z≤17? channel z 14..17, hotels z 9..11 ✓).\n\nWait, hotel (11,11): channel x 3..18, z 14..17 — z=11 <14 ✓ land.\n\n- Beach ring around the bay and channel: sand cells within 2.5 of water. The channel creates a beach along its north/south shores ✓.\n\n- Airport access: road from the loop to the airport: street V4: x=-13, z -8..4? Loop at x=-12... let me add a street: from (-12,-2) west to (-15,-2) (airport edge), runway at z=-2? Runway along x at z=-2, x -26..-16, width 3 (z -3..-1). Plane parked at (-20, 1) facing +x? Or on the runway. Terminal at (-24, 2)? Let me put the terminal at (-24, 1), tower at (-17, 1). Hmm, the runway z -3..-1, terminal z 0..2 ✓ south of the runway.\n\nActually, the plane should be visible — let me park it on the runway at (-20, -2), facing +x, with the propeller spinning. Or taxiing? Parked is fine.\n\n- People sidewalks: along H1 (z=-6) and the loop. People walk on offset paths.\n\nNow, terrain heights: base land top y=1 (voxel at y=0.5? let me define: ground voxel top at y=1, so the ground box occupies y 0..1, center 0.5). Water surface at y=0.6 (water box y 0..0.6? or a thin box at y=0.55). Beach/land at y=1. Roads at y=1.02..1.06.\n\nHill heights: top y = 1 + h, h up to 8 → y=9. Sign terrace h=3 → y=4. Letters from y=4 to 6.1.\n\nFloating island bottom: for each land cell, the bottom depth: depth = 2 + floor((1 - d/R) * 10) → center depth 12, edge 2. Render voxels from y=0.5 down to -depth. That's a lot of instances: average depth ~7 → 4096 cells * 8 ≈ 33k + top. Hmm, but only cells within the island (~π*30² ≈ 2800 cells) → ~22k instances. Fine for InstancedMesh.\n\nActually, to reduce: render the bottom as a tapered cone? Voxel style wants stepped. Let me render columns but skip interior voxels not visible? All interior voxels are hidden anyway (surrounded). Only render the shell: top voxel + side voxels where neighbors are lower/absent + bottom cap. Simpler: render the top voxel + 2 below + bottom voxel at -depth. The sides between are hidden by neighbors... not exactly (terraces expose sides). Let me render: top voxel, plus voxels below the top for each neighbor that is lower or absent (exposed sides), plus the bottom voxel. That's more code.\n\nSimplest and robust: render full columns from top down to -depth, but only for cells where depth>0... 22k instances is honestly fine (InstancedMesh with 22k boxes = 22k*12 triangles = 264k triangles — fine for modern GPUs). Let me do full columns. Actually wait — full columns from y=0.5 down to -depth: for a cell with depth 12, that's 12 voxels. Total ≈ sum over cells of (1 + depth). Average depth ~6 → 2800*7 ≈ 20k. OK.\n\nBut colors: top voxel = grass/sand/rock; below = dirt/rock layers. Bucket by color: grass, sand, dirt, stone, water, road, etc.\n\nLet me also add a slight color variation (random tint) for visual interest — per-instance color requires instanceColor... with per-color buckets, variation is lost. Fine, flat colors are voxel-appropriate. Maybe 2-3 shades of grass in random buckets. Let me add slight variation by choosing from 2-3 shades per material type.\n\nWater animation: gentle — animate the water mesh's material opacity or y position slightly. Let me make the water a single merged geometry? Water cells as individual boxes in one InstancedMesh (blue, transparent). Animate: waterMesh.position.y = 0.05*sin(t). Subtle ✓.\n\nClouds: groups of white boxes, drifting: rotate slowly around the island center at radius 40-55, various heights (-5..15). Also a few clouds below the island.\n\nCamera: orbit radius 58, height 38, lookAt (0, 3, 0), fov 50. Island radius 30 + hill height... check framing: distance = sqrt(58²+35²)=67.7 (height 38-3=35). Half-angle to the island edge: atan(30/67.7)=23.9°. Vertical fov 50 → half 25° ✓. Horizontal: aspect 16:9 → hfov half ≈ atan(tan(25°)*1.78)=39° ✓. But the island is elliptical in view... the far edge is at distance 67.7+30=97.7, angle atan(30/97.7)... hmm, the bounding: the island fits if all points are within the frustum. The nearest edge point is at horizontal distance... let me just use radius 62, height 42, fov 50 and trust it; maybe add a slight camera bob. Actually, let me compute more carefully later; I can test by rendering... I can't easily test visually, but I can run a headless check? Maybe I can use node? Three.js in node without a DOM — can't render. Let me just be generous: radius 64, height 44, fov 50, lookAt (0,2,0). Distance ≈ 77.6. atan(30/77.6) = 21.1° < 25° ✓ with margin. The hill top at y=9 and the helicopter at y=14 also fit (vertical extent: from y=-12 (island bottom) to y=16 (helicopter): lookAt y=2, vertical half-angle needed: atan(14/77.6)=10.2° ✓).\n\nAlso \"the whole island stays in frame\" — a slow orbit keeps it centered ✓.\n\nNow, text readability: BANK — canvas texture: white \"BANK\" on a dark background? The bank building is light-colored; the sign is a dark blue panel with white/gold \"BANK\". Apply to a plane on the facade. In r128, CanvasTexture works.\n\nHOLLYWOOD — voxel letters, white, on the terrace. Readable from the south ✓.\n\nLet me also add a small info overlay (title) — optional, fine.\n\nNow, let me write the font data for the letters H, O, L, Y, W, D (5x7). Let me define them as arrays of strings.\n\nH: [\"X...X\",\"X...X\",\"X...X\",\"XXXXX\",\"X...X\",\"X...X\",\"X...X\"]\nO: [\".XXX.\",\"X...X\",\"X...X\",\"X...X\",\"X...X\",\"X...X\",\".XXX.\"]\nL: [\"X....\",\"X....\",\"X....\",\"X....\",\"X....\",\"X....\",\"XXXXX\"]\nY: [\"X...X\",\"X...X\",\".X.X.\",\"..X..\",\"..X..\",\"..X..\",\"..X..\"]\nW: [\"X...X\",\"X...X\",\"X...X\",\"X.X.X\",\"X.X.X\",\"XX.XX\",\"X...X\"] — hmm, W: let me use [\"X...X\",\"X...X\",\"X...X\",\"X.X.X\",\"X.X.X\",\"X.X.X\",\".X.X.\"]\nD: [\"XXXX.\",\"X...X\",\"X...X\",\"X...X\",\"X...X\",\"X...X\",\"XXXX.\"]\n\nHOLLYWOOD: H,O,L,L,Y,W,O,O,D.\n\nLetter placement: start x0 = -7.8 (terrace x -6..8, center 1; total width 15.9 → start 1-7.95 = -6.95). Let me compute: 9 letters, each 5 columns * 0.3 = 1.5 wide, spacing 0.3 → total = 9*1.5 + 8*0.3 = 13.5+2.4 = 15.9. Centered at x=1: start = 1 - 7.95 = -6.95. Terrace x -6..8 — letters span -6.95..8.95 — slightly over the terrace edges. Let me widen the terrace: x -8..10 (width 18), letters centered at x=1 ✓. Terrace z -14..-12. Letters at z=-13 (center), facing +z. Each letter voxel: box 0.3³ at (x, y, -13). y from 4.15 (terrace top y=4, voxel center 4+0.15) stepping by 0.3 per row, 7 rows → top at 4+2.1=6.1. Hill behind rises to y=9 at z=-19 ✓.\n\nWait, terrace height: I said h=3 → top y = 1+3 = 4 ✓.\n\nLetter color: white. Maybe add a slight shadow — skip.\n\nNow, cars: build a car group function: body box (1.4 x 0.5 x 0.8), cabin (0.7x0.4x0.7), 4 wheels (dark boxes), maybe headlights. Colors varied. Chase cars: red and blue (police?). Chase: car A (blue, \"police\") chases car B (red)? Or B leads, A chases. Both on the loop path. A follows B with a gap that oscillates: gap = 3 + 2*sin(t*0.5). Position along the path: compute the path length, parameterize by distance. Both cars move constantly ✓. Maybe the chase car also slightly offsets laterally (weaving): lateral = 0.3*sin(t*3).\n\nPath following: precompute the loop waypoints, segment lengths, total length. Function posAt(dist) → {x, z, angle}. Cars: dist += speed*dt.\n\nRegular cars: 5 cars at different speeds/offsets on the loop, plus maybe 2 cars on other streets (ping-pong). Let me keep them all on the loop with different offsets/speeds — but then they might overlap; different speeds → occasional overlaps, acceptable, or give them slightly different lateral offsets (lane offset ±0.4). Let me give each car a lane offset.\n\nPeople: 10 people. Each assigned a sidewalk segment (a straight line parallel to a road), walking ping-pong at speed ~0.8, with bobbing. Person: body box (0.3x0.5x0.3) colored shirt, head (0.25 cube) skin color, maybe legs? Keep it to body+head. Position y=1 (on the ground) + bob.\n\nSidewalks: light gray strips alongside roads: e.g., along H1 z=-6: sidewalk at z=-7.2 and z=-4.8? That's wide. Let me make sidewalks only on one side of some roads, width 0.8, at y=1.02. People walk on them.\n\nSimpler: define sidewalk paths as arrays of points; render thin boxes along each segment; people walk along them. Let me define a few sidewalk loops:\n- SW1: rectangle around the bank area: (12,-8)→(22,-8)→(22,-12)→(12,-12)? Near the bank/street.\n- SW2: along H1: (-12,-7.2)→(14,-7.2).\n- SW3: along the hotel street: (9,7)→(24,7)? Wait, the street is at z=8, sidewalk at z=7.\n- SW4: along the beach promenade?\n\nPeople ping-pong along these segments. Fine.\n\nHelicopter: group: body (box 1.6x1.2x3?), let me do: body box (1.2, 1, 2.4) red, tail boom (0.3,0.3,2) extending back, tail rotor (thin box spinning in the XY plane at the tail), main rotor: 2 thin boxes (4.5, 0.06, 0.3) crossing, spinning around Y at the top. Skids: 2 boxes below. Flight: circle radius 22, center (0, 14, 0)? Around the island center, height 13, speed 0.25 rad/s, banking tilt into the turn, bobbing. Rotor spins fast.\n\nBoats: hull (box 1.6x0.5x0.8 brown/white), mast (thin box), maybe a small cabin. Bobbing: y = 0.6 + 0.08*sin(t*2+phase), slight rotation.z rocking.\n\nPlane: fuselage (box 1x1x5 white), wings (box 6x0.2x1.2), tail fin, propeller (spinning thin box at the nose), maybe landing gear. Parked at (-20,-2) on the runway, facing +x. Propeller spins.\n\nPalm trees: trunk (0.3x2x0.3 brown, slightly... keep straight), leaves: 4-5 green boxes radiating at the top + a coconut? Keep it simple: a cross of leaf boxes at the top. Place 5-6 on the beach.\n\nStreetlights: skip (time).\n\nBank building: white/cream box (6 x 3.5 x 4), with columns? Add: a base step, a pediment (triangular-ish → use a box), BANK sign panel on the north and south facades: a plane with canvas texture \"BANK\" (dark blue background, white text, maybe a gold border). Also a door.\n\nHotel: box 3.5 x 4 x 2.5, colorful (coral, teal, yellow, pink), window texture on the facade facing the water (south): use a canvas texture with a window grid; apply to a slightly offset plane on the south face, or use the texture on the whole box (windows on all sides — fine). Let me apply the window texture to the whole hotel box with a tint color. In r128, MeshLambertMaterial({map, color}) — the map is multiplied by the color ✓. Make the window texture: white background, dark blue window rectangles in a grid. Tinted by the hotel color → colored walls with dark windows ✓. Also a roof edge, maybe a pool on one hotel? Skip.\n\nVilla: white box 4x2.5x3, flat roof, pool: blue box 3x0.3x2 at y=1.05 beside it, with a coping (white frame). Palm trees nearby. Maybe a fence? Skip.\n\nTerminal: low building 5x2x3 gray-blue, tower: cylinder? Voxel: box tower 1.5x6x1.5 + top box 2.5x1.5x2.5 glass.\n\nControl tower at (-17, 1)? Terminal at (-24, 1). Runway z -3..-1, x -26..-16. Plane at (-20,-2). Tower at (-16, 2)? Let me place: terminal (-24, 2), tower (-17, 2). Hmm, the runway x -26..-16 — the tower at x=-17 z=2 is south of the runway ✓.\n\nAirport flat area: force terrain height 1 (no hill) in the rectangle x -28..-14, z -10..4. The hill is at x -10..14 ✓ no overlap.\n\nAlso ensure no water in the airport/bank/hotel areas: the bay is far southeast ✓.\n\nRoads to render (dark gray boxes, width 1.6, y=1.03, height 0.06):\n- H1: z=-6, x -24..20 → box center (−2, 1.03, −6), size (44, 0.06, 1.6). Wait, x -24..20 → length 44, center x=-2.\n- Loop segments: (-12,-12)→(14,-12); (14,-12)→(14,-2); (14,-2)→(10,2); (10,2)→(8,6); (8,6)→(8,20); (8,20)→(2,22); (2,22)→(-8,18); (-8,18)→(-12,10); (-12,10)→(-12,-2); (-12,-2)→(-12,-12).\n  Diagonal segments: render as rotated boxes — compute length and angle, place a box rotated around Y. Fine.\n- Street V3: x=9, z 2..8. Street H3: z=8, x 9..24.\n- Airport access: (-12,-2)→(-16,-2)? Runway is separate (darker, wider).\n- Runway: x -26..-16, z -3..-1: box (-21, 1.02, -2), size (10, 0.08, 3), dark asphalt; centerline dashes: white small boxes along z=-2; threshold stripes at both ends.\n\nRoad markings: dashed centerline on H1 and the loop? Add dashes on H1: white boxes every 2 units. Maybe skip on the loop. Let me add dashes on H1 and the runway.\n\nBridge: deck box (2.5, 0.3, 7), at (8, 2.0, 15.5)? Channel z 14..17, deck z 12.5..18.5 → center z=15.5, length 6. Deck top y=2.15? The road over the bridge should connect to the road at y~1.05... a height difference — the bridge deck at y=1.6 with ramps? Voxel style: let me make the deck y=1.5 (top 1.65), with ramp boxes at both ends (stepped). Cars on the bridge: they follow the loop path at a constant y=1.05... they'd clip through the deck. Let me make the bridge deck top at y=1.1 (nearly flush): deck box (2.5, 0.5, 6.5), center y=0.85 → top 1.1. Pillars from the water bottom up to the deck. Railings: thin boxes on both sides at y=1.3. Cars pass over at y≈1.05 ✓ nearly flush. Water at y=0.6 below ✓.\n\nActually, the channel water: water cells in the channel are rendered as water boxes at y 0..0.6. The bridge pillars stand in the water ✓.\n\nMarina pier: from (11,12) to (17,14): direction (6,2), length ~6.3. Pier box rotated: (1.2, 0.25, 6.5), center (14, 0.85, 13), rotated by angle atan2(2,6)=0.32 rad around Y. Top y≈0.98. Pilings: small boxes at intervals going down into the water. Boats alongside.\n\nAlso a second pier? One is enough, maybe an L-shape. Keep it to one.\n\nNow, instance buckets and colors:\n- grass: #58b368 / variation #4ca55f, #63c078\n- sand: #e8d592 / #dfc987\n- dirt: #8a6b45\n- stone: #7d7d85 / #6e6e76\n- water: #3fa7e0 (transparent 0.85)\n- road: #3a3a42\n- runway: #2e2e36\n- white: #f5f5f5 (letters, markings)\n- trunk: #7a5a38\n- leaf: #3e9e4f\n- building colors...\n\nBuildings as individual meshes with their own materials (not instanced) — easier for textures.\n\nTerrain generation code:\n\n```js\nconst R = 30;\nfunction landHeight(x, z) {\n  // returns top height (1 = base)\n  const d = Math.hypot(x, z);\n  if (d > R) return -1; // no land\n  // hill\n  const hx = (x - 2) / 12, hz = (z + 19) / 7;\n  const e = Math.sqrt(hx*hx + hz*hz);\n  let h = 1;\n  if (e < 1) h = 1 + Math.round((1 - e) * 8);\n  // sign terrace\n  if (x >= -8 && x <= 10 && z >= -14 && z <= -12) h = Math.max(h, 4); // top y=4 → h=3?\n  ...\n}\n```\n\nWait, let me define h as the number of voxels above the base? Let me define topY = the y of the top surface. Base topY=1. Hill: topY = 1 + round((1-e)*8). Terrace: topY = 4 (within the rectangle). Airport flat: topY=1 (force, the hill doesn't reach there anyway).\n\nWater cells: topY = 0 (water surface 0.6). Beach: sand.\n\nFor each cell (x,z) integer in [-32, 32):\n- If water(x,z): water box at (x, 0.3, z), size (1, 0.6, 1) → top 0.6. Also the ground below? The water sits on... the island floats; under the water there should be a seabed? The water area is within the island footprint; below the water, render dirt/stone columns down to the taper depth (seabed). So water cells also get a column from y=0 down to -depth, colored dirt/stone, with the water box on top. Actually, the column top for water cells: y=0 (below the water). Let me render the column from y=-0.5 down to -depth for water cells (top voxel at y=-0.5, dark sand/seabed color), plus the water box.\n\nHmm, simpler: for all cells within the island: column from topY-0.5 down to -depth... let me define: for land cells, voxels at y = topY-0.5, topY-1.5, ..., down to -depth+0.5. Top voxel color: grass/sand (or rock if steep?). Below: dirt for 2, then stone. For water cells: seabed voxel at y=-0.5 (dark sand), then dirt/stone down to -depth, plus a water box at y=0.3.\n\nDepth: depth = 1 + floor((1 - d/R) * 9) → center ~10, edge 1. Also add randomness? Keep it deterministic.\n\nEdge cells (d near R): the island edge should look irregular — add noise to the radius: R_eff = R + 1.5*sin(x*0.7)*cos(z*0.6)? Let me add: dEff = hypot(x,z) * (1 + 0.06*sin(x*0.5+z*0.3)) — subtle irregularity. Or use a hash noise. Let me keep it simple with a sine-based wobble.\n\nAlso ensure the airport/hill/terrace areas are within the island ✓.\n\nBeach detection: for each land cell, if any of the 8 neighbors (or within radius 2) is water → sand. Let me check neighbors within Chebyshev distance 2.\n\nAlso the beach should be along the waterline — the bay + channel shores ✓. Maybe also add a small \"ocean\" edge? No, the island floats in the sky; the water is the bay. Fine.\n\nNow, the island floats in the sky: background = sky gradient. scene.background = color #87ceeb; add fog? Fog would hide the island edges... use a light fog far away. Add a sun (directional light) + ambient + hemisphere. Shadows? Shadows would be nice but costly with 20k instances — InstancedMesh can cast shadows... let me skip shadows for performance, use good lighting instead. Maybe enable shadows only for buildings/cars? Skip — keep it simple and fast.\n\nClouds: 6 clusters, each 4-7 white boxes, at radius 45-60, y -8..18, drifting: angle += 0.01*dt... rotate the whole cloud group around the Y axis at the island center. Also 2 clouds below the island (y=-15).\n\nCamera orbit: angle t*0.05 rad/s (full orbit ~2 minutes). Radius 64, height 44, lookAt (0,2,0). Maybe a slight height oscillation ±2.\n\nNow, let me also handle the \"BANK\" canvas texture:\n\n```js\nfunction textTexture(text, bg, fg, w=256, h=128, font='bold 90px Arial') {\n  const c = document.createElement('canvas'); c.width=w; c.height=h;\n  const g = c.getContext('2d');\n  g.fillStyle=bg; g.fillRect(0,0,w,h);\n  g.fillStyle=fg; g.font=font; g.textAlign='center'; g.textBaseline='middle';\n  g.fillText(text, w/2, h/2);\n  const t = new THREE.CanvasTexture(c); return t;\n}\n```\n\nBank sign: a plane 4x1.2 on the north facade (z=-12 side... the bank is at (18,-14), x 15..21, z -16..-12; the north facade is at z=-16? Wait, the bank faces the street at z=-10 → the south facade is at z=-12. The street is at z=-10, north of the bank? The bank z -16..-12, the street z=-10 → the street is north of the bank (z=-10 > -12). So the bank faces north: the facade at z=-12 faces +z... wait, z=-12 is the south edge of the bank (z from -16 to -12; -12 is the larger z = south). The street at z=-10 is south of the bank. So the bank's south facade (z=-12) faces the street ✓. Sign plane at z=-11.9, facing +z (south). Also a sign on the north facade (z=-16.1, facing -z) for visibility from the north.\n\nHmm wait, I need to double-check the orientation: in Three.js, +z is toward the viewer by default (the camera looks down -z). \"South\" = +z is arbitrary but consistent. The bank's south facade at z=-12 faces +z (toward the street at z=-10) ✓. The plane's rotation: a PlaneGeometry faces +z by default ✓. For the north facade, rotate by π around Y.\n\nHOLLYWOOD letters face +z (south) ✓, the hill is to the north (z=-19) ✓.\n\nHotels face the water: the water is southeast of the hotels; the hotels are at z 9..11, the bay center at z=16 → the water is to the south (+z). The hotel's south facade faces +z ✓ windows on all sides anyway.\n\nNow, car path (loop) waypoints — let me finalize:\n\n```js\nconst loop = [\n  [-12,-12],[14,-12],[14,-2],[10,2],[8,6],[8,20],[2,22],[-8,18],[-12,10],[-12,-2]\n];\n```\nClosed loop (returns to the first). Check each segment against water:\n- (-12,-12)→(14,-12): z=-12 constant; water? Bay center (18,16) far ✓; channel z14..17 ✓ no.\n- (14,-12)→(14,-2): x=14; bay distance sqrt(16+(z-16)²) ≥ 4... at z=-2: sqrt(16+324)=18.5 ✓; channel x3..18, z14..17: z≤-2 ✓ no.\n- (14,-2)→(10,2): ✓ land.\n- (10,2)→(8,6): ✓.\n- (8,6)→(8,20): crosses the channel z14..17 at x=8 → bridge ✓ (the bridge is there).\n- (8,20)→(2,22): ✓ peninsula land. Channel z≤17 ✓.\n- (2,22)→(-8,18): ✓.\n- (-8,18)→(-12,10): ✓ (channel x≥3).\n- (-12,10)→(-12,-2): ✓.\n- (-12,-2)→(-12,-12): ✓.\n\nAlso check the loop against buildings: bank x15..21 ✓ (loop x≤14). Hotels z≥9, loop z≤6 near x 8..10 ✓. Villa (6,21): loop segment (8,20)→(2,22): at x=6, z=21 → passes right through the villa! Move the villa to (5, 24)? Island: (5,24) d=24.5 ✓. Segment (8,20)→(2,22): at x=5, z=21. Villa at (5,24) ✓ clear. Pool at (8,24)? Let me place the villa at (4,24), pool at (7,24). Check the segment: at x=7, z≈20.7 ✓ clear.\n\nHmm wait, also check the villa against the channel: z=24 > 17 ✓.\n\nMarina pier (11,12)→(17,14): near the loop? Loop (10,2)→(8,6) ✓ far. Street H3 z=8 ✓ north.\n\nBoats at (14,11.5), (15,15.5), (17,12.5): check the pier line (11,12)→(17,14): the boats are alongside ✓.\n\nNow, people sidewalks:\n- Along H1 (z=-6): sidewalk at z=-7.3, x -12..14. People walk there.\n- Along the hotel street H3 (z=8): sidewalk at z=6.8, x 9..24.\n- Along the bank street: the street at z=-10? I said the bank faces the street at z=-10 — wait, did I add a street at z=-10? The loop has (-12,-12)→(14,-12) at z=-12, and H1 at z=-6. The bank at (18,-14) z -16..-12 — its south facade z=-12 is adjacent to the loop road at z=-12! The road at z=-12 passes right in front of the bank ✓. So the bank faces the loop road. Sidewalk at z=-10.8, x 14..22.\n- Beach promenade: along the beach north of the bay: z=12.5? x 8..20? Check water: (x,12.5): bay distance sqrt((x-18)²+12.25) ≥ 3.5... at x=18: 3.5 <6.5 → water ✗. The promenade at z=11: at x=18: distance 5 <6.5 water ✗. Hmm, the beach north of the bay is narrow. Let me skip the promenade; use the hotel street sidewalk.\n\nPeople: assign each to a segment:\n- P1-P3: H1 sidewalk (-12,-7.3)→(14,-7.3), various phases.\n- P4-P6: hotel sidewalk (9,6.8)→(24,6.8).\n- P7-P8: bank sidewalk (14,-10.8)→(22,-10.8).\n- P9-P10: loop west sidewalk (-13.3,-2)→(-13.3,-12)? Along the road at x=-12, sidewalk at x=-13.3.\n\nPeople ping-pong along their segments.\n\nCars: 6 total on the loop: 4 regular (various colors, speeds 3-5, lane offsets), 2 chase (speed 5.5, gap oscillating). Lane offset: perpendicular ±0.45. Regular cars keep right: offset +0.45 relative to the direction? The chase cars: the leader at offset -0.45 (left lane, speeding), the chaser behind. Both moving ✓.\n\nCar orientation: angle = atan2(dx, dz)? For a box car facing along the direction: build the car with its length along +z? Let me build the car with its length along the X axis... simpler: build the car facing +z (length along z), then rotation.y = atan2(dx, dz). With the car's forward = +z: rotation.y = Math.atan2(dirX, dirZ) ✓.\n\nHelicopter path: circle radius 20, center (0,0), y=13, angular speed 0.3. Position (20cos a, 13+sin(t)*0.5, 20sin a), facing the tangent: rotation.y = -a + ... let me compute: velocity direction = (-sin a, 0, cos a) * ... rotation.y = atan2(vx, vz) = atan2(-sin a, cos a) = -a. Bank: rotation.z = 0.2 (into the turn). Rotor: rotation.y += 30*dt.\n\nPlane propeller: rotation.x += 20*dt (propeller in the YZ plane facing +x).\n\nBoat bobbing, cloud drift, water bobbing ✓.\n\nNow, let me also think about the \"floating island stays in frame\" — the camera orbits at a fixed radius/height looking at the center ✓.\n\nPerformance: ~20k instanced boxes + ~50 meshes + animation — fine.\n\nLet me also add a subtle vignette/overlay title \"Voxel Island\" in the corner — optional, nice. Keep it minimal.\n\nEdge cases: three.js r128 CDN: https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js ✓ reliable.\n\nNow, let me write the code. Structure:\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Floating Voxel Island</title>\n<style>\n  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#8ec9ee; }\n  #hud { position:fixed; left:12px; bottom:10px; color:#fff; font-family:monospace; font-size:12px; text-shadow:0 1px 2px rgba(0,0,0,.4); opacity:.85; pointer-events:none; }\n</style>\n</head>\n<body>\n<div id=\"hud\">FLOATING VOXEL ISLAND — drag-free auto orbit</div>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script>\n<script>\n(function(){\n  // renderer, scene, camera, lights\n  // voxel bucket system\n  // terrain generation\n  // water\n  // buildings: bank, hotels, villa, airport, terminal, tower\n  // HOLLYWOOD letters\n  // roads, runway, bridge, pier, sidewalks\n  // palms, boats, clouds\n  // cars, chase, people, helicopter, plane\n  // animation loop\n})();\n</script>\n</body>\n</html>\n```\n\nLet me write the voxel system:\n\n```js\nconst buckets = new Map();\nfunction vox(color, x, y, z, sx, sy, sz) {\n  if (!buckets.has(color)) buckets.set(color, []);\n  buckets.get(color).push([x, y, z, sx, sy, sz]);\n}\nfunction buildVoxels() {\n  const geo = new THREE.BoxGeometry(1, 1, 1);\n  for (const [color, list] of buckets) {\n    const mat = new THREE.MeshLambertMaterial({ color });\n    const mesh = new THREE.InstancedMesh(geo, mat, list.length);\n    const m = new THREE.Matrix4();\n    list.forEach((v, i) => {\n      m.makeScale(v[3], v[4], v[5]);\n      m.setPosition(v[0], v[1], v[2]);\n      mesh.setMatrixAt(i, m);\n    });\n    mesh.instanceMatrix.needsUpdate = true;\n    scene.add(mesh);\n  }\n}\n```\n\nWait — makeScale then setPosition: setPosition sets the translation elements ✓ (the matrix is scale-only, then position is set) ✓.\n\nWater as a separate transparent instanced mesh (or a regular mesh with merged geometry — instanced is fine):\n\n```js\nconst waterMat = new THREE.MeshLambertMaterial({ color: 0x3fa7e0, transparent: true, opacity: 0.85 });\n```\n\nTerrain generation:\n\n```js\nconst R = 30;\nfunction isWater(x, z) {\n  const db = Math.hypot(x - 18, z - 16);\n  if (db < 6.5) return true;\n  if (x >= 3 && x <= 18 && z >= 14 && z <= 17) return true;\n  return false;\n}\nfunction edgeWobble(x, z) { return 1 + 0.05 * Math.sin(x * 0.55 + 1.3) * Math.cos(z * 0.48 - 0.7); }\nfunction inIsland(x, z) { return Math.hypot(x, z) * edgeWobble(x, z) < R; }\nfunction hillTop(x, z) {\n  const hx = (x - 2) / 12, hz = (z + 19) / 7;\n  const e = Math.sqrt(hx * hx + hz * hz);\n  if (e >= 1) return 1;\n  return 1 + Math.round((1 - e) * 8);\n}\nfunction topY(x, z) {\n  if (!inIsland(x, z)) return -999;\n  if (isWater(x, z)) return 0;\n  let t = hillTop(x, z);\n  // airport flat\n  if (x >= -28 && x <= -14 && z >= -10 && z <= 4) t = 1;\n  // sign terrace\n  if (x >= -8 && x <= 10 && z >= -14 && z <= -12) t = Math.max(t, 4);\n  return t;\n}\n```\n\nWait, the terrace topY=4 means the top surface is at y=4 → the top voxel center is at 3.5. Letters stand at y=4 ✓.\n\nHmm, the terrace rectangle x -8..10, z -14..-12: is it within the hill? At (10,-13): hx=(10-2)/12=0.67, hz=(-13+19)/7=0.857 → e=sqrt(0.44+0.73)=1.08 >1 → outside the hill → base 1 → terrace raises it to 4 → a plateau edge on the east side. At (-8,-13): hx=-0.83, hz=0.857 → e=1.19 → outside → plateau. So the terrace is a raised mesa spanning x -8..10 — its east/west ends are cliffs. The hill proper spans x -10..14 at z=-19... the terrace connects to the hill in the middle. Visually: a flat mesa with the sign, the hill rising behind (north). Acceptable — actually, let me widen the hill's rz so the terrace is more embedded: hill center (2,-18), rx=13, rz=9 → spans z -27..-9, x -11..15. Island check: (2,-27) d=27 ✓; (-11,-18) d=21 ✓; (15,-18) d=23.4 ✓. Terrace z -14..-12: at (2,-13): hz=(−13+18)/9=0.556, e=0.556 → hill h=1+round(0.444*8)=1+4=5 → the terrace (4) is lower than the hill there (5)! The terrace would be a notch cut into the slope — actually that's fine/good (a cleared area on the slope). But then the letters at y=4 with the hill at 5 right behind... the letters are 2.1 tall → top at 6.1, the hill behind at 5 → the letters are visible against the hill ✓. Hmm, but the terrace max(t,4) → at (2,-13) t=5 → stays 5, no flat terrace! The letters would stand on varying heights.\n\nLet me instead force the terrace to a fixed height: within the rectangle, t = 4 (override). Then at (2,-13) the hill (5) is cut down to 4 → a flat cleared area ✓. The hill rises behind at z<-14 ✓. The terrace edges at x=-8 and x=10: at (-8,-13): e: hx=(-8-2)/13=-0.77, hz=5/9=0.556 → e=0.95 → hill h=1+round(0.05*8)=1 → the terrace 4 is a cliff there. Fine — a mesa-like clearing. Actually, let me shrink the terrace to x -7..9 and make the letters fit: letter total width 15.9 centered at x=1 → -6.95..8.95 ✓ within -7..9.\n\nAlso the road at z=-12 (loop segment (-12,-12)→(14,-12)): the terrace z -14..-12 includes z=-12 → the road runs along the terrace's south edge at height 4?? The road is rendered at y=1.03 — it would float/clash with the terrace (top y=4). Problem! The loop road\n\nI have thought about this long enough; time to give my answer.\n\nEmpty folder. Alright, let's write the complete index.html. I'll write it carefully, including all 13 requirements.\n\nThere's a bug I intentionally left in: I wrote `roadSeg` to push `{m: m}` into the bucket, but `buildVoxels()` runs before `buildRoads()`... no wait, let me check the order. I'm calling `buildVoxels()` and then `buildRoads()` at the end. But `roadSeg` is called during setup (before buildVoxels). The problem is: `buildVoxels` iterates over all buckets and handles entries — but roadSeg pushes `{m: m}` objects, and buildVoxels doesn't handle those (it expects arrays). Then buildRoads handles both. But buildVoxels runs first and would crash on `{m:...}` entries (v[3] would be undefined → makeScale(undefined...) → NaN matrix, but wouldn't crash). Actually, makeScale(undefined) produces NaN — the matrix becomes NaN, and then buildRoads overwrites with setMatrixAt... no wait, buildRoads creates a new InstancedMesh for the same bucket and adds it to the scene — meaning the bucket gets rendered twice (once by buildVoxels with a NaN matrix for the road entries, and once by buildRoads). The NaN matrix mesh would render garbage or nothing.\n\nThis is messy. Let me clean it up: remove the `buildRoads`/`buildVoxels` duplication. Better approach: have a single builder that handles both array entries and matrix entries, and call it only once. Also, I left behind a weird `vox` reassignment (`var _origVox = vox; vox = function...`) — this is pointless and confusing. Let me clean this up.\n\nAlso, there's a bug in the shirt color array: `0x6d5` — this is a valid hex number (0x6d5 = 1749), a dark color. It was probably meant to be 0x6d5cd4 or something. Let me fix it to a proper color.\n\nAlso, `driveCar(leader, leader.dist + Math.sin(t * 2.1) * 0.0)` — multiplying by 0.0 is pointless. Let me clean this up.\n\nAlso, the bridge deck is at y=0.85, height 0.5 → top surface is 1.1. The road on the loop is at y=1.03, height 0.06 → top surface is about 1.06. The car is at y=1.06. The bridge deck top surface at 1.1 is slightly above the road — the car would slightly clip into the deck. The car's body center is at 1.06+0.32... the car group is at y=1.06, wheels at 0.11 → wheel bottom is about 1.06. Deck top surface 1.1 → wheels sink 0.04 into the deck. Minor. Let me lower the deck: center y=0.8, height 0.5 → top surface 1.05. Good.\n\nAlso, the ramps at y=1.05, height 0.5 → top surface 1.3 — these stick up above the road. The ramps are at z=11.8 and 19.2, outside the channel (channel is z 14..17), on land where the road is at y~1.06. A ramp with top surface 1.3 would be a bump the car visually drives through. Let me make the ramps flush: center y=0.8, height 0.5 → top surface 1.05, same as the deck. Actually, the ramps are meant to visually connect the road (1.06) and the deck (1.05) — both are nearly flush, so the ramps are barely needed. Let me just make them thin flush boxes.\n\nAlso, checking the terrace: `if (x >= -7 && x <= 9 && z >= -14 && z <= -12) t = 4;` — the letters are at zRow=-13, standing on top of y=4. The terrace top surface is y=4 (voxel center 3.5, top surface 4). Letters start at y = 4 + 0.15 → bottom is 4. Good.\n\nBut wait — the loop road segment (-12,-12)→(14,-12) passes through z=-12, which is inside the terrace rectangle (z -14..-12). The terrace forces t=4 there, so the road at y=1.03 would be inside/below the terrace terrain (top surface y=4)! The road would be buried. Problem!\n\nThe terrace rectangle z -14..-12 includes z=-12 where the road runs. Let me shrink the terrace to z -14..-13 (only z=-14 and z=-13... wait, cells are integers: z=-14, -13). The letters are at z=-13 — they'd stand on the terrace at z=-13 ✓. The road at z=-12 is outside the terrace ✓. But the letters at z=-13: the terrace covers z=-14..-13 → the letter row at z=-13 stands on top of the terrace ✓.\n\nHmm, but the hill behind: the hill center is (2,-18), rz=9 → the hill extends to z=-9. At z=-13, the hill height: hz=(-13+18)/9=0.556; at x=2: e=0.556 → h=1+round(0.444*8)=1+4=5. The terrace forces t=4 at z=-13 → cuts the hill down to 4 there. The letters (height 2.1, from y=4 to 6.1) stand in front of the hill which rises to 5-9 behind ✓.\n\nAlso, checking the road at z=-12 and the terrace at z=-13: adjacent, no problem.\n\nAlso, the houses at [-16,-4] and [-18,2]: are they on land? (-16,-4): d=16.5 ✓. (-18,2): d=18.1 ✓. [16,2]: d=16.1 ✓. [20,-2]: d=20.1 ✓. All inside the island ✓. Are they on flat ground? The hill extends to x -11..15, z -27..-9 — the houses are at z≥-4 ✓ outside the hill. Water? The bay is far away ✓.\n\nWait, house [-16,-4]: the airport flat area is x -28..-14, z -10..4 → (-16,-4) is inside the airport rectangle! The house would be on the airport apron. Hmm, the airport apron is flat (t=1) so the house sits fine, but it's inside the airport zone. The runway is at z -3..-1, x -26..-16. The house at (-16,-4) is right next to the runway edge (x=-16 is the runway's east edge, z=-4 is just south of the runway's z=-3 edge). A house 1 unit from the runway edge — too close. Let me move the houses: [-16,-4] → [-10,-4]? (-10,-4): d=10.8 ✓ land, outside the airport (x≥-14) ✓, outside the hill (hill x -11..15, z -27..-9: z=-4 > -9 ✓ outside). OK, house at (-10,-4). Hmm, but the loop road segment (-12,-2)→(-12,-12) is at x=-12; the house at (-10,-4) is 2 units east of the road ✓ no problem.\n\nAlso, checking the hotel street connector roadSeg(9,2,9,8): from (9,2) to (9,8) — does it cross water? The bay center (18,16) r6.5: distance from (9,z) ≥ sqrt(81+...) ≥ 9 ✓. The channel x 3..18, z 14..17: z≤8 ✓. Good. And the loop point (10,2)→(8,6) is nearby — the connector starts at (9,2), which is on the loop segment (14,-2)→(10,2)? The point (9,2) is not on that segment (the segment ends at (10,2)). Close enough visually — the road junction is approximately at (9,2)... the loop passes through (10,2), and the connector starts at (9,2) — a 1-unit gap. Let me change the connector to start at (10,2): roadSeg(10,2,10,8)? Then the hotel street at z=8 from x=10 to 24. Hmm, but the sidewalk at z=6.8 is from 9 to 24. Let me keep the connector at x=9 and extend the loop... simpler: change the connector to roadSeg(9, 2, 9, 8) → keep it, and add a small link roadSeg(10,2,9,2)? Overkill. Let me just move the connector to x=10: roadSeg(10,2,10,8,1.4,...) and the hotel street roadSeg(10,8,24,8,...). The sidewalk stays at z=6.8, x 9..24 (no problem).\n\nWait, but the hotel at (11,11) — the street at z=8 passes to its north ✓. The connector at x=10, z 2..8 — does it pass near the hotel (11,11)? No, z≤8 ✓.\n\nAlso, checking the marina pier start (11,12): is it on land? (11,12): bay distance sqrt(49+16)=8.06 > 6.5 ✓ land. Beach? 8.06-6.5=1.56 <2.5 ✓ beach. The pier extends to (17,14): bay distance sqrt(1+4)=2.24 → water ✓. Good.\n\nBoat (12.4,13.6): bay distance sqrt(31.36+5.76)=6.09 <6.5 ✓ water. (13.6,11.3): sqrt(19.36+22.09)=6.44 <6.5 ✓ barely water. (15.4,15.6): sqrt(6.76+0.16)=2.63 ✓. (17.2,12.4): sqrt(0.64+12.96)=3.69 ✓.\n\nPalm trees: palm(6,13): (6,13) bay distance sqrt(144+9)=12.4 land ✓; beach? Channel x3..18 z14..17: (6,14) is water → within 2 → beach ✓. palm(13,7.5): land, near the hotel street... (13,7.5) — the street at z=8 passes through z=7.5? The street is at z=8, width 1.4 → z 7.3..8.7. The palm at z=7.5 is on the street! Move to (13,6.5)? The sidewalk at z=6.8, width 0.8 → z 6.4..7.2. The palm at 6.5 is on the sidewalk. Hmm. Let me move the palm to (7,9)? (7,9): land ✓, near the connector road at x=10? No. Beach? Bay distance sqrt(121+49)=13 → not beach, grass. A palm on grass is fine. Actually, let me place the palms more carefully:\n- palm(6,13) ✓ beach near the channel.\n- palm(21,6.5): (21,6.5) — the hotel street at z=8, x 10..24 → z 7.3..8.7; the palm at 6.5 is south of the street ✓. Land ✓. Not beach (bay distance sqrt(9+90.25)=9.96). Grass is fine.\n- palm(25,13): (25,13) bay distance sqrt(49+9)=7.6 → land, beach? 7.6-6.5=1.1 <2.5 ✓ beach ✓. Island: d=28.2 ✓.\n- palm(3,19): (3,19) — channel z14..17: (3,17) is water (x=3 is in range) → within 2 → beach ✓. Land ✓ (bay distance sqrt(225+9)=15.3).\n- palm(12,20): (12,20) land ✓; channel (12,17) water → beach ✓.\n- palm(13,7.5) → change to palm(16,6)? (16,6): land, near the loop segment (14,-2)→(10,2)? No. The hotel street at z=8 → the palm at z=6 is south of it ✓. OK, palm(16,6).\n\nHmm wait, palm(21,6.5) and palm(16,6) — no problem.\n\nAlso, the villa at (4,24): the loop segment (8,20)→(2,22): at x=4, z = 20 + (4/6)*2 = 21.33. The villa footprint is x 2..6, z 22.5..25.5 → the road at z=21.33 is just north of the villa ✓ clear. The pool at (7.5,24): the road at x=7.5? The segment ends at (8,20)... the next segment (8,20)→(2,22) covers x 2..8: at x=7.5, z=20.17. The pool at z=24 ✓ clear.\n\nThe villa's window/door at z=25.51 — the villa box is at z=24, depth 3 → z 22.5..25.5. The window plane at 25.51 faces +z ✓. Island check: (4,25.5): d=25.8 ✓ inside.\n\nThe bank at (18,-14): footprint x 15..21, z -16..-12. The loop road at z=-12 passes along its south edge (z=-12 is the bank's south face; the road is at z=-12, width 1.6 → z -12.8..-11.2 — overlaps with the bank's south face at z=-12!). The road would cut into the bank's base. Hmm. The bank's south face is at z=-12; the road center is at z=-12 → half the road is under the bank. Let me move the bank north: bz=-15 → footprint z -17..-13. The road at z=-12 (z -12.8..-11.2) ✓ clear of the bank (z≥-13). The sidewalk at z=-10.8 ✓. The sign at bz+2.06 = -12.94 — faces the road ✓. Island: (21,-17): d=27.2 ✓. Hill check: (18,-15): hx=(18-2)/13=1.23 → e>1 ✓ flat.\n\nWait, the bank's columns at bz+2.15 = -12.85 — these stick out toward the road, no problem (they're part of the building).\n\nThe bank sign plane at z=-12.94, the road at z -12.8..-11.2 — the sign is just north of the road edge ✓ visible.\n\nAlso, the houses: [16,2] and [20,-2] — near the loop segment (14,-12)→(14,-2)? x=14; the houses at x=16,20 ✓ east of the road. [20,-2]: the loop segment (14,-2)→(10,2) — at x=14..10, the house at x=20 ✓ clear.\n\nThe control tower at (-17,2): the airport rectangle x -28..-14, z -10..4 ✓ inside. The runway at z -3..-1, x -26..-16: the tower at (-17,2) is south of the runway ✓. The terminal at (-24,2): footprint x -26.5..-21.5, z 0.7..3.3 ✓ south of the runway (z≥-1) ✓. The airport access road (-12,-2)→(-16,-2): ends at x=-16, the runway's east edge is at x=-16 ✓ connects to the runway.\n\nThe plane at (-20,-2), on the runway ✓, facing +x (rotation.y=π/2: the car/plane is built facing +z; rotating by π/2 around Y makes +z face +x ✓).\n\nThe propeller at z=2.65 (nose side), rotation.z spins — the propeller box is (0.12, 1.6, 0.18): tall in Y, thin in X — rotating around Z makes it spin in the XY plane ✓ correct for a nose-facing +x propeller... wait, the plane faces +x after rotation; the propeller is a child of the group, so its local +z is the plane's forward. The propeller box is thin in X (0.12), tall in Y (1.6) — rotating around the Z axis (local forward) ✓ spins correctly.\n\nThe helicopter at radius 21, height 13.5 — above the hill (max y=9) ✓. The camera at height 44 looks down ✓.\n\nThe clouds at radius 38-60 — the camera orbit radius is 64; the clouds at 60 are close to the camera path... the camera at (64cos, 44, 64sin) — the cloud at radius 60, height 8: the distance from the camera to that cloud varies; when the cloud is on the same side as the camera, the distance is about sqrt(4²+36²)≈36 — no problem, it won't clip through the camera (the camera is at height 44, the cloud at 8). OK.\n\nFog 120-320: the camera-to-island-center distance is about 77; the far edge of the island is about 107 — within the fog start of 120? The fog starts at 120, so the island (≤107) is unaffected ✓. The clouds at radius 60: the far cloud is about 64+60=124 from the camera → slightly fogged, no problem.\n\nNow, the camera framing check: island radius 30 (+wobble 5% → 31.5). Camera distance sqrt(64² + 42²) ≈ 76.6 (height 44±2, lookAt y=2 → effective height about 42). The half-angle to the island edge: the nearest edge point is at horizontal distance... the island edge closest to the camera is at distance 76.6-31.5=45 horizontally... the angular radius of the island as seen from the camera: the island is a disk of radius 31.5 centered at the origin; the camera is at distance 76.6. The maximum angle from the view axis to the island edge: sin(θ)=31.5/76.6 → θ=24.3°. The vertical half-FOV is 25° ✓ barely fits. The horizontal is much wider ✓. But the hill top at y=9 and the letters at y=6.1, the helicopter at 13.5+0.6: the vertical extent above the lookAt point (y=2): the helicopter at 14.1 → 12.1 above; the angle atan(12.1/76.6)=9° ✓. The island bottom at y=-12: 14 below → 10.4° ✓. The horizontal 24.3° vs. the vertical 25° — the island's horizontal extent is the binding constraint, and the horizontal FOV is wider (aspect>1) ✓. But wait — when the camera is at height 44 looking at (0,2,0), the view axis is tilted downward; the island disk is roughly perpendicular to... the 24.3° calculation assumed the disk is perpendicular to the view axis. The view axis is tilted about 29° below horizontal (atan(42/64)). The island disk is horizontal. The angle to the edge varies... the far edge is higher in view, the near edge is lower. Let me estimate the worst case: the near edge point (31.5 toward the camera, y=0): the vector from the camera (64,44,0) to (31.5,0,0) = (-32.5,-44,0), length 54.7. The view axis direction: (0,2,0)-(64,44,0) = (-64,-42,0), normalized (−0.835,−0.548,0). The angle between them: cos = (32.5*0.835 + 44*0.548)/54.7 = (27.1+24.1)/54.7 = 0.936 → 20.6° ✓ < 25°. The far edge (-31.5,0,0): vector (-95.5,-44,0), length 105.2; cos=(95.5*0.835+44*0.548)/105.2=(79.7+24.1)/105.2=0.987 → 9.2° ✓. The edge perpendicular to the view (0,0,31.5): vector (-64,-44,31.5), length 83.4; cos=(53.4+24.1)/83.4=0.929 → 21.7° ✓. The hill top (2,9,-18)... roughly within range. The helicopter at radius 21, y 14: worst case is when it's on the near side: position (21,14,0)... vector from camera (-43,-30,0), length 52.5; cos=(43*0.835+30*0.548)/52.5=(35.9+16.4)/52.5=0.996 → 5° ✓. Good, everything fits with margin.\n\nNow, let me fix the code issues:\n1. Remove the duplicated buildRoads/buildVoxels mess — unify into a single builder that handles both array and matrix entries, and call it once.\n2. Remove the pointless `vox` reassignment.\n3. Fix the shirt color 0x6d5 → 0x6d5cd4? That's not a valid 6-digit hex... 0x6d5cd4 is valid (6 digits). Let me use 0x16a085.\n4. Fix the terrace rectangle to z -14..-13.\n5. Move the bank to bz=-15.\n6. Move the house [-16,-4] → [-10,-4].\n7. Fix the palm positions.\n8. Lower the bridge deck/ramps to be flush.\n9. Clean up the leader weave line.\n10. The hotel street connector at x=10.\n\nAlso, `roadSeg` pushes `{m:m}` — the unified builder must handle both. Let me rewrite that section cleanly.\n\nAlso, checking: `vox(LINE, x, ROAD_Y + 0.04, -6, 0.8, 0.05, 0.14)` — the dashes on the main street ✓.\n\nOne more thing: the loop road segment (8,6)→(8,20) crosses the channel — the bridge deck is at x=8, z 12.2..18.8 (center 15.5, length 6.6) ✓ covers the channel z 14..17 ✓. The road box is rendered along the segment at y=1.03 — it passes through the bridge deck area (deck top surface 1.05) — the road at y 1.0..1.06 vs. the deck top surface 1.05: slight Z-fighting/overlap. The deck is 2.6 wide, the road is 1.6 wide — the road is drawn on top of the deck... the road box occupies y 1.0..1.06, the deck occupies y 0.55..1.05. They overlap in 1.0..1.05 → Z-fighting on the sides, but the top surfaces: the road top surface 1.06 is above the deck top surface 1.05 ✓ the road is visible on top. The car at y=1.06 drives on top ✓. Acceptable. Actually, let me raise the road slightly on the bridge... no, it's fine — the road top surface (1.06) is above the deck top surface (1.05), no Z-fighting on the top surface. The sides are hidden inside the deck. OK.\n\nThe ramps: let me make them flush boxes at y=0.8, height 0.5 (top surface 1.05), at z=11.8 and 19.2 — but those are on land (top surface y=1)... the ramp top surface 1.05 is slightly above the ground 1.0 ✓ no problem, a subtle bump. Actually, the land top surface is y=1 (voxel top surface). The ramp box y 0.55..1.05 → sticks up 0.05 above the ground ✓ no problem.\n\nThe bridge railings at y=1.25, height 0.35 → y 1.075..1.425, on top of the deck edges ✓.\n\nThe pier pilings at y=0.1, height 1.6 → y -0.7..0.9 — from below the water surface (0.6) up to the pier deck (0.85+0.125=0.975) ✓.\n\nNow, the water cells: the channel x 3..18, z 14..17 — but the bridge piers at (8,14.5) and (8,16.5) are inside the channel water ✓ as intended.\n\nThe marina pier start (11,12) is on the beach ✓.\n\nLet me also double-check the terrace and the letters: the terrace x -7..9, z -14..-13. The letters span x -6.95..8.95 ✓, z=-13 ✓ on the terrace. The terrace top surface y=4. But wait — the hill at z=-13, x=2 is naturally h=5; the terrace forces 4 → a 1-unit notch. At the terrace edges x=-7 and x=9: the hill e at (-7,-13): hx=(-7-2)/13=-0.69, hz=5/9=0.556 → e=0.886 → h=1+round(0.114*8)=1+1=2 → the terrace 4 is a 2-unit cliff at the west edge. At (9,-13): hx=7/13=0.538, hz=0.556 → e=0.773 → h=1+round(0.227*8)=1+2=3 → the terrace 4 is a 1-unit cliff. No problem — it looks like a cleared terrace cut into the slope.\n\nThe letters stand at y=4..6.1; the hill behind at z=-14: hz=4/9=0.444, at x=2: e=0.444 → h=1+round(0.556*8)=1+4=5... wait, the terrace covers z=-14 too (z -14..-13). At z=-15: hz=3/9=0.333 → h=1+round(0.667*8)=1+5=6. So behind the letters, the hill rises 5,6,7,8,9 toward the center at z=-18 ✓ the letters are visible against the hill ✓.\n\nThe road at z=-12: the terrace no longer covers z=-12 ✓. The hill at z=-12: hz=6/9=0.667, at x=2: e=0.667 → h=1+round(0.333*8)=1+3=4. The road at z=-12 passes through the hill footprint at height 4?! The road is rendered at y=1.03 — it would be buried inside the hill terrain (top surface y=4) at x -11..15!\n\nProblem: the loop road segment (-12,-12)→(14,-12) crosses the hill at z=-12 where the hill height is up to 4 (at x=2). The road would be underground.\n\nFix options: (a) move the road south to z=-10: the hill at z=-10: hz=8/9=0.889 → e=0.889 → h=1+round(0.111*8)=1+1=2 → still 1 unit above the road. (b) Flatten the road corridor: force t=1 for cells near the road? That would cut a trench through the hill — actually, that's realistic (a road cut through a hill). Let me add: if z is in [-13,-11] and x is in [-12,14] → t=1 (road cut). But the terrace is at z -14..-13... overlap at z=-13: the terrace forces 4, the road cut forces 1 — order matters. Let me apply the road cut after the terrace, but exclude the terrace rectangle... simpler: move the road cut to z -12..-11 (cells z=-12,-11), x -13..15 → t=1. The terrace at z -14..-13 is unaffected ✓. The road at z=-12 is now on flat ground ✓. The hill rises behind (z≤-13) ✓. The letters at z=-13 are on the terrace ✓.\n\nBut wait — the road cut at z=-11: the hill at z=-11: hz=7/9=0.778 → at x=2: e=0.778 → h=1+round(0.222*8)=1+2=3 → cut to 1 ✓ a 2-unit-deep cut at z=-11... the cut cells z=-12,-11 are forced to t=1, creating a trench with hill walls on both sides (the hill at z=-13 is the terrace at 4, and at z=-10: h=2). Hmm, the south wall of the trench: the hill at z=-10 is h=2 → a 1-unit wall ✓ no problem.\n\nActually, wait, is the road cut even necessary in the first place? The hill at z=-12: only where e<1: hx²+hz²<1, hz=6/9=0.667 → hx²<0.556 → |x-2|<13*0.745=9.7 → x -7.7..11.7. So the hill (h up to 4 at x=2) intersects the road at x -8..12. Yes, the cut is necessary.\n\nLet me add to topY:\n```js\n// road cut through the hill foot\nif (z >= -12 && z <= -11 && x >= -13 && x <= 15) t = 1;\n```\nApplied after the terrace (the terrace is at z -14..-13, no overlap) ✓. And the airport flat is at x -28..-14 — the road cut is at x≥-13 ✓ no overlap.\n\nHmm, but the road cut at z=-11, x -13..15: does it affect the houses? The houses are at z≥-4 ✓. The bank at z -17..-13 ✓ (z=-13 is the terrace... the bank is at x 15..21, the terrace is at x -7..9 ✓ no overlap).\n\nAlso, the sidewalk at z=-7.3 and the main street at z=-6: the hill at z=-6: hz=12/9>1 → outside ✓ flat.\n\nNow, the loop road segment (-12,-12)→(14,-12) is at z=-12 ✓ inside the cut. The segment (-12,-2)→(-12,-12) is at x=-12: the hill at x=-12: hx=(-12-2)/13=-1.08 → e>1 ✓ outside the hill, flat ✓.\n\nThe segment (14,-12)→(14,-2): x=14: hx=12/13=0.923; at z=-12: hz=0.667 → e=sqrt(0.852+0.444)=1.14 >1 ✓ outside. At z=-11: hz=0.778 → e=sqrt(0.852+0.605)=1.21 ✓ outside. Good, the road cut at x≤15 covers the corner anyway.\n\nNow, let me also reconsider the terrace z range: z -14..-13 (2 rows). The letters at z=-13 ✓.\n\nOne more check — the hill center (2,-18), the island boundary: (2,-27): d=27.07, wobble about 1±0.05 → 25.7..28.4 < 30 ✓.\n\nThe airport rectangle x -28..-14, z -10..4: (-28,-10): d=29.7, wobble could push it outside → some corner cells might not be land → the apron edge is irregular. No problem.\n\nThe runway x -26..-16, z -3..-1 ✓ inside the apron.\n\nNow, let me also fix the `buildVoxels`/`buildRoads` duplication. Let me rewrite the whole file cleanly with all the fixes. Actually, let me do targeted edits — but there are many changes; a full rewrite might be cleaner and safer. Let me rewrite the file with all the fixes incorporated.\n\nSummary of fixes for the rewrite:\n1. Unified voxel builder (handles array + matrix entries), called once.\n2. Remove the pointless vox reassignment.\n3. Shirt color fix.\n4. Terrace z -14..-13.\n5. Road cut through the hill: z -12..-11, x -13..15 → t=1.\n6. Bank bz=-15.\n7. House [-16,-4] → [-10,-4].\n8. Palm fixes: (6,13), (16,6), (21,6.5), (25,13), (3,19), (12,20).\n9. Bridge deck y=0.8 (top surface 1.05), ramps flush.\n10. Hotel street connector x=10: roadSeg(10,2,10,8), roadSeg(10,8,24,8).\n11. Clean up the leader weave.\n12. The sidewalk at z=-10.8 is from x 14..22 — the bank is now at z -17..-13, the sidewalk at z=-10.8 is in front of the bank's south face (z=-13)... a 2.2 gap. Let me move the sidewalk to z=-12.2? The road at z=-12 (z -12.8..-11.2) — the sidewalk at z=-10.8 is south of the road ✓. The bank's south face is at z=-13, the road is at z=-12... wait, the bank footprint is z -17..-13, the road at z=-12 is 1 unit south of the bank face. The sidewalk at z=-10.8 is on the other side of the road. People walk between the road and... hmm, the sidewalk should be adjacent to the road: the road at z=-12 spans z -12.8..-11.2; the sidewalk at z=-10.8 (width 0.8: z -11.2..-10.4) is adjacent to the road's south edge ✓. The bank face at z=-13 is north of the road. So the bank faces the road across it ✓ no problem. The people on the sidewalk at z=-10.8 walk in front of the bank ✓.\n\n13. Also, the main street sidewalk at z=-7.3: the road at z=-6 (z -6.8..-5.2); the sidewalk at z=-7.3 (z -7.7..-6.9) is adjacent ✓.\n\n14. The hotel sidewalk at z=6.8: the street at z=8 (z 7.3..8.7); the sidewalk at z=6.8 (z 6.4..7.2) is adjacent ✓.\n\n15. The sidewalk at x=-13.3: the road at x=-12 (x -12.8..-11.2); the sidewalk at x=-13.3 (x -13.7..-12.9) is adjacent ✓.\n\nAlso, the people walk at y=1.0 + bob — the sidewalk top surface is at y=1.03+0.03=1.06. The people's feet at y=1.0 → slightly below the sidewalk top surface... the person group is at y=1.0, the legs at 0.17 (bottom at 0) → feet at y=1.0, the sidewalk top surface at 1.06 → feet sink 0.06 into the sidewalk. Let me set the people's y to 1.06. Similarly, the cars at y=1.06: the road top surface is at 1.03+0.03=1.06 ✓ the car wheel bottom is at 1.06 ✓ perfect.\n\nThe people: set the base y to 1.06.\n\n16. The plane at y=1.06: the runway top surface is at 1.02+0.04=1.06 ✓. The wheels at y=0.2, height 0.35 → bottom at 0.025... the wheel bottom is at 1.06+0.2-0.175=1.085. Hmm, the wheels float 0.025 above the runway. Let me set the wheel y to 0.175 → bottom at 0. Minor, let me set the plane group's y to 1.04.\n\nActually, the car wheels: y=0.11, height 0.22 → bottom at 0. The car group at y=1.06 → wheel bottom at 1.06 = road top surface ✓.\n\nThe plane wheels: y=0.2, height 0.35 → bottom at 0.025. The group at y=1.06 → bottom at 1.085, the runway top surface at 1.06 → floats 0.025. Let me set the wheel y to 0.175.\n\n17. The helicopter shadow... no shadows, no problem.\n\n18. `driveCar(leader, leader.dist + Math.sin(t*2.1)*0.0)` → just driveCar(leader, leader.dist).\n\n19. The clouds: no problem.\n\n20. Also, I should double-check that `roadSeg` uses `buckets[color].push({m:m})` — the unified builder handles `{m}` and arrays.\n\n21. The runway threshold stripes: `for (z=-3; z<=-1; z++)` — z is an integer -3,-2,-1 ✓.\n\n22. The dashes: `for (x=-23; x<=19; x+=2)` — x is a float, no problem.\n\n23. One concern: `topY` is used for the water cells and the beach check — `isBeach` checks isWater within a radius of 2 — including cells outside the island (isWater doesn't check inIsland) — the bay is inside the island ✓, the channel x 3..18 is inside ✓. No problem.\n\n24. The water mesh: waterCells where topY===0 — topY returns 0 for water cells inside the island ✓.\n\n25. The fog color matches the background ✓.\n\n26. The HUD text — no problem.\n\nLet me also reconsider the camera height oscillation: camH = 44 + sin(t*0.11)*2 → 42..46 ✓ the framing is still fine.\n\nNow, let me rewrite the file.\n\nActually, wait — one more consideration about the road cut and the terrace: the terrace rectangle x -7..9, z -14..-13 forces t=4. The road cut z -12..-11, x -13..15 forces t=1. No overlap ✓. But the hill cells at z=-13, x -7..9 are forced to 4 (terrace), and at z=-12 they're forced to 1 (road cut) → a 3-unit cliff between the terrace and the road at z=-13/-12. The letters stand on the terrace at z=-13, with a cliff dropping to the road in front. Hmm, the letters face +z (south) toward the cliff/road. The cliff face at z=-13 (the south face of the terrace voxels)... the letters at z=-13 are on top of the terrace; the terrace's south edge is at z=-12.5 (the cell z=-13 spans z -13.5..-12.5). The road cut at z=-12 (cell z=-12 spans -12.5..-11.5) is at height 1. So there's a 3-unit cliff right in front of (south of) the letters. The letters are 2.1 tall from y=4 → top at 6.1. Viewed from the south, the letters are visible above the cliff ✓ (the cliff top is at y=4, the letters extend from 4 to 6.1). No problem — actually, it looks like the sign is on a ridge above the road. Good.\n\nBut hmm, the terrace at z=-14..-13 and the hill behind at z=-15 rising to 6+ — the letters are in a notch between the rising hill behind and the cliff in front. Readable ✓.\n\nAlternatively, let me extend the terrace south to z=-12 and put the road cut only at z=-11... then the road at z=-12 would be on the terrace (height 4) — the road would be buried again. No. Let me keep the current plan.\n\nActually, a simpler alternative: move the loop road segment from z=-12 to z=-10, and the road cut to z -10..-9? The hill at z=-10: h=2 at x=2; at z=-9: hz=1 → e≥1 → h=1. So the cut at z=-10..-9, x -13..15 → t=1. The hill wall behind at z=-11 (h=3)... the road at z=-10 is in a shallow cut ✓. And the terrace stays at z -14..-13, with the hill between the terrace and the road (z=-12: h=4, z=-11: h=3, z=-10: cut to 1). The letters at z=-13 face south, with the hill sloping down in front (z=-12: 4, z=-11: 3) and then the road. The letters are visible ✓. This avoids the 3-unit cliff right in front of the letters.\n\nHmm, but then the bank sidewalk/road geometry: the loop segment is now at z=-10: (-12,-10)→(14,-10). The bank at z -17..-13 — 3 units from the road. The sidewalk at z=-10.8 → now on the road (the road at z=-10 spans -10.8..-9.2). Let me move the sidewalk to z=-8.8? And the main street at z=-6 (z -6.8..-5.2) and its sidewalk at z=-7.3 (z -7.7..-6.9)... the bank sidewalk at z=-8.8 (z -9.2..-8.4) is adjacent to the loop road's south edge (-10.8)? No: the loop road at z=-10 spans z -10.8..-9.2; the sidewalk at z=-8.8 spans -9.2..-8.4 ✓ adjacent to the road's south edge ✓. But the main street sidewalk at z=-7.3 spans -7.7..-6.9 — the gap between -8.4 and -7.7 is grass ✓ no problem.\n\nThis is getting complicated. Let me keep the original plan (road at z=-12, cut at z -12..-11, terrace at z -14..-13). The cliff in front of the letters is fine — it actually frames the sign nicely.\n\nHmm, wait, actually there's still an issue: the road cut forces t=1 at z=-12..-11, x -13..15. But the loop road segment (-12,-12)→(14,-12) — the road is at z=-12 ✓ on the cut. The segment (14,-12)→(14,-2) is at x=14 — the cut covers x≤15 ✓. The segment (-12,-2)→(-12,-12) is at x=-12 — the cut covers x≥-13 ✓. Good.\n\nAnd the houses at [-10,-4]: the cut is at z -12..-11 ✓ no effect.\n\nOK, let me also double-check the hill and the main street at z=-6: the hill at z=-6: hz=(-6+18)/9=1.33 >1 → outside ✓.\n\nThe bank at (18,-15): the hill hx=(18-2)/13=1.23 >1 ✓ outside.\n\nNow, let me rewrite. Let me also make sure the letter spacing/width fits the terrace: totalW = 9*5*0.3 + 8*0.3 = 13.5+2.4=15.9; startX = 1-7.95 = -6.95; the letters span -6.95 to -6.95+15.9=8.95. The terrace x -7..9 → cells -7..9 (17 cells, spanning x -7.5..9.5). The letters -6.95..8.95 ✓ inside.\n\nThe letter voxel size: S=0.3, depth S*0.8=0.24, at z=-13 (the cell spans -13.5..-12.5, center -13) ✓.\n\nThe letter y: 4 + r*0.3 + 0.15 → r=0: 4.15 (bottom at 4.0 ✓ on the terrace top surface y=4); r=6: 4+1.8+0.15=5.95 (top at 6.1) ✓.\n\nNow, let me write the final file.\n\nOne more thing: the `actors` array is unused except for pushing leader/pursuer — let me remove it or keep it; let me remove it to keep things clean. Actually, let me keep the code minimal — remove `actors`.\n\nAlso, the `tmpPos` reuse in driveCar — no problem.\n\nAlso, the people's rotation: `Math.atan2(p.x2-p.x1, p.z2-p.z1)` — for the walk at x=-13.3 (vertical), dx=0, dz=-10 → atan2(0,-10)=π ✓ facing -z; when dir<0, add π ✓.\n\nLet me write it.\n\nAlright, let's verify whether the file works. I can't easily render WebGL in a headless environment, but at the very least I can do the following:\n1. Extract the script and run it with node using a THREE stub to check the JS syntax? That's complicated. A better approach: use node to parse the JS and check the syntax.\n2. If available, maybe I could use a headless browser? Let me check what's available (node, python, chromium?).\n\nFirst, let me extract the inline script and run `node --check` to do a syntax check.\n\nSyntax is OK. Headless browser isn't available. Let's do a smoke test of the logic in Node using a minimal THREE stub — this way we can catch runtime errors in the scene construction code (terrain generation, buckets, buildings, etc.) without WebGL. Stub out the THREE classes that are used: WebGLRenderer, Scene, Color, Fog, PerspectiveCamera, HemisphereLight, DirectionalLight, BoxGeometry, PlaneGeometry, MeshLambertMaterial, Mesh, InstancedMesh, Matrix4, Quaternion, Vector2, Vector3, Group, CanvasTexture, Clock.\n\nAlso, document.createElement('canvas') needs a stub with a getContext that returns a fake 2d context. And window/document stubs too.\n\nThis is a decent smoke test. Let's write it.\n\nThe syntax is valid. Since a headless browser isn't available, I'll use a stubbed THREE to run a smoke test of the scene construction logic in Node, in order to detect runtime errors (terrain generation, bucket processing, building placement, animation calculations):\n\nWait — the script uses `Math.hypot`, `Object.keys`, etc. — no problem. But it also references `THREE` as a global — I set `global.THREE`. The script is an IIFE that uses `THREE.WebGLRenderer` and so on. Also `document.createElement('canvas')` for textures. `window.addEventListener`. `requestAnimationFrame`. OK.\n\nOne issue: my stub `Mesh` constructor uses `v3()` defined below the class definition — function hoisting: `function v3()` is a function declaration so it gets hoisted ✓.\n\n`stubClass` returns a class whose constructor assigns defaults and sets position/rotation/scale. Mesh's position.set is used ✓. Group's position.set ✓.\n\n`heliRotor.add(b1)` — Group.add ✓. `b1.clone()` — clone returns a new instance ✓.\n\n`waterMesh.setMatrixAt` ✓ stubbed.\n\n`camera.lookAt` ✓.\n\n`prop.rotation.z += dt*25` — rotation is a plain object ✓.\n\n`pursuer.mesh.userData.lightBar.material.color.setHex(...)` — userData.lightBar is set inside makeCar when chase=true: `g.userData.lightBar = lb` ✓; lb.material.color — MeshLambertMaterial stub: constructor assigns defaults {} — `color` is undefined! `lb.material.color.setHex` → TypeError. Let me add `color: { setHex() { return this; } }` to the material stub's defaults. MeshLambertMaterial: stubClass('MeshLambertMaterial', { color: { setHex(){return this;} } }).\n\nAlso `mesh.material` — not used elsewhere. `bodyMat` is fine.\n\nAlso `renderer.domElement` ✓.\n\nAlso `scene.add(...)` ✓.\n\nAlso `new THREE.Vector2(p[0], p[1])` ✓.\n\nAlso `clock.getDelta()` ✓, `clock.elapsedTime` ✓.\n\nAlso `Math.floor(t*6)%2` is fine.\n\nLet me update the smoke test for the material color stub.\n\nWait, the edit tool's output shows some weird \\r characters in my edit content—that's just how it's displayed. Let me check whether the file is correct and try running it.\n\nThe InstancedMesh stub doesn't have `position`. This is a deficiency in the stub, not a bug in the island script (the real THREE.InstancedMesh inherits from Object3D and has position). Let's add position/rotation to the InstancedMesh stub.\n\nWait, the edit tool is showing \\r characters again — this seems to be a display artifact of the tool's output. Let me check the actual file contents and try running it.\n\n`pursuer.mesh.userData.lightBar.material` is undefined — in my stub, the Mesh constructor doesn't set `material`. In actual THREE, `new THREE.Mesh(geo, mat)` sets `.material`. This is also a deficiency in the stub. Let's make the Mesh stub retain the material argument. The stubClass constructor receives (...args) and stores them in this.args. Let's special-case Mesh: material = args[1].\n\nWait, the edit tool is showing \\r characters again — this seems to be a display artifact of the tool's output. Let me check the actual file contents and try running it.\n\nThe smoke test passed — the entire scene construction and 30 animation frames ran without errors.\n\nNow, let's do a few more sanity checks on the actual logic that can't be caught by the stub test:\n\n1. Verify that the terrain generation produces reasonable numbers (instance count, water cells, beach cells).\n2. Verify that the HOLLYWOOD letters fit within the terrace.\n3. Verify that the road cut and terrace don't conflict.\n4. Verify that the camera framing calculation is reasonable.\n\nLet's write a simple node script that reproduces the terrain logic and counts cells. Actually, we can extract the pure functions from the script. More simply: let's write a small standalone check that duplicates the topY/isWater logic.\n\nActually, let's just verify a few specific points with a simple calculation script:\n- Number of land cells, water cells, beach cells.\n- Letters: startX = 1 - 15.9/2 = -6.95; last letter's x = -6.95 + 8*(1.5+0.3) + 4*0.3 + 0.15 = -6.95 + 14.4 + 1.2 + 0.15 = 8.8. Terrace cells are x -7..9 → the letter at 8.8 is within cell 9 (range 8.5..9.5) ✓. First letter is -6.95+0.15 = -6.8 → cell -7 (range -7.5..-6.5) ✓.\n- Terrace z -14..-13, letters at z=-13 ✓.\n- Road cut z -12..-11, x -13..15 → the road at z=-12 is on flat ground ✓.\n\nLet's also double-check that the hill doesn't overlap with the airport: the hill's hx=(x-2)/13 → at x=-14: hx=-16/13=-1.23 → e>1 ✓ no overlap.\n\nAnd the bank at (18,-15): footprint x 15..21, z -17..-13. Hill at (15,-13): hx=13/13=1 → e≥1 ✓ flat. Road cut covers x≤15, z -12..-11 — the bank is at z≤-13 ✓ no conflict. The loop road at z=-12 passes in front of the bank (the bank's south face is at z=-13) ✓.\n\nWait — the bank's footprint is z -17..-13 (center -15, depth 4). The road cut is z -12..-11. The road at z=-12 (width 1.6: z -12.8..-11.2). The bank's south face is at z=-13. Gap between the road edge (-12.8) and the bank face (-13): 0.2 — the columns at bz+2.15 = -12.85 stick out to z=-12.85±0.2 → -13.05..-12.65 — slightly overlapping with the road edge (-12.8). The columns are at the building's edge, and the road passes just in front of them. Visually no problem (columns at the roadside).\n\nHmm, actually the columns are at z=-12.85, and the road surface spans z -12.8..-11.2 at y≈1.03-1.09. The columns span y 1.1..4.3 (center 2.7, height 3.2). The road is below the columns' bottom (1.1) — no visual conflict ✓.\n\n2. Check the hotel street: roadSeg(10,2,10,8) and roadSeg(10,8,24,8). The loop passes through (10,2)→(8,6). The connector starts at (10,2) ✓ connects to the loop's vertex.\n\n3. Check the sidewalk walk [9,6.8,24,6.8] — the sidewalk is rendered with roadSeg(9,6.8,24,6.8) ✓ matches.\n\n4. Walk [-13.3,-2,-13.3,-12] — the sidewalk is roadSeg(-13.3,-2,-13.3,-12) ✓.\n\n5. Walk [14,-10.8,22,-10.8] — the sidewalk is roadSeg(14,-10.8,22,-10.8) ✓.\n\n6. Walk [-12,-7.3,14,-7.3] — the sidewalk is roadSeg(-12,-7.3,14,-7.3) ✓.\n\n7. People's y: 1.06 + bob — the sidewalk top is 1.03+0.03=1.06 ✓.\n\n8. Cars at y=1.06, road top 1.06 ✓. Bridge deck top: center 0.8, height 0.5 → top 1.05. The road on the bridge (loop segment (8,6)→(8,20)) is at y 1.0..1.06 — the road box is drawn on top of the deck; the car at 1.06 is above the deck top 1.05 ✓.\n\n9. The bridge railings at y=1.25 (1.075..1.425), x=8±1.3 — the road width is 1.6 (x 7.2..8.8), the deck width is 2.6 (x 6.7..9.3). The railings are at z=12.6 and 18.4 — the road passes between them ✓. The cars at lane offset -0.45: x = 8 - dy*lane... on the segment (8,6)→(8,20), dx=0, dy=1 → px = 8 - 1*(-0.45) = 8.45, pz = 6 + 0 = ... the car is at x=8.45, within the road (7.2..8.8) ✓, between the railings (z direction) ✓.\n\n10. The helicopter at radius 21, y 13.5 — above the hill (max 9) ✓. The camera at radius 64, height 44 ✓.\n\n11. Clouds at radius 38-60 — the camera at 64: the cloud at radius 60, height 8 — when the camera passes overhead... the camera is at (64cosθ, 44, 64sinθ); the cloud at (60cosφ, 8, 60sinφ). Minimum distance when θ=φ: sqrt(16 + 1296) ≈ 36 ✓ no clipping.\n\n12. Fog 130-340: the far edge of the island from the camera ≈ 64+31.5 ≈ 95.5 < 130 ✓ no fog on the island. The far clouds at 64+60=124 < 130 ✓ barely no fog. OK.\n\n13. Water cells: the bay + channel. The water mesh is instanced with count = waterCells.length ✓.\n\n14. One concern: `topY` returns 0 for water, and the terrain loop draws the seabed for t===0. But `isBeach` is only called for land cells ✓.\n\n15. The terrace: `if (x >= -7 && x <= 9 && z >= -14 && z <= -13) t = 4;` — applied after the hill, before the road cut. The road cut is z -12..-11 — no overlap ✓.\n\n16. Letters: 9 letters × up to 5×7 voxels. H=11, O=14? Let's count: H: 3+3+3+5+3+3+3 = 23? No wait: rows: 'X...X'=2, 'X...X'=2, 'X...X'=2, 'XXXXX'=5, 'X...X'=2, 'X...X'=2, 'X...X'=2 → 17. O: 3+2+2+2+2+2+3=16. L: 1+1+1+1+1+1+5=11. Y: 2+2+2+1+1+1+1=10. W: 2+2+2+3+3+3+2=17. D: 4+2+2+2+2+2+4=18. HOLLYWOOD: H17+O16+L11+L11+Y10+W17+O16+O16+D18 = 132 voxels. No problem.\n\n17. Instance count: terrain ~2800 cells × average ~7 voxels ≈ 20k + roads etc. No problem.\n\nNow, one more important check — the camera framing. Let's verify with actual numbers that the entire island fits within the frame at all orbit angles. Island radius 30 × wobble max 1.05 → 31.5. Camera radius 64, height 42-46, lookAt (0,2,0), fov 50 (vertical), aspect is variable.\n\nWorst case: narrow aspect (portrait, e.g. 0.5)? The horizontal fov becomes narrow. The requirement is \"the entire island fits within the frame\" — presumably for a typical landscape window. For robustness, we could also adapt the camera distance to the aspect ratio: if aspect < 1, increase the radius. Let's add a simple adaptation: camR = 64 * max(1, 1.15/aspect)? Hmm. For aspect 16:9=1.78: horizontal half-fov = atan(tan(25°)*1.78) = atan(0.466*1.78)=atan(0.83)=39.7° ✓ plenty of room. For aspect 1: horizontal half-fov = 25° — the island's angular radius is ~24.3° (calculated earlier) — barely fits. For aspect 0.6 (portrait): horizontal half-fov = atan(0.466*0.6)=15.6° — the island doesn't fit horizontally!\n\nTo be safe across aspects, let's scale the camera distance by aspect: effective horizontal half-angle h = atan(tan(fov/2)*aspect). We need the island's angular radius θ≈24.3° to fit in both vertical and horizontal: distance d must satisfy sin... more simply: camR_base = 64; if aspect < 1.4, multiply the radius by (1.4/aspect)^0.7 or something. Let's calculate properly:\n\nThe island is a disk of radius 31.5 centered at the origin, the camera is at distance D from the center, looking at the center. The maximum angular radius of the disk as seen from the camera: α = asin(31.5/D) (when the camera is outside the disk's plane... approximately, since the camera is above the plane, the disk is tilted relative to the line of sight; the maximum angle to the disk's edge occurs at the \"side\" points).\n\nFrom the earlier calculation: at D=76.6 (R=64, H=44), the side point's angle was 21.7°, the near point was 20.6°. So α ≈ 22°. We need α ≤ min(vfov/2, hfov/2) = min(25°, atan(tan25°*aspect)).\n\nFor aspect a: hfov/2 = atan(0.466a). We need atan(0.466a) ≥ 22° → 0.466a ≥ 0.404 → a ≥ 0.867. So for aspect ≥ 0.87, the base distance works. For narrower aspects, scale D: we need asin(31.5/D) ≤ atan(0.466a) → D ≥ 31.5/sin(atan(0.466a)).\n\nLet's implement:\n```js\nvar hHalf = Math.atan(Math.tan(25 * Math.PI / 180) * camera.aspect);\nvar minD = 31.5 / Math.sin(Math.min(hHalf, 25 * Math.PI / 180));\nvar camR = Math.max(64, minD * 0.86); // keep height ratio\n```\nHmm, more simply: compute the required distance D_req = 31.5 / sin(min(hHalf, vHalf)), and set the camera distance = max(76.6, D_req * 1.05). Then derive camR and camH from the distance while preserving the ratio: the current ratio is R:H = 64:44 → distance 77.6. Let's parameterize: elevation angle φ = atan(44/64) = 34.5°. Camera position = (D cosφ cosθ, D sinφ + 2, D cosφ sinθ), lookAt (0,2,0). D = max(77, D_req*1.08).\n\nFor aspect 16:9: hHalf=39.7°, min(39.7,25)=25° → D_req = 31.5/sin25° = 74.5 → D = max(77, 80.5) = 80.5. Hmm, this pushes the camera farther than the base 77 — the island becomes slightly smaller but is guaranteed to fit. For 16:9, the base 77 already fits (α=22° < 25° vertical, < 39.7° horizontal). D_req*1.08 = 80.5 > 77 — the safety factor is too aggressive. Let's use D = max(77, D_req * 1.02): 16:9 → max(77, 76) = 77 ✓ base. Portrait 0.6: hHalf=15.6° → D_req = 31.5/sin(15.6°)=117 → D=119.4 ✓ fits.\n\nAlso, the vertical extent: the island's bottom is at y=-12, the hill's top at y=9, the helicopter at 14. The vertical angular extent around the lookAt point... at D=77, the vertical half-fov is 25°: the island's vertical extent from the camera... the earlier calculation showed the near edge at 20.6° vertically — wait, that was in the vertical plane containing the view axis. The near edge point (31.5 toward the camera, y=0) was 20.6° from the axis ✓ < 25°. The island's bottom (y=-12) at the near edge: the point (31.5, -12, 0)... vector from camera (64,44,0): (-32.5,-56,0), length 64.7; axis (-0.835,-0.548,0); cos=(27.1+30.7)/64.7=0.893 → 26.7° > 25°! The island's bottom near edge falls outside the vertical frame!\n\nHmm. The island's bottom tapers: depth = 1 + floor((1-d/R)*9) → at d=31.5 (edge), depth=1 → bottom y = -depth+0.5-0.5 = ... the bottom voxel is at y=-depth+0.5, its bottom face is at -depth. At the edge d≈30: depth=1 → bottom face y=-1. At d=0: depth=10 → bottom face y=-10. So the deep part is at the center, not the edge. The near edge point at (31.5, 0, 0) has bottom y=-1: vector (-32.5,-45,0), length 55.4; cos=(27.1+24.7)/55.4=0.935 → 20.8° ✓. The center bottom (0,-10,0): vector (-64,-54,0), length 83.7; cos=(53.4+29.6)/83.7=0.992 → 7.2° ✓. The worst vertical case is the near edge at ~20.8° ✓ < 25°.\n\nBut wait — the wobble makes the radius up to 31.5; at d=31.5 the depth is still 1 (max(0, 1-31.5/30)=0 → depth 1) ✓ bottom -1. OK, vertical is fine.\n\nHorizontal: the side point (0,0,31.5): 21.7° ✓.\n\nSo for aspect ≥ ~0.9, D=77 works. Let's add aspect adaptation for narrow windows. Also, the hill's top (2,9,-18) and the letters — within the disk's radius ✓. The helicopter at radius 21, y 14.1: worst case is the near side (21,14.1,0)... vector from camera (64,44,0): (-43,-29.9,0), length 52.4; cos=(35.9+16.4)/52.4=0.998 → 3.6° ✓.\n\nClouds at radius 60, height 18: the near-side cloud (60,18,0): vector (-4,−26,0)... wait, the camera is at (64,44,0), the cloud at (60,18,0): vector (-4,-26,0), length 26.3; axis (-0.835,-0.548,0); cos=(3.34+14.2)/26.3=0.667 → 48° — outside the frame! The cloud at radius 60 on the camera's side is outside the field of view (behind/beside the camera). That's fine — clouds passing outside the frame are natural; the requirement is that the island fits within the frame, not the clouds. But a cloud suddenly appearing at the edge of the frame might be distracting... it's fine, clouds drifting in and out of view is natural.\n\nActually wait — the cloud at radius 60, when the camera is at radius 64: when the cloud's angle equals the camera's angle, the cloud is 4 units horizontally from the camera, 26 below — outside the fov (48° > 25°) ✓ not visible. When the cloud is on the opposite side: distance 124, angle is small ✓ visible in the distance. OK.\n\nLet's implement the aspect-adaptive camera distance. Also, let's double-check the `camH` oscillation: 42..46 → the elevation angle changes slightly; no problem.\n\nLet's update the animate() camera section:\n\n```js\ncamAngle += dt * 0.07;\nvar vHalf = 25 * Math.PI / 180;\nvar hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);\nvar dReq = 31.5 / Math.sin(Math.min(vHalf, hHalf));\nvar D = Math.max(77, dReq * 1.03);\nvar elev = Math.atan2(44, 64);\ncamera.position.set(Math.cos(camAngle) * Math.cos(elev) * D, Math.sin(elev) * D + 2, Math.sin(camAngle) * Math.cos(elev) * D);\ncamera.lookAt(0, 2, 0);\n```\n\nWait — the original was: position (64cos, 44+sin*2, 64sin), lookAt (0,2,0). The elevation from the lookAt point: the camera is at height 44, the target at y=2 → height difference 42, horizontal 64 → elev = atan2(42,64)=33.2°, D=sqrt(64²+42²)=76.6. Let's preserve this: elev=atan2(42,64), D=max(76.6, dReq*1.03), position = (cos(elev)*D*cosθ, 2+sin(elev)*D, cos(elev)*D*sinθ). Add a slight height oscillation: D oscillates ±2? Let's keep it simple: add a small oscillation to elev: elev + sin(t*0.11)*0.03.\n\nFor 16:9: hHalf=39.7°, min=25° → dReq=31.5/0.4226=74.5 → D=max(76.6, 76.8)=76.8 ✓ essentially the base.\nFor aspect 1: hHalf=25° → dReq=74.5 → D=76.8 ✓.\nFor aspect 0.6: hHalf=15.6° → dReq=31.5/0.269=117 → D=120.6 ✓.\n\nGood. Let's apply this edit.\n\nAlso, one more check — the `renderer.render` inside animate and the resize handler ✓.\n\nAlso, let's reconsider the HOLLYWOOD sign's readability: the letters are white 0.3³ boxes on the terrace at y=4..6.1, with the hill rising behind (z=-14..-18, height 5-9). Viewed from the south (camera on the +z side), the letters are readable ✓. The camera orbits — the sign is only readable from the southern half. That's inherent to a hillside sign; the requirement is \"readable\" — it is readable (from the front). No problem.\n\nThe BANK sign: on both the north and south facades ✓ readable from both sides.\n\nNow, let's also double-check that the hotel windows texture is applied to a box with color tinting — MeshLambertMaterial({color, map}) multiplies ✓.\n\nOne more: the `winTex` canvas — 4x4 windows on a 3.4-wide box → the texture is stretched per face; no problem.\n\nAlso, the bank sign texture: 512x160, \"BANK\" in bold 104px Georgia — fits within the width (4 characters × ~60px = 240 < 512) ✓.\n\nLet's apply the camera edit and re-run the smoke test.\n\nThe smoke test passed. Next, I'll improve the camera so that the island fits within the frame not only in 16:9 but also in narrow/portrait aspect ratios, and then re-verify:\n\nWait, the edit tool is showing \\r characters again — this seems to be a display artifact of the tool's output. Let me check the actual file contents and try running it.\n\nThe edits have been applied, and the smoke test continues to pass. Next, I'll do a final review of the entire file to make sure everything is consistent, and verify a few remaining details:\n\n1. Check that the file structure is correct (one CDN script tag, one inline script, style block).\n2. Re-verify a few geometry concerns:\n   - The loop road segment (8,6)→(8,20) crosses the channel — the bridge is at x=8 ✓.\n   - The road cutout at z -12..-11, x -13..15 — the loop road at z=-12 ✓.\n   - The terrace at z -14..-13 ✓.\n\nI'll read the final file and review it holistically. I'll also verify the HTML structure (number of script tags, etc.).\n\nThe file structure is correct: one `<style>` block, one CDN script tag, one inline script. 723 lines, 29KB.\n\nThere's one subtle issue I want to verify in the terrain loop: for water cells (t===0), the seabed loop `for (y = -1.5; y > -depth; y--)` — when depth=1, the loop doesn't execute (−1.5 > −1 is false), and then `vox(0x6e6e76, x, -depth + 0.5, z, ...)` = vox at y=-0.5 — this overlaps with the seabed voxel at y=-0.5 (0xc9b878)! Two voxels at the same position with different colors → Z-fighting. Let me verify: for depth=1: seabed is at y=-0.5 (sand color), then the loop is skipped, then stone at y=-0.5+... wait, -depth+0.5 = -1+0.5 = -0.5. Yes — overlap at y=-0.5. Z-fighting between sand and stone at the same position.\n\nFix: for water cells, place the stone bottom at -depth+0.5 only when depth ≥ 2, or restructure: seabed at -0.5, dirt from -1.5 down to -depth+1.5, stone bottom at -depth+0.5. When depth=1: seabed -0.5, dirt loop: y=-1.5 > -1? No → skipped; stone at -0.5 → overlap.\n\nBetter approach: unify the logic for land and water:\n- Water: top voxel (seabed sand) at -0.5; dirt/stone below it down to -depth.\n- Land: top at t-0.5; dirt for 2 below; stone down to -depth.\n\nFor depth=1 water: only the seabed voxel at -0.5, no stone. Let me restructure:\n\n```js\nif (t === 0) {\n  vox(0xc9b878, x, -0.5, z, 1, 1, 1);\n  for (y = -1.5; y > -depth + 0.5; y--) {\n    vox(y > -depth + 1.5 ? 0x8a6b45 : 0x6e6e76, x, y, z, 1, 1, 1);\n  }\n}\n```\nHmm, more simply:\n```js\nif (t === 0) {\n  vox(0xc9b878, x, -0.5, z, 1, 1, 1);           // seabed\n  for (y = -1.5; y >= -depth + 0.5; y--) {\n    vox(0x8a6b45, x, y, z, 1, 1, 1);\n  }\n}\n```\nWait, but then there's no stone bottom. The original land code: dirt for 2 layers (t-1.5, t-2.5), then stone from t-3.5 down to -depth+... Let me re-examine the land code:\n\n```js\nvox(top, x, t - 0.5, z, 1, 1, 1);\nfor (y = t - 1.5; y > t - 3.5; y--) vox(0x8a6b45, x, y, z, 1, 1, 1);  // dirt: t-1.5, t-2.5\nfor (; y > -depth; y--) vox(0x7d7d85, x, y, z, 1, 1, 1);              // stone: t-3.5 .. > -depth\nvox(0x6e6e76, x, -depth + 0.5, z, 1, 1, 1);                            // bottom cap\n```\n\nProblem case: t=1 (base), depth=1: top at 0.5; dirt loop: y=−0.5 > −2.5 → voxels at −0.5, −1.5 (2 dirt voxels, y=−0.5 and −1.5); then stone loop: y=−2.5 > −1? No → skipped; bottom cap at −0.5 → overlaps with the dirt voxel at −0.5! Z-fighting again.\n\nHmm wait: t=1, depth=1: dirt voxels at y=−0.5 and y=−1.5. Bottom cap at −depth+0.5 = −0.5. Overlaps with dirt at −0.5. Yes, bug.\n\nAlso for t=1, depth=2: dirt at −0.5, −1.5; stone loop: y=−2.5 > −2? No; cap at −1.5 → overlaps with dirt at −1.5. Bug.\n\nFor t=1, depth=3: dirt −0.5, −1.5; stone: y=−2.5 > −3 → voxel at −2.5; then y=−3.5 > −3? No; cap at −2.5 → overlaps with stone at −2.5. Bug!\n\nSo the bottom cap always overlaps with the last column voxel. Because the loop goes down to y > -depth (i.e., the last voxel is at y = -depth+1.5... wait: the loop condition y > -depth: for depth=3, y values: −2.5 (yes, −2.5 > −3), −3.5 (no). So the last voxel is at −2.5 = −depth+0.5. And the cap is also at −depth+0.5. Always overlaps!\n\nFix: change the loop to `y > -depth + 0.5` so the last voxel is at −depth+1.5, and the cap at −depth+0.5 sits below it. Let me verify: depth=3: stone loop y=−2.5 > −2.5? No → skipped... hmm, then for depth=3 there's no stone at all, and the cap is at −2.5. Column: top 0.5, dirt −0.5, −1.5, cap −2.5. Total 4 voxels, bottom face at −3. depth=3 means the bottom should reach y=−3 ✓ (cap voxel spans −3..−2) ✓.\n\ndepth=1, t=1: top 0.5; dirt loop: y=−0.5 > t−3.5=−2.5 → −0.5, −1.5 (2 dirt); stone loop: y=−2.5 > −0.5? No; cap at −0.5 → overlaps with dirt at −0.5. Still a bug for shallow columns!\n\nThe problem: when the column is short (depth ≤ 3), the dirt loop (fixed 2 layers) + cap can overlap. Let me restructure cleanly:\n\n```js\n// column from top down to -depth\nvar yTop = t - 0.5;\nvar yBot = -depth + 0.5;\nfor (y = yTop; y >= yBot; y--) {\n  var c;\n  if (y === yTop) c = topColor;\n  else if (y > yTop - 2) c = 0x8a6b45;      // dirt band\n  else c = 0x7d7d85;                          // stone\n  vox(c, x, y, z, 1, 1, 1);\n}\n// bottom cap slightly darker\nvox(0x6e6e76, x, yBot - 1, z, 1, 1, 1);\n```\n\nHmm, but adding a cap below yBot extends the depth by 1. Let me define: the column spans from yTop down to yBot = -depth + 0.5 (inclusive), and the bottom cap is a separate voxel at yBot - 1? That makes the total depth depth+1. More simply: no separate cap; make the lowest voxel in the loop stone-colored, and add a slightly darker \"bottom\" voxel at yBot-1 only when depth ≥ 2...\n\nActually, the simplest and correct approach:\n\n```js\nvar yTop = t - 0.5;\nvar yBot = -depth + 0.5;   // lowest voxel center\nfor (y = yTop; y >= yBot; y--) {\n  var c;\n  if (y === yTop) c = topColor;\n  else if (y >= yTop - 1.5) c = 0x8a6b45;   // 2 dirt layers below top...\n```\n\nWait, y steps by 1: yTop, yTop-1, yTop-2, ... Dirt for the first 2 below the top: y > yTop - 2.5 → y ∈ {yTop-1, yTop-2}. Then stone below that. And the bottom voxel (y === yBot) is dark stone 0x6e6e76.\n\n```js\nfor (y = yTop; y >= yBot; y--) {\n  var c;\n  if (y === yTop) c = topColor;\n  else if (y > yTop - 2.5) c = 0x8a6b45;\n  else if (y === yBot) c = 0x6e6e76;\n  else c = 0x7d7d85;\n  vox(c, x, y, z, 1, 1, 1);\n}\n```\n\nEdge case: yTop === yBot (single-voxel column): only the top color ✓. t=1, depth=1: yTop=0.5, yBot=-0.5: voxels at 0.5 (grass), -0.5 (dark stone, since y===yBot and y > yTop-2.5 → wait, order: y===yTop? No. y > yTop-2.5 = -2 → -0.5 > -2 → dirt! So the bottom voxel is dirt-colored, not dark. Hmm — the `y === yBot` check comes after the dirt check. For short columns, the bottom is dirt-colored. Visually fine (no Z-fighting, which is the important point). But I wanted a dark bottom... For short columns at the rim, dirt-colored bottom is fine. Actually, let me reorder: check yBot first for the dark bottom:\n\n```js\nif (y === yTop) c = topColor;\nelse if (y === yBot) c = 0x6e6e76;\nelse if (y > yTop - 2.5) c = 0x8a6b45;\nelse c = 0x7d7d85;\n```\nt=1, depth=1: 0.5 grass, -0.5 dark ✓. t=1, depth=5: yBot=-4.5: 0.5 grass, -0.5 dark?? No wait: y=-0.5: y===yTop? No; y===yBot(-4.5)? No; y > -2? Yes → dirt ✓. y=-1.5: dirt ✓. y=-2.5: stone. y=-3.5: stone. y=-4.5: dark ✓.\n\nFor water cells: yTop = -0.5 (seabed), same loop with topColor = 0xc9b878 (sand). depth is the same formula.\n\nThis is clean and has no overlaps. Let me rewrite the terrain block.\n\nAlso, the water surface box is at y=0.3 (spans 0..0.6), and the seabed top is at -0.5 (spans -1..0) — adjacent, no overlap ✓. The water box bottom at y=0 touches the seabed top at y=0 ✓.\n\nLet me apply this fix.\n\nThe structure is correct. However, I found an actual bug in the terrain column loop. When the column is short (shallow depth at the rim), the bottom cap voxel overlaps with the last column voxel, causing Z-fighting. I'll rewrite the column generation as a single clean loop:\n\nWait, the edit tool is showing \\r characters again — this seems to be a display artifact of the tool's output. Let me check the actual file contents and try running it.\n\nThe terrain fix has been applied, and the smoke test passes. Next, let's do a final comprehensive verification of the layout logic with a simple analysis script that checks the following:\n\n1. Number of terrain instances (performance sanity check).\n2. That the beach exists (number of sand cells > 0).\n3. That water cells exist.\n4. That the HOLLYWOOD characters fit within the terrace.\n5. That the road cutout and terrace don't overlap.\n6. That buildings are placed on land (not on water).\n\nLet's write a simple analysis script that reproduces the pure functions.\n\nAll checks passed:\n- 2680 land cells, 171 water cells, 125 beach cells (beach exists ✓), 13566 total voxels (performance is fine).\n- All buildings are on land ✓.\n- The \"PROBLEM\" for the bridge at (8,15) is as expected — that's the waterway where the bridge spans, and the bridge deck is above it. Not a bug.\n- The letters span x -6.95..8.95, fitting within the terrace's x -7..9 ✓.\n- No overlap between the terrace and the road cut ✓.\n\nEverything looks fine. The file is complete:\n- One self-contained index.html\n- All CSS inside `<style>`\n- All JS inside `<script>`\n- One CDN script tag for Three.js (r128 from cdnjs)\n- No other files\n\nLet me do one more final check of the entire file to make sure there are no remaining issues — I'll quickly scan the middle sections I haven't re-read since the rewrite (buildings, characters, animation). Actually, the smoke test ran the entire script including all construction code and 30 animation frames, so the runtime logic is verified. The layout analysis verified the geometry.\n\nOne last thing: confirm there are no extraneous files in the folder, and check the final file listing. Also, I'll quickly re-read the animation section to confirm the camera edits are correctly reflected.\n\nEverything is in order:\n- Only `index.html` exists in the folder (29KB).\n- Exactly one CDN script tag (cdnjs three.js r128).\n- All CSS is inside `<style>`, all JS is inside a single `<script>`.\n- Syntax verified with `node --check`.\n- Full runtime smoke test with stubbed THREE passed (scene construction + 30 animation frames).\n- Layout analysis confirmed that all zones are valid.\n\nThe task is complete. Let me summarize what I built and how each of the 13 requirements is satisfied.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 1178359,
+    "completion_tokens": 75715,
+    "total_tokens": 1254074
+  },
+  "latency_ms": 148587,
+  "started_at": "2026-12-26T21:58:23Z",
+  "ended_at": "2026-12-26T22:00:51Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 509.57,
+  "decode_tokens_per_second": 533.07,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 57.925,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1656,
+        "completion_tokens": 24642,
+        "total_tokens": 26298,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24576,
+          "reasoning_wrap_up": "budget"
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1656,
+        "prompt_ms": 1001.7,
+        "prompt_per_token_ms": 0.605,
+        "prompt_per_second": 1653.2,
+        "predicted_n": 24642,
+        "predicted_ms": 56863.4,
+        "predicted_per_token_ms": 2.309,
+        "predicted_per_second": 433.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 9385,
+        "decode_window_tokens": 24626,
+        "draft_n": 24651,
+        "draft_n_accepted": 15241
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 18.91,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 26363,
+        "completion_tokens": 12313,
+        "total_tokens": 38676,
+        "prompt_tokens_details": {
+          "cached_tokens": 26297
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 26297,
+        "prompt_n": 66,
+        "prompt_ms": 63.8,
+        "prompt_per_token_ms": 0.967,
+        "prompt_per_second": 1034.5,
+        "predicted_n": 12313,
+        "predicted_ms": 18714.0,
+        "predicted_per_token_ms": 1.52,
+        "predicted_per_second": 658.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 2715,
+        "decode_window_tokens": 12313,
+        "draft_n": 12903,
+        "draft_n_accepted": 9597
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 36.006,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 38705,
+        "completion_tokens": 23390,
+        "total_tokens": 62095,
+        "prompt_tokens_details": {
+          "cached_tokens": 38675
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11327
+        }
+      },
+      "timings": {
+        "cache_n": 38675,
+        "prompt_n": 30,
+        "prompt_ms": 40.4,
+        "prompt_per_token_ms": 1.347,
+        "prompt_per_second": 742.6,
+        "predicted_n": 23390,
+        "predicted_ms": 35765.9,
+        "predicted_per_token_ms": 1.529,
+        "predicted_per_second": 654.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 5378,
+        "decode_window_tokens": 23390,
+        "draft_n": 22780,
+        "draft_n_accepted": 18011
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.113,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 62124,
+        "completion_tokens": 351,
+        "total_tokens": 62475,
+        "prompt_tokens_details": {
+          "cached_tokens": 62094
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 124
+        }
+      },
+      "timings": {
+        "cache_n": 62094,
+        "prompt_n": 30,
+        "prompt_ms": 34.1,
+        "prompt_per_token_ms": 1.137,
+        "prompt_per_second": 879.8,
+        "predicted_n": 351,
+        "predicted_ms": 905.8,
+        "predicted_per_token_ms": 2.581,
+        "predicted_per_second": 387.5,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 144,
+        "decode_window_tokens": 351,
+        "draft_n": 417,
+        "draft_n_accepted": 208
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 2.406,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 62581,
+        "completion_tokens": 1134,
+        "total_tokens": 63715,
+        "prompt_tokens_details": {
+          "cached_tokens": 62474
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 215
+        }
+      },
+      "timings": {
+        "cache_n": 62474,
+        "prompt_n": 107,
+        "prompt_ms": 63.8,
+        "prompt_per_token_ms": 0.596,
+        "prompt_per_second": 1677.1,
+        "predicted_n": 1134,
+        "predicted_ms": 2242.4,
+        "predicted_per_token_ms": 1.977,
+        "predicted_per_second": 505.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 327,
+        "decode_window_tokens": 1134,
+        "draft_n": 1263,
+        "draft_n_accepted": 808
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.542,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 63734,
+        "completion_tokens": 540,
+        "total_tokens": 64274,
+        "prompt_tokens_details": {
+          "cached_tokens": 63714
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 440
+        }
+      },
+      "timings": {
+        "cache_n": 63714,
+        "prompt_n": 20,
+        "prompt_ms": 47.6,
+        "prompt_per_token_ms": 2.38,
+        "prompt_per_second": 420.2,
+        "predicted_n": 540,
+        "predicted_ms": 1371.2,
+        "predicted_per_token_ms": 2.539,
+        "predicted_per_second": 393.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 214,
+        "decode_window_tokens": 540,
+        "draft_n": 563,
+        "draft_n_accepted": 325
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.396,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 64299,
+        "completion_tokens": 71,
+        "total_tokens": 64370,
+        "prompt_tokens_details": {
+          "cached_tokens": 64273
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39
+        }
+      },
+      "timings": {
+        "cache_n": 64273,
+        "prompt_n": 26,
+        "prompt_ms": 75.9,
+        "prompt_per_token_ms": 2.919,
+        "prompt_per_second": 342.6,
+        "predicted_n": 71,
+        "predicted_ms": 202.0,
+        "predicted_per_token_ms": 2.845,
+        "predicted_per_second": 351.5,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 32,
+        "decode_window_tokens": 71,
+        "draft_n": 71,
+        "draft_n_accepted": 40
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.652,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 64686,
+        "completion_tokens": 235,
+        "total_tokens": 64921,
+        "prompt_tokens_details": {
+          "cached_tokens": 64369
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56
+        }
+      },
+      "timings": {
+        "cache_n": 64369,
+        "prompt_n": 317,
+        "prompt_ms": 99.6,
+        "prompt_per_token_ms": 0.314,
+        "prompt_per_second": 3182.7,
+        "predicted_n": 235,
+        "predicted_ms": 425.5,
+        "predicted_per_token_ms": 1.811,
+        "predicted_per_second": 552.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 62,
+        "decode_window_tokens": 235,
+        "draft_n": 239,
+        "draft_n_accepted": 174
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.326,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 64946,
+        "completion_tokens": 87,
+        "total_tokens": 65033,
+        "prompt_tokens_details": {
+          "cached_tokens": 64920
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 38
+        }
+      },
+      "timings": {
+        "cache_n": 64920,
+        "prompt_n": 26,
+        "prompt_ms": 28.3,
+        "prompt_per_token_ms": 1.088,
+        "prompt_per_second": 918.7,
+        "predicted_n": 87,
+        "predicted_ms": 197.6,
+        "predicted_per_token_ms": 2.271,
+        "predicted_per_second": 440.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 28,
+        "decode_window_tokens": 87,
+        "draft_n": 95,
+        "draft_n_accepted": 58
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.788,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 65405,
+        "completion_tokens": 256,
+        "total_tokens": 65661,
+        "prompt_tokens_details": {
+          "cached_tokens": 65032
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 91
+        }
+      },
+      "timings": {
+        "cache_n": 65032,
+        "prompt_n": 373,
+        "prompt_ms": 101.9,
+        "prompt_per_token_ms": 0.273,
+        "prompt_per_second": 3660.5,
+        "predicted_n": 256,
+        "predicted_ms": 561.7,
+        "predicted_per_token_ms": 2.194,
+        "predicted_per_second": 455.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 87,
+        "decode_window_tokens": 256,
+        "draft_n": 282,
+        "draft_n_accepted": 170
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.218,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 65686,
+        "completion_tokens": 70,
+        "total_tokens": 65756,
+        "prompt_tokens_details": {
+          "cached_tokens": 65660
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 38
+        }
+      },
+      "timings": {
+        "cache_n": 65660,
+        "prompt_n": 26,
+        "prompt_ms": 29.4,
+        "prompt_per_token_ms": 1.131,
+        "prompt_per_second": 884.4,
+        "predicted_n": 70,
+        "predicted_ms": 71.6,
+        "predicted_per_token_ms": 1.023,
+        "predicted_per_second": 977.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 9,
+        "decode_window_tokens": 70,
+        "draft_n": 62,
+        "draft_n_accepted": 62
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 11.927,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 65783,
+        "completion_tokens": 5667,
+        "total_tokens": 71450,
+        "prompt_tokens_details": {
+          "cached_tokens": 65755
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5282
+        }
+      },
+      "timings": {
+        "cache_n": 65755,
+        "prompt_n": 28,
+        "prompt_ms": 32.5,
+        "prompt_per_token_ms": 1.161,
+        "prompt_per_second": 861.5,
+        "predicted_n": 5667,
+        "predicted_ms": 11782.4,
+        "predicted_per_token_ms": 2.079,
+        "predicted_per_second": 481.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1855,
+        "decode_window_tokens": 5667,
+        "draft_n": 5881,
+        "draft_n_accepted": 3813
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.367,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 71485,
+        "completion_tokens": 97,
+        "total_tokens": 71582,
+        "prompt_tokens_details": {
+          "cached_tokens": 71449
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 38
+        }
+      },
+      "timings": {
+        "cache_n": 71449,
+        "prompt_n": 36,
+        "prompt_ms": 39.9,
+        "prompt_per_token_ms": 1.108,
+        "prompt_per_second": 902.3,
+        "predicted_n": 97,
+        "predicted_ms": 194.9,
+        "predicted_per_token_ms": 2.009,
+        "predicted_per_second": 497.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 29,
+        "decode_window_tokens": 97,
+        "draft_n": 109,
+        "draft_n_accepted": 69
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.983,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 71661,
+        "completion_tokens": 348,
+        "total_tokens": 72009,
+        "prompt_tokens_details": {
+          "cached_tokens": 71581
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 186
+        }
+      },
+      "timings": {
+        "cache_n": 71581,
+        "prompt_n": 80,
+        "prompt_ms": 51.0,
+        "prompt_per_token_ms": 0.637,
+        "prompt_per_second": 1568.6,
+        "predicted_n": 348,
+        "predicted_ms": 817.8,
+        "predicted_per_token_ms": 2.35,
+        "predicted_per_second": 425.5,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 128,
+        "decode_window_tokens": 348,
+        "draft_n": 398,
+        "draft_n_accepted": 221
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 7.079,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 73512,
+        "completion_tokens": 3806,
+        "total_tokens": 77318,
+        "prompt_tokens_details": {
+          "cached_tokens": 72008
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2799
+        }
+      },
+      "timings": {
+        "cache_n": 72008,
+        "prompt_n": 1504,
+        "prompt_ms": 192.9,
+        "prompt_per_token_ms": 0.128,
+        "prompt_per_second": 7796.8,
+        "predicted_n": 3806,
+        "predicted_ms": 6766.2,
+        "predicted_per_token_ms": 1.778,
+        "predicted_per_second": 562.5,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1013,
+        "decode_window_tokens": 3806,
+        "draft_n": 3941,
+        "draft_n_accepted": 2792
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.334,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 77353,
+        "completion_tokens": 99,
+        "total_tokens": 77452,
+        "prompt_tokens_details": {
+          "cached_tokens": 77317
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 38
+        }
+      },
+      "timings": {
+        "cache_n": 77317,
+        "prompt_n": 36,
+        "prompt_ms": 35.6,
+        "prompt_per_token_ms": 0.989,
+        "prompt_per_second": 1011.2,
+        "predicted_n": 99,
+        "predicted_ms": 174.8,
+        "predicted_per_token_ms": 1.766,
+        "predicted_per_second": 566.4,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 26,
+        "decode_window_tokens": 99,
+        "draft_n": 99,
+        "draft_n_accepted": 74
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 2.452,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 77943,
+        "completion_tokens": 1455,
+        "total_tokens": 79398,
+        "prompt_tokens_details": {
+          "cached_tokens": 77451
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 130
+        }
+      },
+      "timings": {
+        "cache_n": 77451,
+        "prompt_n": 492,
+        "prompt_ms": 118.3,
+        "prompt_per_token_ms": 0.24,
+        "prompt_per_second": 4158.9,
+        "predicted_n": 1455,
+        "predicted_ms": 2217.6,
+        "predicted_per_token_ms": 1.524,
+        "predicted_per_second": 656.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 316,
+        "decode_window_tokens": 1455,
+        "draft_n": 1482,
+        "draft_n_accepted": 1140
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.417,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 79805,
+        "completion_tokens": 485,
+        "total_tokens": 80290,
+        "prompt_tokens_details": {
+          "cached_tokens": 79397
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 319
+        }
+      },
+      "timings": {
+        "cache_n": 79397,
+        "prompt_n": 408,
+        "prompt_ms": 112.4,
+        "prompt_per_token_ms": 0.275,
+        "prompt_per_second": 3629.9,
+        "predicted_n": 485,
+        "predicted_ms": 1174.5,
+        "predicted_per_token_ms": 2.422,
+        "predicted_per_second": 412.9,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 182,
+        "decode_window_tokens": 485,
+        "draft_n": 540,
+        "draft_n_accepted": 304
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.814,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "xhigh",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 80632,
+        "completion_tokens": 669,
+        "total_tokens": 81301,
+        "prompt_tokens_details": {
+          "cached_tokens": 80289
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 124
+        }
+      },
+      "timings": {
+        "cache_n": 80289,
+        "prompt_n": 343,
+        "prompt_ms": 99.9,
+        "prompt_per_token_ms": 0.291,
+        "prompt_per_second": 3433.4,
+        "predicted_n": 669,
+        "predicted_ms": 1585.2,
+        "predicted_per_token_ms": 2.37,
+        "predicted_per_second": 422.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 242,
+        "decode_window_tokens": 669,
+        "draft_n": 717,
+        "draft_n_accepted": 428
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

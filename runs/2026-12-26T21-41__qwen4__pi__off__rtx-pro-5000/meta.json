@@ -26,5 +26,5 @@
   "ended_at": "2026-12-26T21:45:21Z",
   "status": "failed",
   "error": "Failed prompts: 03-f22-pad",
-  "destroyed": false
+  "destroyed": true
 }
