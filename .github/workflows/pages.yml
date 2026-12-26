@@ -27,26 +27,17 @@ jobs:
       - name: Build results site
         run: python3 scripts/build-pages.py
 
-      - name: Enable Pages if needed
+      - name: Check Pages is enabled
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/tmp/pages.json 2>/tmp/pages.err; then
-            echo "Pages is already enabled"
-            cat /tmp/pages.json
-          else
-            echo "Pages is not enabled yet:"
-            cat /tmp/pages.err
-            echo "Trying to enable Pages with GitHub Actions as the source"
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/pages" \
-              -H "Accept: application/vnd.github+json" \
-              -f build_type=workflow
+          if ! gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null; then
+            echo "::error::GitHub Pages is not enabled. Open Settings → Pages, set Source to GitHub Actions, then re-run this workflow. A private repository needs GitHub Pro or higher."
+            exit 1
           fi
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
