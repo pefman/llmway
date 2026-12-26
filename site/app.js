@@ -31,6 +31,12 @@
     return String((meta && (meta.model_phrase || meta.model_id)) || "model");
   }
 
+  function modelHashValue(meta) {
+    if (meta && meta.served_model) return String(meta.served_model);
+    var phrase = String((meta && meta.model_phrase) || "").trim().split(/\s+/)[0];
+    return phrase || modelKey(meta);
+  }
+
   function modeName(meta) {
     return String((meta && meta.thinking) || "mode");
   }
@@ -56,13 +62,17 @@
     return passed;
   }
 
-  function tokenCount(results) {
+  function tokenParts(results) {
+    var prompt = 0;
+    var completion = 0;
     var total = 0;
     (results || []).forEach(function (result) {
       var usage = result.usage || {};
+      prompt += Number(usage.prompt_tokens || 0);
+      completion += Number(usage.completion_tokens || 0);
       total += Number(usage.total_tokens || 0);
     });
-    return total;
+    return { prompt: prompt, completion: completion, total: total };
   }
 
   function durationMs(run) {
@@ -85,19 +95,28 @@
     return minutes + "m " + rest + "s";
   }
 
-  function formatTokens(value) {
+  function formatCount(value) {
     var n = Number(value || 0);
-    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M tok";
-    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k tok";
-    return n + " tok";
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    return String(n);
+  }
+
+  function completionLabel(value) {
+    return formatCount(value) + " completion";
+  }
+
+  function promptCompletionLabel(parts) {
+    return formatCount(parts.prompt) + " prompt · " + formatCount(parts.completion) + " completion";
   }
 
   function summarize(run) {
     var results = run.results || [];
+    var tokens = tokenParts(results);
     return {
       passed: passedCount(results),
       total: results.length,
-      tokens: tokenCount(results),
+      tokens: tokens,
       timeMs: durationMs(run),
     };
   }
@@ -113,6 +132,7 @@
           key: key,
           label: modelLabel(meta),
           modelId: meta.model_id || "",
+          hashValue: modelHashValue(meta),
           modes: [],
           modeMap: {},
         };
@@ -140,11 +160,27 @@
     return models;
   }
 
-  function findModel(models, key) {
-    for (var i = 0; i < models.length; i++) {
-      if (models[i].key === key) return models[i];
+  function findModel(models, value) {
+    if (!models || !models.length) return null;
+    if (!value) return models[0];
+    var needle = String(value).toLowerCase();
+    var i;
+    var item;
+    var label;
+    for (i = 0; i < models.length; i++) {
+      item = models[i];
+      if (String(item.key).toLowerCase() === needle) return item;
+      if (String(item.hashValue || "").toLowerCase() === needle) return item;
+      if (String(item.modelId || "").toLowerCase() === needle) return item;
+      if (String(item.label || "").toLowerCase() === needle) return item;
     }
-    return models[0] || null;
+    for (i = 0; i < models.length; i++) {
+      item = models[i];
+      label = String(item.label || "").toLowerCase();
+      if (label.indexOf(needle) === 0 || String(item.key).toLowerCase().indexOf(needle) === 0) return item;
+      if (label.split(/\s+/)[0] === needle) return item;
+    }
+    return models[0];
   }
 
   function findMode(model, mode) {
@@ -163,12 +199,74 @@
     return modeEntry.runs[0] || null;
   }
 
-  function renderRun(run) {
+  function findTestIndex(results, testId) {
+    if (!testId) return -1;
+    for (var i = 0; i < (results || []).length; i++) {
+      if (results[i].id === testId) return i;
+    }
+    return -1;
+  }
+
+  function resolveTest(run, wanted) {
+    var results = (run && run.results) || [];
+    var index = findTestIndex(results, wanted);
+    if (index !== -1) return { testId: results[index].id, index: index, note: "" };
+    var first = results[0];
+    var note = "";
+    if (wanted && first) {
+      note = wanted + " is not in this run. Showing " + (first.id || first.title || "the first test") + ".";
+    }
+    return {
+      testId: first ? first.id : "",
+      index: 0,
+      note: note,
+    };
+  }
+
+  function readHash() {
+    var raw = "";
+    if (typeof location !== "undefined") raw = String(location.hash || "").replace(/^#/, "");
+    var params = new URLSearchParams(raw);
+    return {
+      model: params.get("model") || "",
+      mode: params.get("mode") || "",
+      test: params.get("test") || "",
+    };
+  }
+
+  function hashString(model, mode, testId) {
+    return (
+      "model=" + encodeURIComponent(model && model.hashValue ? model.hashValue : "") +
+      "&mode=" + encodeURIComponent(mode || "") +
+      "&test=" + encodeURIComponent(testId || "")
+    );
+  }
+
+  function testFactsHtml(result) {
+    if (!result) return "";
+    var usage = result.usage || {};
+    var parts = {
+      prompt: Number(usage.prompt_tokens || 0),
+      completion: Number(usage.completion_tokens || 0),
+    };
+    return (
+      fact(result.id) +
+      fact(formatDuration(result.latency_ms)) +
+      fact(completionLabel(parts.completion)) +
+      fact(promptCompletionLabel(parts))
+    );
+  }
+
+  function renderRun(run, note) {
     var meta = run.meta || {};
     var results = run.results || [];
     var summary = summarize(run);
     var tabs = results.map(function (result, demo) {
-      return '<button type="button" data-demo="' + demo + '">' + esc(result.title || result.id) + "</button>";
+      return (
+        '<button type="button" data-demo="' + demo + '" data-test="' + esc(result.id || "") + '">' +
+        esc(result.title || result.id) +
+        "</button>"
+      );
     }).join("");
     var frames = results.map(function (result) {
       var src = artifactSrc(meta, result);
@@ -184,7 +282,8 @@
     var facts =
       fact(summary.passed + "/" + summary.total + " passed") +
       fact(formatDuration(summary.timeMs)) +
-      fact(formatTokens(summary.tokens)) +
+      fact(completionLabel(summary.tokens.completion)) +
+      fact(promptCompletionLabel(summary.tokens)) +
       fact(meta.harness) +
       fact(meta.thinking) +
       fact(meta.gpu_name || meta.gpu_query) +
@@ -202,10 +301,13 @@
       return bits;
     }).join("");
     var runError = meta.error ? '<p class="error">' + esc(meta.error) + "</p>" : "";
+    var fallback = note ? '<p class="note">' + esc(note) + "</p>" : "";
     return (
       '<section class="run">' +
+      fallback +
       '<div class="tabs">' + tabs + "</div>" +
       '<div class="screen">' + frames + "</div>" +
+      '<div class="facts" data-test-facts></div>' +
       '<div class="facts">' + facts + "</div>" +
       runError + notes +
       "</section>"
@@ -251,7 +353,8 @@
         '<button type="button" class="mode" data-mode="' + esc(entry.mode) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
         "<strong>" + esc(entry.mode) + "</strong>" +
         '<span class="status ' + esc(meta.status || "") + '">' + esc(meta.status || "unknown") + "</span>" +
-        "<span>" + summary.passed + "/" + summary.total + " passed · " + esc(formatDuration(summary.timeMs)) + " · " + esc(formatTokens(summary.tokens)) + "</span>" +
+        "<span>" + summary.passed + "/" + summary.total + " passed · " + esc(formatDuration(summary.timeMs)) + " · " + esc(completionLabel(summary.tokens.completion)) + "</span>" +
+        "<span>" + esc(promptCompletionLabel(summary.tokens)) + "</span>" +
         "<span>" + esc(meta.harness || "harness") + " · " + esc(meta.gpu_name || meta.gpu_query || "gpu") + "</span>" +
         (entry.runs.length > 1 ? "<span>" + entry.runs.length + " runs</span>" : "") +
         "</button>"
@@ -277,12 +380,12 @@
       '<div class="stage">' +
       '<div class="modes" aria-label="Thinking modes">' + modeButtons + "</div>" +
       older +
-      (run ? renderRun(run) : "") +
+      (run ? renderRun(run, chosen.note) : "") +
       "</div></div>"
     );
   }
 
-  function activateDemo(panel, index) {
+  function activateDemo(panel, index, results) {
     var tabs = panel.querySelectorAll("[data-demo]");
     var frames = panel.querySelectorAll(".frame");
     for (var i = 0; i < frames.length; i++) {
@@ -292,15 +395,63 @@
       var frame = frames[i].querySelector("iframe");
       if (on && frame && !frame.getAttribute("src")) frame.setAttribute("src", frame.getAttribute("data-src"));
     }
+    var facts = panel.querySelector("[data-test-facts]");
+    if (facts) facts.innerHTML = testFactsHtml((results || [])[index]);
   }
 
   function mount(root, runs) {
-    var state = { modelKey: "", mode: "", runId: "" };
+    var state = { modelKey: "", mode: "", runId: "", testId: "", note: "" };
+    var models = [];
+    var currentRun = null;
+
+    function currentModel() {
+      return findModel(models, state.modelKey);
+    }
+
+    function currentMode() {
+      return findMode(currentModel(), state.mode);
+    }
+
+    function writeHash() {
+      if (typeof location === "undefined") return;
+      var next = hashString(currentModel(), state.mode, state.testId);
+      var current = String(location.hash || "").replace(/^#/, "");
+      if (current === next) return;
+      location.hash = next;
+    }
+
+    function applySelection() {
+      var model = currentModel();
+      var modeEntry = findMode(model, state.mode);
+      var run = findRun(modeEntry, state.runId);
+      state.modelKey = model ? model.key : "";
+      state.mode = modeEntry ? modeEntry.mode : "";
+      state.runId = run ? ((run.meta || {}).id || "") : "";
+      var resolved = resolveTest(run, state.testId);
+      state.testId = resolved.testId;
+      state.note = resolved.note;
+      currentRun = run;
+      return resolved.index;
+    }
 
     function paint() {
+      var index = applySelection();
       root.innerHTML = renderHtml(runs, state);
       var panel = root.querySelector(".run");
-      if (panel) activateDemo(panel, 0);
+      if (panel) activateDemo(panel, index, currentRun ? currentRun.results : []);
+      writeHash();
+    }
+
+    function applyHash() {
+      var hash = readHash();
+      var model = findModel(models, hash.model);
+      var modeEntry = findMode(model, hash.mode);
+      var run = findRun(modeEntry, "");
+      state.modelKey = model ? model.key : "";
+      state.mode = modeEntry ? modeEntry.mode : "";
+      state.runId = run ? ((run.meta || {}).id || "") : "";
+      state.testId = hash.test || "";
+      paint();
     }
 
     if (!runs || !runs.length) {
@@ -308,34 +459,56 @@
       return;
     }
 
-    var models = groupRuns(runs);
-    state.modelKey = models[0].key;
-    state.mode = models[0].modes[0].mode;
-    state.runId = (models[0].modes[0].runs[0].meta || {}).id || "";
-    paint();
+    models = groupRuns(runs);
+    applyHash();
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("hashchange", function () {
+        var hash = readHash();
+        var model = currentModel();
+        if (
+          model &&
+          (!hash.model || hash.model === model.hashValue || hash.model === model.key) &&
+          (!hash.mode || hash.mode === state.mode) &&
+          (!hash.test || hash.test === state.testId)
+        ) {
+          return;
+        }
+        applyHash();
+      });
+    }
 
     root.addEventListener("click", function (event) {
       var modelButton = event.target.closest("[data-model]");
       if (modelButton) {
         var model = findModel(models, modelButton.getAttribute("data-model"));
+        var modeEntry = findMode(model, state.mode);
         state.modelKey = model.key;
-        state.mode = model.modes[0].mode;
-        state.runId = (model.modes[0].runs[0].meta || {}).id || "";
-        paint();
-        return;
-      }
-      var modeButton = event.target.closest("[data-mode]");
-      if (modeButton) {
-        var current = findModel(models, state.modelKey);
-        var modeEntry = findMode(current, modeButton.getAttribute("data-mode"));
         state.mode = modeEntry.mode;
         state.runId = (modeEntry.runs[0].meta || {}).id || "";
         paint();
         return;
       }
+      var modeButton = event.target.closest("[data-mode]");
+      if (modeButton) {
+        var current = currentModel();
+        var nextMode = findMode(current, modeButton.getAttribute("data-mode"));
+        state.mode = nextMode.mode;
+        state.runId = (nextMode.runs[0].meta || {}).id || "";
+        paint();
+        return;
+      }
       var demo = event.target.closest("[data-demo]");
       if (!demo) return;
-      activateDemo(demo.closest(".run"), Number(demo.getAttribute("data-demo")));
+      var index = Number(demo.getAttribute("data-demo"));
+      var result = currentRun && currentRun.results ? currentRun.results[index] : null;
+      state.testId = result && result.id ? result.id : demo.getAttribute("data-test") || "";
+      state.note = "";
+      var panel = demo.closest(".run");
+      var note = panel && panel.querySelector(".note");
+      if (note) note.remove();
+      activateDemo(panel, index, currentRun ? currentRun.results : []);
+      writeHash();
     });
 
     root.addEventListener("change", function (event) {
@@ -353,6 +526,12 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { renderHtml: renderHtml, groupRuns: groupRuns, summarize: summarize };
+    module.exports = {
+      renderHtml: renderHtml,
+      groupRuns: groupRuns,
+      summarize: summarize,
+      resolveTest: resolveTest,
+      readHash: readHash,
+    };
   }
 })();

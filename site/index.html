@@ -42,7 +42,11 @@
       font-size: 1.35rem;
     }
     header h1 span { color: var(--amber); }
-    header p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .note {
+      margin: 0 0 0.45rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
     .layout {
       display: grid;
       grid-template-columns: 16.5rem minmax(0, 1fr);
@@ -178,7 +182,6 @@
 <body>
   <header>
     <h1>LLM<span>WAY</span></h1>
-    <p>Demos from the vast.ai reel</p>
   </header>
   <main id="app"></main>
   <script src="runs.js"></script>
