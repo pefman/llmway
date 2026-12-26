@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>llmway</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07080c;
+      --ink: #f4efe6;
+      --muted: #9a9286;
+      --line: rgba(244, 239, 230, 0.14);
+      --amber: #ffb25a;
+      --mint: #9dffc4;
+      --bad: #ff7a72;
+      --plate: #12141b;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 500px at 80% -10%, rgba(255, 178, 90, 0.16), transparent 55%),
+        radial-gradient(900px 400px at -10% 110%, rgba(80, 120, 255, 0.12), transparent 50%),
+        var(--bg);
+      font: 15px/1.4 "Avenir Next", "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.1rem 1.4rem 0.2rem;
+    }
+    header h1 {
+      margin: 0;
+      font-family: "Avenir Next Condensed", "Arial Narrow", sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      font-size: 1.35rem;
+    }
+    header h1 span { color: var(--amber); }
+    header p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .layout {
+      display: grid;
+      grid-template-columns: 15.5rem minmax(0, 1fr);
+      gap: 1rem;
+      height: calc(100vh - 4.2rem);
+      padding: 0.8rem 1.2rem 1.2rem;
+    }
+    nav { display: flex; flex-direction: column; gap: 0.45rem; overflow: auto; }
+    nav button, .tabs button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: var(--plate);
+      border: 1px solid var(--line);
+    }
+    nav button {
+      text-align: left;
+      border-radius: 12px;
+      padding: 0.7rem 0.75rem 0.65rem;
+    }
+    nav button strong, nav button span { display: block; }
+    nav button span { color: var(--muted); font-size: 0.78rem; margin-top: 0.15rem; }
+    nav button[aria-pressed="true"] {
+      border-color: var(--amber);
+      box-shadow: inset 3px 0 0 var(--amber);
+    }
+    .status { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
+    .status.complete { color: var(--mint); }
+    .status.failed { color: var(--bad); }
+    .layout > div { min-height: 0; height: 100%; }
+    .run { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
+    .tabs { display: flex; gap: 0.4rem; overflow: auto; padding-bottom: 0.55rem; }
+    .tabs button {
+      border-radius: 999px;
+      padding: 0.35rem 0.75rem;
+      white-space: nowrap;
+    }
+    .tabs button[aria-pressed="true"] { background: var(--ink); color: #14120e; border-color: var(--ink); }
+    .screen {
+      position: relative;
+      flex: 1;
+      min-height: 280px;
+      background: #05060a;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+    }
+    .screen .frame { position: absolute; inset: 0; }
+    .screen .frame[hidden] { display: none; }
+    .screen iframe { width: 100%; height: 100%; border: 0; background: #05060a; }
+    .miss, .empty-stage {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      padding: 2rem;
+      text-align: center;
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0.7rem 0 0;
+    }
+    .facts span, .error {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.2rem 0.6rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .error { color: var(--bad); border-color: rgba(255, 122, 114, 0.45); }
+    details { margin-top: 0.45rem; color: var(--muted); }
+    summary { cursor: pointer; }
+    pre {
+      white-space: pre-wrap;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+    .empty {
+      height: calc(100vh - 4.2rem);
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 1.5rem;
+      align-items: center;
+      padding: 1rem 1.6rem 2rem;
+    }
+    .empty h2 {
+      margin: 0 0 0.4rem;
+      font-family: "Avenir Next Condensed", "Arial Narrow", sans-serif;
+      font-size: clamp(3rem, 8vw, 6.4rem);
+      line-height: 0.86;
+      letter-spacing: -0.03em;
+    }
+    .empty h2 em { font-style: normal; color: var(--amber); }
+    .slots { display: grid; gap: 0.55rem; }
+    .slots div {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 0.75rem 0.9rem;
+      background: rgba(18, 20, 27, 0.8);
+    }
+    .slots strong { display: block; }
+    .slots span { color: var(--muted); font-size: 0.82rem; }
+    @media (max-width: 800px) {
+      .layout, .empty { grid-template-columns: 1fr; height: auto; }
+      .screen { min-height: 62vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LLM<span>WAY</span></h1>
+    <p>Demos from the vast.ai reel</p>
+  </header>
+  <main id="app"></main>
+  <script src="runs.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
