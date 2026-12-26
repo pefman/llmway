@@ -1,0 +1,19 @@
+{
+  "id": "02-voxel-island",
+  "title": "Voxel flying island",
+  "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+  "artifact": "work/02-voxel-island/index.html",
+  "output": "Built a floating Three.js voxel island with beach, airport/runway/plane, BANK building, beachfront hotel strip, marina with bobbing boats, villa with pool, suspension bridge, 3D HOLLYWOOD hill sign, moving traffic, walking pedestrians, continuous police car chase, circling helicopter, and auto-orbiting camera.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null
+  },
+  "latency_ms": null,
+  "started_at": "2026-12-26T22:58:49.007Z",
+  "ended_at": "2026-12-26T22:58:49.140Z",
+  "error": null
+}

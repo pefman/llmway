@@ -1,6 +1,138 @@
 window.RUNS = [
   {
     "meta": {
+      "id": "2026-12-26T22-55__grok-bot__none__default__n-a",
+      "gpu_query": null,
+      "gpu_name": null,
+      "gpu_ram_mb": null,
+      "disk_space_gb": null,
+      "disk_allocated_gb": null,
+      "inet_down_mbps": null,
+      "geolocation": null,
+      "harness": "none",
+      "thinking": "default",
+      "harness_where": "grok-bot",
+      "model_phrase": "Grok Bot",
+      "model_id": "grok-bot",
+      "engine": "grok-bot",
+      "max_context": null,
+      "max_running": 1,
+      "served_model": "Grok Bot",
+      "vast_offer_id": null,
+      "vast_instance_id": null,
+      "dph_total": 0,
+      "started_at": "2026-12-26T22:57:03.449Z",
+      "ended_at": "2026-12-26T23:05:24.745Z",
+      "status": "complete",
+      "error": null,
+      "destroyed": true,
+      "note": "Baseline written directly by Grok Bot from the prompt bodies, one shot each, without a harness or GPU."
+    },
+    "results": [
+      {
+        "id": "01-os",
+        "title": "Operating system",
+        "prompt": "Build an operating system.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, or any other file.\n\nDo all of these:\n\n1. A boot bar runs to the end, then the desktop appears.\n2. Invent an OS name and show that name on the desktop.\n3. A clock shows the real time and keeps updating.\n4. The wallpaper is a sunset, not a flat color.\n5. A start menu opens Notepad, Calculator, Files, and three games.\n6. Windows drag by the title bar.\n7. Minimize parks a window on a taskbar.\n8. Text typed in Notepad is still there after that window is closed and opened again.\n9. Calculator is a full calculator: digits, add, subtract, multiply, divide, and clear. Entering 6 × 7 leaves 42 on the display. It also graphs a function, with axes you can see.\n10. Files lists readme, photo, and song. A trash control removes readme.\n11. Add three games of your own choosing. Each one is a different game, listed in the start menu, and playable inside its own window.\n\nDo not ask questions. Work in this folder. No build step.",
+        "expects": "One index.html. CSS in style tags, JavaScript in script tags.\nBoot bar, then a desktop. An OS name the model invented, shown on screen.\nLive clock. Sunset wallpaper. Start menu with Notepad, Calculator, Files, and three games.\nWindows drag by the title bar and minimize to a taskbar.\nNotepad text survives close and reopen.\nCalculator does real arithmetic, 6 × 7 shows 42, and it can graph a function.\nFiles named readme, photo, and song. Trash removes readme.\nThree playable games, chosen by the model, each in its own window.\n",
+        "artifact": "work/01-os/index.html",
+        "output": "Built Solis OS with animated boot bar, sunset SVG wallpaper, live clock, Start menu, draggable/minimizable windows, persistent Notepad, Calculator with f(x) grapher, Files with trashable readme/photo/song, and Snake, Breakout, and Memory Match games.",
+        "reasoning": null,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null
+        },
+        "latency_ms": null,
+        "started_at": "2026-12-26T22:57:03.449Z",
+        "ended_at": "2026-12-26T22:57:03.657Z",
+        "error": null,
+        "artifact_bytes": 44338
+      },
+      {
+        "id": "02-voxel-island",
+        "title": "Voxel flying island",
+        "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+        "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+        "artifact": "work/02-voxel-island/index.html",
+        "output": "Built a floating Three.js voxel island with beach, airport/runway/plane, BANK building, beachfront hotel strip, marina with bobbing boats, villa with pool, suspension bridge, 3D HOLLYWOOD hill sign, moving traffic, walking pedestrians, continuous police car chase, circling helicopter, and auto-orbiting camera.",
+        "reasoning": null,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null
+        },
+        "latency_ms": null,
+        "started_at": "2026-12-26T22:58:49.007Z",
+        "ended_at": "2026-12-26T22:58:49.140Z",
+        "error": null,
+        "artifact_bytes": 21237
+      },
+      {
+        "id": "03-f22-pad",
+        "title": "F-22 on the pad",
+        "prompt": "Build an F-22 on a landing pad in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild it from meshes only. No GLB, no OBJ, and no image textures. You choose how it looks. Include all of these:\n\n1. An F-22 parked on a concrete pad.\n2. The number 22, readable on the jet.\n3. The canopy is open, and it is transparent. A seat is visible through it.\n4. An internal weapons bay is open, with weapons visible inside it.\n5. Landing gear on the ground.\n6. An open service panel.\n7. One crew member at that panel.\n8. One crew member under a wing.\n9. One crew member on a ladder at the canopy.\n10. A tow tractor at the nose. The word TUG is readable on it.\n11. A cart the crew is moving.\n12. Those crew actions loop, and nobody passes through the jet.\n13. An orbit camera aimed at the jet.\n\nDo not ask questions. Work in this folder.",
+        "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nAn F-22 on a concrete pad. The number 22 is readable.\nThe canopy is open and transparent, with a seat visible.\nAn internal weapons bay is open, with weapons in it.\nAn open service panel, crew at the panel, under a wing, and on a ladder at the canopy.\nA tow tractor marked TUG at the nose, and a cart the crew moves.\nThe crew loops and does not pass through the jet. An orbit camera aims at the jet.\n",
+        "artifact": "work/03-f22-pad/index.html",
+        "output": "Built a meshes-only Three.js F-22 Raptor on a concrete pad with 3D mesh '22' markings, open transparent canopy revealing ejection seat, open internal weapons bay with missiles, grounded landing gear, open service panel, yellow TUG tow tractor with 3D 'TUG' lettering, looping crew at panel/wing/ladder and moving a perimeter cart, and orbit camera.",
+        "reasoning": null,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null
+        },
+        "latency_ms": null,
+        "started_at": "2026-12-26T23:00:36.211Z",
+        "ended_at": "2026-12-26T23:00:36.370Z",
+        "error": null,
+        "artifact_bytes": 26122
+      },
+      {
+        "id": "04-character-creator",
+        "title": "Character creator",
+        "prompt": "Build a character creator in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild the person from meshes only. No GLB, no OBJ, and no image textures. You choose how they look. Make the creator feel playful. Include all of these:\n\n1. A person stands in the middle.\n2. A sex control with at least two choices. Switching it changes the body, not just a label.\n3. A height slider. The figure stays standing on the ground.\n4. A shoulder slider, from narrow to broad.\n5. Skin swatches that change the skin.\n6. At least six hairstyles. Each one is its own mesh, and a control swaps them.\n7. A shirt mesh and a pants mesh, each with its own color. Not a tint on the skin.\n8. A hat that turns on and off.\n9. Four poses: stand, wave, sit, and dance. The whole body changes for each one.\n10. A name field. The name is painted on a plaque in the scene and updates as you type.\n11. A randomize control that changes sex, hair, colors, hat, and pose together, and the character celebrates.\n12. An orbit camera so the figure can be looked at from any side.\n\nDo not ask questions. Work in this folder.",
+        "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nA sex control changes the body. Height and shoulder sliders work, and the figure stays on the ground.\nAt least six hairstyles, each its own mesh. Shirt and pants are separate meshes with their own colors.\nSkin swatches. A hat toggles. Poses include stand, wave, sit, and dance.\nA name field paints the name on a plaque. Randomize changes several parts at once and the character celebrates.\nAn orbit camera.\n",
+        "artifact": "work/04-character-creator/index.html",
+        "output": "Built a meshes-only playful Three.js Character Creator with Male/Female body switching, grounded height and shoulder sliders, skin/hair/shirt/pants color swatches, 6 distinct hair meshes, toggleable hat, Stand/Wave/Sit/Dance full-body poses, live-updating scene name plaque, randomize with confetti celebration, and 360° orbit camera.",
+        "reasoning": null,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null
+        },
+        "latency_ms": null,
+        "started_at": "2026-12-26T23:02:26.340Z",
+        "ended_at": "2026-12-26T23:02:26.500Z",
+        "error": null,
+        "artifact_bytes": 31310
+      },
+      {
+        "id": "05-drum-machine",
+        "title": "Drum machine",
+        "prompt": "Build a drum machine in one self-contained HTML file. Go wild. Make it feel like an instrument you want to keep playing.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, a library, or any other file. Synthesize every sound in the browser. Do not download samples.\n\nInclude all of these:\n\n1. Eight rows. Six are named KICK, SNARE, HAT, CLAP, TOM, and COWBELL. Invent two more and name them on screen.\n2. Sixteen steps, numbered.\n3. Click a cell to toggle it.\n4. Play and stop.\n5. The current step is lit while the beat plays.\n6. A tempo slider from 80 to 160. The number is shown.\n7. A STRAIGHT button. It puts the kick on steps 1, 5, 9, and 13, and the snare on steps 5 and 13.\n8. A volume slider on every row.\n9. A swing toggle you can hear.\n10. A count of how many cells are on.\n11. Pads on screen, and keys on the keyboard, that play the same sounds as the rows.\n12. Something in the picture reacts to the hits. The kick moves it the most.\n13. A filter or a delay. Turning it up changes the sound.\n14. Four pattern slots, named A, B, C, and D. A control plays them in order as one longer loop.\n15. Add three surprise features of your own. Each one is labeled on screen, does something you can see or hear, and works while the beat plays.\n\nDo not ask questions. Work in this folder. No build step.",
+        "expects": "One index.html. CSS in style tags, JavaScript in script tags. No libraries.\nSounds are synthesized. No downloaded samples.\nRows include KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus two the model invents.\nSixteen numbered steps. Click toggles a cell. Play and stop. The current step is lit.\nTempo is shown, from 80 to 160. STRAIGHT fills kick on 1, 5, 9, 13 and snare on 5 and 13.\nA volume slider per row, a swing toggle, and a count of active cells.\nOn-screen pads and keyboard keys play the same sounds.\nThe picture reacts to the hits. A filter or a delay can be heard.\nFour pattern slots can be chained. Three surprise features, chosen by the model, are labeled and work while the beat plays.\n",
+        "artifact": "work/05-drum-machine/index.html",
+        "output": "Built PULSAR-808, a zero-dependency Web Audio API drum machine with 8 synthesized voices (KICK, SNARE, HAT, CLAP, TOM, COWBELL, SUB, ZAP), 16 numbered steps, play/stop, 80-160 BPM slider, STRAIGHT preset, per-row volume, audible swing, active cell count, on-screen/keyboard pads, kick-reactive subwoofer canvas, LP filter and echo delay, A-D pattern slots with A->D chain, and STUTTER ROLL, ACID CRUSH, and MUTATE live features.",
+        "reasoning": null,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null
+        },
+        "latency_ms": null,
+        "started_at": "2026-12-26T23:04:12.457Z",
+        "ended_at": "2026-12-26T23:04:12.579Z",
+        "error": null,
+        "artifact_bytes": 31710
+      }
+    ]
+  },
+  {
+    "meta": {
       "id": "2026-12-26T22-26__glimmer-1.5__pi__high__rtx-pro-5000",
       "gpu_query": "RTX PRO 4000",
       "gpu_name": "RTX PRO 5000",

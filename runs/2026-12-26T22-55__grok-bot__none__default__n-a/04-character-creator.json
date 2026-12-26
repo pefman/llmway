@@ -1,0 +1,19 @@
+{
+  "id": "04-character-creator",
+  "title": "Character creator",
+  "prompt": "Build a character creator in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild the person from meshes only. No GLB, no OBJ, and no image textures. You choose how they look. Make the creator feel playful. Include all of these:\n\n1. A person stands in the middle.\n2. A sex control with at least two choices. Switching it changes the body, not just a label.\n3. A height slider. The figure stays standing on the ground.\n4. A shoulder slider, from narrow to broad.\n5. Skin swatches that change the skin.\n6. At least six hairstyles. Each one is its own mesh, and a control swaps them.\n7. A shirt mesh and a pants mesh, each with its own color. Not a tint on the skin.\n8. A hat that turns on and off.\n9. Four poses: stand, wave, sit, and dance. The whole body changes for each one.\n10. A name field. The name is painted on a plaque in the scene and updates as you type.\n11. A randomize control that changes sex, hair, colors, hat, and pose together, and the character celebrates.\n12. An orbit camera so the figure can be looked at from any side.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nA sex control changes the body. Height and shoulder sliders work, and the figure stays on the ground.\nAt least six hairstyles, each its own mesh. Shirt and pants are separate meshes with their own colors.\nSkin swatches. A hat toggles. Poses include stand, wave, sit, and dance.\nA name field paints the name on a plaque. Randomize changes several parts at once and the character celebrates.\nAn orbit camera.\n",
+  "artifact": "work/04-character-creator/index.html",
+  "output": "Built a meshes-only playful Three.js Character Creator with Male/Female body switching, grounded height and shoulder sliders, skin/hair/shirt/pants color swatches, 6 distinct hair meshes, toggleable hat, Stand/Wave/Sit/Dance full-body poses, live-updating scene name plaque, randomize with confetti celebration, and 360° orbit camera.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null
+  },
+  "latency_ms": null,
+  "started_at": "2026-12-26T23:02:26.340Z",
+  "ended_at": "2026-12-26T23:02:26.500Z",
+  "error": null
+}

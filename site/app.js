@@ -41,9 +41,10 @@
     if (info.parameters) bits.push("<span>" + esc(info.parameters) + "</span>");
     if (info.activeParameters) bits.push("<span>" + esc(info.activeParameters) + " active</span>");
     if (info.format) bits.push("<span>" + esc(info.format) + "</span>");
+    if (info.note) bits.push("<span>" + esc(info.note) + "</span>");
     if (servedContext) bits.push("<span>" + esc(servedContext) + " context served</span>");
     if (info.nativeContext) bits.push("<span>" + esc(info.nativeContext) + " native context</span>");
-    if (info.pack || item.modelId) bits.push('<span class="pack">' + esc(info.pack || item.modelId) + "</span>");
+    if (info.pack) bits.push('<span class="pack">' + esc(info.pack) + "</span>");
     var title = info.hf
       ? '<a class="model-name" href="https://huggingface.co/' + esc(info.hf) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + "</a>"
       : "<strong>" + esc(name) + "</strong>";
@@ -92,12 +93,16 @@
     var prompt = 0;
     var completion = 0;
     var total = 0;
+    var seen = false;
     (results || []).forEach(function (result) {
       var usage = result.usage || {};
+      if (usage.prompt_tokens == null && usage.completion_tokens == null && usage.total_tokens == null) return;
+      seen = true;
       prompt += Number(usage.prompt_tokens || 0);
       completion += Number(usage.completion_tokens || 0);
       total += Number(usage.total_tokens || 0);
     });
+    if (!seen) return { prompt: null, completion: null, total: null };
     return { prompt: prompt, completion: completion, total: total };
   }
 
@@ -107,14 +112,18 @@
     var end = Date.parse(meta.ended_at || "");
     if (!isNaN(start) && !isNaN(end) && end >= start) return end - start;
     var sum = 0;
+    var seen = false;
     (run.results || []).forEach(function (result) {
+      if (result.latency_ms == null || result.latency_ms === "") return;
+      seen = true;
       sum += Number(result.latency_ms || 0);
     });
-    return sum;
+    return seen ? sum : null;
   }
 
   function formatDuration(ms) {
-    var seconds = Math.round(Number(ms || 0) / 1000);
+    if (ms == null || ms === "" || !isFinite(Number(ms))) return "";
+    var seconds = Math.round(Number(ms) / 1000);
     if (seconds < 60) return seconds + "s";
     var minutes = Math.floor(seconds / 60);
     var rest = seconds % 60;
@@ -122,18 +131,23 @@
   }
 
   function formatCount(value) {
-    var n = Number(value || 0);
+    if (value == null || value === "" || !isFinite(Number(value))) return "";
+    var n = Number(value);
     if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
     if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
     return String(n);
   }
 
   function completionLabel(value) {
-    return formatCount(value) + " completion";
+    var count = formatCount(value);
+    return count ? count + " completion" : "";
   }
 
   function promptCompletionLabel(parts) {
-    return formatCount(parts.prompt) + " prompt · " + formatCount(parts.completion) + " completion";
+    var prompt = formatCount(parts && parts.prompt);
+    var completion = formatCount(parts && parts.completion);
+    if (!prompt && !completion) return "";
+    return (prompt || "—") + " prompt · " + (completion || "—") + " completion";
   }
 
   function summarize(run) {
@@ -292,15 +306,15 @@
     var summary = summarize(run);
     return (
       pair("Passed", summary.passed + "/" + summary.total) +
-      pair("Time", formatDuration(summary.timeMs)) +
-      pair("Completion", formatCount(summary.tokens.completion)) +
-      pair("Prompt", formatCount(summary.tokens.prompt)) +
+      pair("Time", formatDuration(summary.timeMs) || "—") +
+      pair("Completion", formatCount(summary.tokens.completion) || "—") +
+      pair("Prompt", formatCount(summary.tokens.prompt) || "—") +
       pair("Harness", meta.harness) +
       pair("Mode", meta.thinking) +
-      pair("GPU", meta.gpu_name || meta.gpu_query) +
+      pair("GPU", meta.gpu_name || meta.gpu_query || "—") +
       pair("Location", meta.geolocation) +
       (meta.inet_down_mbps ? pair("Download", meta.inet_down_mbps + " Mb/s") : "") +
-      (meta.dph_total != null ? pair("Price", "$" + Number(meta.dph_total).toFixed(2) + "/hr") : "") +
+      (meta.dph_total != null && (meta.gpu_name || meta.gpu_query) ? pair("Price", "$" + Number(meta.dph_total).toFixed(2) + "/hr") : "") +
       (meta.max_context ? pair("Context", String(meta.max_context)) : "") +
       (meta.max_tokens ? pair("Max tokens", String(meta.max_tokens)) : "") +
       (meta.destroyed === false ? pair("Instance", "still up") : "")
@@ -314,9 +328,9 @@
     return (
       pair("Status", passed ? "passed" : "failed") +
       pair("Error", result.error) +
-      pair("Latency", formatDuration(result.latency_ms)) +
-      pair("Completion", formatCount(usage.completion_tokens)) +
-      pair("Prompt", formatCount(usage.prompt_tokens)) +
+      pair("Latency", formatDuration(result.latency_ms) || "—") +
+      pair("Completion", formatCount(usage.completion_tokens) || "—") +
+      pair("Prompt", formatCount(usage.prompt_tokens) || "—") +
       pair("Decode", formatRate(result.decode_tokens_per_second)) +
       pair("Finish", result.finish_reason) +
       pair("index.html", formatBytes(result.artifact_bytes))
@@ -398,9 +412,12 @@
         '<button type="button" class="mode" data-mode="' + esc(entry.mode) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
         "<strong>" + esc(entry.mode) + "</strong>" +
         '<span class="status ' + esc(meta.status || "") + '">' + esc(meta.status || "unknown") + "</span>" +
-        "<span>" + summary.passed + "/" + summary.total + " passed · " + esc(formatDuration(summary.timeMs)) + " · " + esc(completionLabel(summary.tokens.completion)) + "</span>" +
-        "<span>" + esc(promptCompletionLabel(summary.tokens)) + "</span>" +
-        "<span>" + esc(meta.harness || "harness") + " · " + esc(meta.gpu_name || meta.gpu_query || "gpu") + "</span>" +
+        "<span>" + summary.passed + "/" + summary.total + " passed" +
+        (formatDuration(summary.timeMs) ? " · " + esc(formatDuration(summary.timeMs)) : "") +
+        (completionLabel(summary.tokens.completion) ? " · " + esc(completionLabel(summary.tokens.completion)) : "") +
+        "</span>" +
+        (promptCompletionLabel(summary.tokens) ? "<span>" + esc(promptCompletionLabel(summary.tokens)) + "</span>" : "") +
+        "<span>" + esc([meta.harness, meta.gpu_name || meta.gpu_query].filter(Boolean).join(" · ") || "—") + "</span>" +
         (entry.runs.length > 1 ? "<span>" + entry.runs.length + " runs</span>" : "") +
         "</button>"
       );

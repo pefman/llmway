@@ -1,0 +1,19 @@
+{
+  "id": "01-os",
+  "title": "Operating system",
+  "prompt": "Build an operating system.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, or any other file.\n\nDo all of these:\n\n1. A boot bar runs to the end, then the desktop appears.\n2. Invent an OS name and show that name on the desktop.\n3. A clock shows the real time and keeps updating.\n4. The wallpaper is a sunset, not a flat color.\n5. A start menu opens Notepad, Calculator, Files, and three games.\n6. Windows drag by the title bar.\n7. Minimize parks a window on a taskbar.\n8. Text typed in Notepad is still there after that window is closed and opened again.\n9. Calculator is a full calculator: digits, add, subtract, multiply, divide, and clear. Entering 6 × 7 leaves 42 on the display. It also graphs a function, with axes you can see.\n10. Files lists readme, photo, and song. A trash control removes readme.\n11. Add three games of your own choosing. Each one is a different game, listed in the start menu, and playable inside its own window.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags.\nBoot bar, then a desktop. An OS name the model invented, shown on screen.\nLive clock. Sunset wallpaper. Start menu with Notepad, Calculator, Files, and three games.\nWindows drag by the title bar and minimize to a taskbar.\nNotepad text survives close and reopen.\nCalculator does real arithmetic, 6 × 7 shows 42, and it can graph a function.\nFiles named readme, photo, and song. Trash removes readme.\nThree playable games, chosen by the model, each in its own window.\n",
+  "artifact": "work/01-os/index.html",
+  "output": "Built Solis OS with animated boot bar, sunset SVG wallpaper, live clock, Start menu, draggable/minimizable windows, persistent Notepad, Calculator with f(x) grapher, Files with trashable readme/photo/song, and Snake, Breakout, and Memory Match games.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null
+  },
+  "latency_ms": null,
+  "started_at": "2026-12-26T22:57:03.449Z",
+  "ended_at": "2026-12-26T22:57:03.657Z",
+  "error": null
+}

@@ -1,0 +1,19 @@
+{
+  "id": "05-drum-machine",
+  "title": "Drum machine",
+  "prompt": "Build a drum machine in one self-contained HTML file. Go wild. Make it feel like an instrument you want to keep playing.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, a library, or any other file. Synthesize every sound in the browser. Do not download samples.\n\nInclude all of these:\n\n1. Eight rows. Six are named KICK, SNARE, HAT, CLAP, TOM, and COWBELL. Invent two more and name them on screen.\n2. Sixteen steps, numbered.\n3. Click a cell to toggle it.\n4. Play and stop.\n5. The current step is lit while the beat plays.\n6. A tempo slider from 80 to 160. The number is shown.\n7. A STRAIGHT button. It puts the kick on steps 1, 5, 9, and 13, and the snare on steps 5 and 13.\n8. A volume slider on every row.\n9. A swing toggle you can hear.\n10. A count of how many cells are on.\n11. Pads on screen, and keys on the keyboard, that play the same sounds as the rows.\n12. Something in the picture reacts to the hits. The kick moves it the most.\n13. A filter or a delay. Turning it up changes the sound.\n14. Four pattern slots, named A, B, C, and D. A control plays them in order as one longer loop.\n15. Add three surprise features of your own. Each one is labeled on screen, does something you can see or hear, and works while the beat plays.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. No libraries.\nSounds are synthesized. No downloaded samples.\nRows include KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus two the model invents.\nSixteen numbered steps. Click toggles a cell. Play and stop. The current step is lit.\nTempo is shown, from 80 to 160. STRAIGHT fills kick on 1, 5, 9, 13 and snare on 5 and 13.\nA volume slider per row, a swing toggle, and a count of active cells.\nOn-screen pads and keyboard keys play the same sounds.\nThe picture reacts to the hits. A filter or a delay can be heard.\nFour pattern slots can be chained. Three surprise features, chosen by the model, are labeled and work while the beat plays.\n",
+  "artifact": "work/05-drum-machine/index.html",
+  "output": "Built PULSAR-808, a zero-dependency Web Audio API drum machine with 8 synthesized voices (KICK, SNARE, HAT, CLAP, TOM, COWBELL, SUB, ZAP), 16 numbered steps, play/stop, 80-160 BPM slider, STRAIGHT preset, per-row volume, audible swing, active cell count, on-screen/keyboard pads, kick-reactive subwoofer canvas, LP filter and echo delay, A-D pattern slots with A->D chain, and STUTTER ROLL, ACID CRUSH, and MUTATE live features.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null
+  },
+  "latency_ms": null,
+  "started_at": "2026-12-26T23:04:12.457Z",
+  "ended_at": "2026-12-26T23:04:12.579Z",
+  "error": null
+}

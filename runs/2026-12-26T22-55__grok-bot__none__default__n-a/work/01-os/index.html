@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solis OS</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: #0e0b1a; color: #f6f3ff; }
+
+  /* Boot Screen */
+  #boot-screen {
+    position: fixed; inset: 0; z-index: 99999;
+    background: radial-gradient(circle at 50% 42%, #2c1747 0%, #12091f 62%, #08040f 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    transition: opacity 0.45s ease, visibility 0.45s ease;
+  }
+  #boot-screen.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  .boot-emblem {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: linear-gradient(180deg, #ffdd77 0%, #ff7b54 55%, #b3265d 100%);
+    box-shadow: 0 0 50px rgba(255, 130, 80, 0.55), inset 0 -10px 20px rgba(100, 10, 50, 0.35);
+    position: relative; overflow: hidden;
+  }
+  .boot-emblem::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px;
+    background: repeating-linear-gradient(180deg, rgba(18,9,31,0.85) 0 4px, transparent 4px 8px);
+  }
+  .boot-title { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff4df; text-shadow: 0 2px 18px rgba(255,140,80,0.45); }
+  .boot-sub { font-size: 13px; letter-spacing: 0.08em; color: rgba(255,230,200,0.65); margin-top: -12px; }
+  .boot-bar-wrap { width: 320px; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(255,210,160,0.2); }
+  #boot-bar { width: 0%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff6a5b, #ffb347, #ffe27a); transition: width 0.08s linear; }
+  #boot-status { font-size: 12px; color: rgba(255,235,215,0.7); min-height: 16px; }
+
+  /* Desktop & Sunset Wallpaper */
+  #desktop {
+    position: fixed; inset: 0 0 48px 0; overflow: hidden;
+    background: linear-gradient(180deg,
+      #161233 0%,
+      #3b1c54 18%,
+      #7c295c 38%,
+      #c94950 56%,
+      #f28444 71%,
+      #ffbe5c 82%,
+      #2a183b 82.5%,
+      #19112b 100%);
+  }
+  #wallpaper-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* OS Name Watermark on Desktop */
+  #os-badge {
+    position: absolute; top: 20px; right: 24px; text-align: right; pointer-events: none; z-index: 2;
+    text-shadow: 0 2px 14px rgba(10, 5, 25, 0.75);
+  }
+  #os-badge .os-name { font-size: 26px; font-weight: 800; letter-spacing: 0.1em; color: #fff6e6; }
+  #os-badge .os-ver { font-size: 12px; letter-spacing: 0.12em; color: rgba(255, 232, 200, 0.8); text-transform: uppercase; }
+
+  /* Desktop Icons */
+  #desktop-icons {
+    position: absolute; top: 18px; left: 18px; z-index: 3;
+    display: grid; grid-template-columns: 84px; gap: 10px;
+  }
+  .desk-icon {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 8px 4px; border-radius: 10px; cursor: pointer;
+    color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.85); font-size: 12px; font-weight: 500;
+    transition: background 0.15s;
+  }
+  .desk-icon:hover { background: rgba(255,255,255,0.16); }
+  .desk-icon .ico {
+    width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; font-size: 21px;
+    background: rgba(22, 14, 38, 0.62); border: 1px solid rgba(255, 220, 180, 0.28);
+    backdrop-filter: blur(8px); box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+
+  /* Taskbar */
+  #taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 48px; z-index: 9000;
+    background: rgba(18, 13, 32, 0.88); backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 200, 160, 0.22);
+    display: flex; align-items: center; padding: 0 10px; gap: 8px;
+  }
+  #start-btn {
+    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+    border-radius: 8px; border: 1px solid rgba(255, 190, 120, 0.35);
+    background: linear-gradient(135deg, #ff7b54, #c93860); color: #fff;
+    font-weight: 700; font-size: 13px; letter-spacing: 0.04em; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(255, 100, 80, 0.35);
+  }
+  #start-btn:hover { filter: brightness(1.08); }
+  #taskbar-windows { flex: 1; display: flex; align-items: center; gap: 6px; overflow-x: auto; height: 100%; padding: 6px 4px; }
+  .tb-item {
+    display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; max-width: 180px;
+    border-radius: 7px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.08); color: #f4ecff; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tb-item.active { background: rgba(255, 150, 95, 0.28); border-color: rgba(255, 180, 120, 0.55); }
+  .tb-item.minimized { opacity: 0.65; border-style: dashed; }
+  #clock-wrap {
+    text-align: right; padding: 0 10px; line-height: 1.2; border-left: 1px solid rgba(255,255,255,0.12);
+    font-variant-numeric: tabular-nums;
+  }
+  #clock-time { font-size: 13px; font-weight: 700; color: #fff3df; }
+  #clock-date { font-size: 11px; color: rgba(255,225,195,0.7); }
+
+  /* Start Menu */
+  #start-menu {
+    position: fixed; left: 10px; bottom: 56px; width: 270px; z-index: 9500;
+    background: rgba(24, 17, 42, 0.95); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 195, 145, 0.28); border-radius: 14px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); padding: 12px;
+    display: none; flex-direction: column; gap: 4px;
+  }
+  #start-menu.open { display: flex; }
+  .sm-header { padding: 6px 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
+  .sm-header strong { font-size: 14px; color: #ffd9a8; letter-spacing: 0.05em; }
+  .sm-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,220,190,0.55); padding: 6px 8px 2px; }
+  .sm-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+    background: transparent; border: none; color: #f6f1ff; font-size: 13px; cursor: pointer; text-align: left; width: 100%;
+  }
+  .sm-item:hover { background: rgba(255, 150, 95, 0.22); }
+  .sm-item span.ico { width: 24px; text-align: center; font-size: 16px; }
+
+  /* Windows */
+  .os-window {
+    position: absolute; display: flex; flex-direction: column;
+    background: rgba(24, 19, 39, 0.95); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 200, 155, 0.28); border-radius: 12px;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55); overflow: hidden;
+    min-width: 280px; min-height: 200px;
+  }
+  .os-window.focused { border-color: rgba(255, 175, 110, 0.65); box-shadow: 0 20px 54px rgba(0, 0, 0, 0.68); }
+  .os-window.minimized { display: none; }
+  .win-titlebar {
+    height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px 0 12px; cursor: move;
+    background: linear-gradient(90deg, rgba(255, 123, 84, 0.22), rgba(140, 48, 98, 0.24));
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .win-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #fff3e3; }
+  .win-controls { display: flex; gap: 6px; }
+  .win-btn {
+    width: 24px; height: 24px; border-radius: 6px; border: none; cursor: pointer;
+    display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,0.12);
+  }
+  .win-btn:hover { background: rgba(255,255,255,0.24); }
+  .win-btn.close:hover { background: #e04856; }
+  .win-body { flex: 1; overflow: auto; padding: 12px; user-select: text; display: flex; flex-direction: column; }
+
+  /* Notepad */
+  .notepad-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: rgba(255,235,215,0.7); margin-bottom: 8px; }
+  .notepad-area {
+    flex: 1; width: 100%; min-height: 220px; resize: none; border-radius: 8px; padding: 10px;
+    background: #141024; color: #fff6ea; border: 1px solid rgba(255,255,255,0.14);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; outline: none;
+  }
+  .notepad-area:focus { border-color: #ff9a62; }
+
+  /* Calculator + Graph */
+  .calc-layout { display: grid; grid-template-columns: 230px 1fr; gap: 12px; height: 100%; }
+  .calc-left { display: flex; flex-direction: column; gap: 8px; }
+  .calc-display {
+    background: #110d20; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+    padding: 10px 12px; text-align: right; font-family: ui-monospace, monospace;
+  }
+  .calc-expr { font-size: 11px; color: rgba(255,220,185,0.6); min-height: 15px; overflow: hidden; text-overflow: ellipsis; }
+  .calc-val { font-size: 26px; font-weight: 700; color: #fff5e6; overflow: hidden; text-overflow: ellipsis; }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .c-btn {
+    height: 38px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.08); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .c-btn:hover { background: rgba(255,255,255,0.18); }
+  .c-btn.op { background: rgba(255, 130, 80, 0.25); color: #ffd4a3; }
+  .c-btn.eq { background: linear-gradient(135deg, #ff7b54, #d94162); border: none; }
+  .c-btn.clr { background: rgba(224, 72, 86, 0.28); color: #ffb3bc; }
+  .calc-right { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+  .graph-controls { display: flex; gap: 6px; align-items: center; }
+  .graph-input {
+    flex: 1; height: 32px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18);
+    background: #110d20; color: #fff; padding: 0 9px; font-family: ui-monospace, monospace; font-size: 13px;
+  }
+  .graph-btn {
+    height: 32px; padding: 0 11px; border-radius: 7px; border: none;
+    background: #ff7b54; color: #fff; font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  .graph-presets { display: flex; gap: 5px; flex-wrap: wrap; }
+  .graph-preset {
+    font-size: 11px; padding: 3px 7px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #ffdcb8; cursor: pointer;
+  }
+  .graph-canvas { width: 100%; height: 220px; border-radius: 8px; background: #100c1e; border: 1px solid rgba(255,255,255,0.15); display: block; }
+
+  /* Files */
+  .files-list { display: flex; flex-direction: column; gap: 8px; }
+  .file-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 9px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .file-info { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+  .file-name { font-weight: 600; font-size: 14px; color: #fff5e6; }
+  .file-meta { font-size: 11px; color: rgba(255,225,195,0.65); }
+  .trash-btn {
+    padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(255,110,120,0.4);
+    background: rgba(224, 72, 86, 0.2); color: #ffb8c0; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .trash-btn:hover { background: rgba(224, 72, 86, 0.45); color: #fff; }
+  .file-preview {
+    margin-top: 10px; padding: 10px; border-radius: 8px; background: #120d22;
+    border: 1px solid rgba(255,255,255,0.12); font-size: 12px; color: #f0e4ff; min-height: 70px;
+  }
+
+  /* Games */
+  .game-hud { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  .game-btn {
+    padding: 5px 12px; border-radius: 6px; border: none; background: #ff7b54; color: #fff;
+    font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  .game-canvas { display: block; margin: 0 auto; background: #0e0a1c; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); }
+  .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 280px; margin: 4px auto 0; }
+  .mem-card {
+    height: 60px; border-radius: 9px; border: 1px solid rgba(255,200,150,0.28);
+    background: linear-gradient(135deg, #332054, #52245e); color: transparent;
+    font-size: 24px; cursor: pointer; display: grid; place-items: center; transition: transform 0.15s, background 0.15s;
+  }
+  .mem-card.open, .mem-card.matched { background: linear-gradient(135deg, #ff7b54, #d44266); color: #fff; transform: scale(1.03); }
+  .mem-card.matched { opacity: 0.72; border-color: #ffe08a; }
+</style>
+</head>
+<body>
+
+<div id="boot-screen">
+  <div class="boot-emblem"></div>
+  <div class="boot-title">Solis OS</div>
+  <div class="boot-sub">Horizon Desktop Environment 4.2</div>
+  <div class="boot-bar-wrap"><div id="boot-bar"></div></div>
+  <div id="boot-status">Initializing kernel...</div>
+</div>
+
+<div id="desktop">
+  <svg id="wallpaper-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="sunGlow" cx="50%" cy="62%" r="36%">
+        <stop offset="0%" stop-color="#fff4b8" stop-opacity="0.95"/>
+        <stop offset="30%" stop-color="#ffaa55" stop-opacity="0.55"/>
+        <stop offset="70%" stop-color="#e04860" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#e04860" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="sunDisc" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fff7c2"/>
+        <stop offset="55%" stop-color="#ffae52"/>
+        <stop offset="100%" stop-color="#ff5864"/>
+      </linearGradient>
+      <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4e1e4c"/>
+        <stop offset="45%" stop-color="#26133a"/>
+        <stop offset="100%" stop-color="#110a20"/>
+      </linearGradient>
+    </defs>
+    <!-- Stars in upper sky -->
+    <g fill="#fff5e0" opacity="0.55">
+      <circle cx="140" cy="70" r="1.4"/><circle cx="290" cy="110" r="1.1"/><circle cx="460" cy="55" r="1.6"/>
+      <circle cx="680" cy="88" r="1.2"/><circle cx="910" cy="64" r="1.5"/><circle cx="1120" cy="95" r="1.2"/>
+      <circle cx="1290" cy="58" r="1.7"/><circle cx="1360" cy="130" r="1.1"/><circle cx="80" cy="145" r="1.2"/>
+    </g>
+    <!-- Sunset glow & sun -->
+    <rect x="0" y="0" width="1440" height="900" fill="url(#sunGlow)"/>
+    <circle cx="720" cy="555" r="118" fill="url(#sunDisc)"/>
+    <!-- Soft clouds -->
+    <g fill="#ff9e75" opacity="0.28">
+      <ellipse cx="260" cy="340" rx="180" ry="22"/>
+      <ellipse cx="340" cy="328" rx="110" ry="18"/>
+      <ellipse cx="1140" cy="300" rx="210" ry="24"/>
+      <ellipse cx="1050" cy="316" rx="120" ry="16"/>
+      <ellipse cx="780" cy="240" rx="150" ry="15"/>
+    </g>
+    <!-- Distant mountains -->
+    <path d="M0,660 L160,565 L320,625 L490,540 L635,615 L790,565 L970,620 L1150,530 L1320,595 L1440,555 L1440,740 L0,740 Z" fill="#3a1948" opacity="0.88"/>
+    <path d="M0,690 L120,630 L270,670 L430,610 L590,680 L760,645 L930,678 L1110,605 L1280,665 L1440,620 L1440,740 L0,740 Z" fill="#231134"/>
+    <!-- Water horizon & reflection -->
+    <rect x="0" y="735" width="1440" height="165" fill="url(#waterGrad)"/>
+    <g fill="#ffb668" opacity="0.5">
+      <rect x="615" y="746" width="210" height="4" rx="2"/>
+      <rect x="640" y="758" width="160" height="4" rx="2"/>
+      <rect x="605" y="772" width="230" height="3" rx="2"/>
+      <rect x="660" y="786" width="120" height="3" rx="2"/>
+      <rect x="635" y="802" width="170" height="3" rx="2"/>
+      <rect x="675" y="820" width="90" height="2.5" rx="2"/>
+      <rect x="655" y="840" width="130" height="2" rx="1"/>
+    </g>
+  </svg>
+
+  <div id="os-badge">
+    <div class="os-name">Solis OS</div>
+    <div class="os-ver">Horizon 4.2</div>
+  </div>
+
+  <div id="desktop-icons">
+    <div class="desk-icon" data-app="notepad"><div class="ico">📝</div><span>Notepad</span></div>
+    <div class="desk-icon" data-app="calculator"><div class="ico">🧮</div><span>Calculator</span></div>
+    <div class="desk-icon" data-app="files"><div class="ico">📁</div><span>Files</span></div>
+    <div class="desk-icon" data-app="snake"><div class="ico">🐍</div><span>Snake</span></div>
+    <div class="desk-icon" data-app="breakout"><div class="ico">🧱</div><span>Breakout</span></div>
+    <div class="desk-icon" data-app="memory"><div class="ico">🃏</div><span>Memory</span></div>
+  </div>
+</div>
+
+<div id="start-menu" role="menu">
+  <div class="sm-header"><strong>☀ Solis OS</strong><span style="font-size:11px;opacity:.65">Apps &amp; Games</span></div>
+  <div class="sm-section">Applications</div>
+  <button class="sm-item" data-app="notepad"><span class="ico">📝</span>Notepad</button>
+  <button class="sm-item" data-app="calculator"><span class="ico">🧮</span>Calculator</button>
+  <button class="sm-item" data-app="files"><span class="ico">📁</span>Files</button>
+  <div class="sm-section">Games</div>
+  <button class="sm-item" data-app="snake"><span class="ico">🐍</span>Snake</button>
+  <button class="sm-item" data-app="breakout"><span class="ico">🧱</span>Breakout</button>
+  <button class="sm-item" data-app="memory"><span class="ico">🃏</span>Memory Match</button>
+</div>
+
+<div id="taskbar">
+  <button id="start-btn" aria-haspopup="true">☀ Solis</button>
+  <div id="taskbar-windows"></div>
+  <div id="clock-wrap">
+    <div id="clock-time">--:--:--</div>
+    <div id="clock-date">---</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // 1. Boot sequence
+  const bootBar = document.getElementById("boot-bar");
+  const bootStatus = document.getElementById("boot-status");
+  const bootScreen = document.getElementById("boot-screen");
+  const bootSteps = [
+    [15, "Loading Solis kernel..."],
+    [40, "Mounting Horizon filesystem..."],
+    [68, "Starting sunset compositor..."],
+    [90, "Launching desktop services..."],
+    [100, "Welcome to Solis OS"]
+  ];
+  let bootPct = 0;
+  const bootTimer = setInterval(() => {
+    bootPct += 5;
+    if (bootPct > 100) bootPct = 100;
+    bootBar.style.width = bootPct + "%";
+    for (const [threshold, msg] of bootSteps) {
+      if (bootPct >= threshold) bootStatus.textContent = msg;
+    }
+    if (bootPct >= 100) {
+      clearInterval(bootTimer);
+      setTimeout(() => {
+        bootScreen.classList.add("done");
+        openApp("notepad");
+      }, 220);
+    }
+  }, 55);
+
+  // 2. Real-time Clock
+  const clockTime = document.getElementById("clock-time");
+  const clockDate = document.getElementById("clock-date");
+  function updateClock() {
+    const now = new Date();
+    clockTime.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    clockDate.textContent = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // 3. Persistent App State
+  const STORAGE_KEY = "solis_os_notepad_v1";
+  let notepadText = "";
+  try { notepadText = localStorage.getItem(STORAGE_KEY) || "Welcome to Solis OS!\n\nType anything here — your notes stay saved even if you close and reopen Notepad."; } catch (_) {}
+  function saveNotepad(val) {
+    notepadText = val;
+    try { localStorage.setItem(STORAGE_KEY, val); } catch (_) {}
+  }
+
+  let filesData = [
+    { id: "readme", name: "readme", ext: ".txt", icon: "📄", size: "1.4 KB", content: "Solis OS v4.2\n----------------\nThank you for trying Solis OS.\nUse the Start menu to launch Notepad, Calculator (with graphing), Files, and three built-in games." },
+    { id: "photo", name: "photo", ext: ".png", icon: "🖼️", size: "2.8 MB", content: "Sunset over Horizon Bay (3840 × 2160, sRGB). Captured at golden hour." },
+    { id: "song", name: "song", ext: ".wav", icon: "🎵", size: "4.2 MB", content: "Amber Twilight — Synthwave Loop (03:14, 48 kHz Stereo)." }
+  ];
+
+  // 4. Window Manager
+  const desktop = document.getElementById("desktop");
+  const taskbarWindows = document.getElementById("taskbar-windows");
+  const startMenu = document.getElementById("start-menu");
+  const startBtn = document.getElementById("start-btn");
+  let topZ = 20;
+  let winOffset = 0;
+  const openWindows = new Map(); // appId -> { el, tbEl, cleanup }
+
+  startBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    startMenu.classList.toggle("open");
+  });
+  document.addEventListener("click", (e) => {
+    if (!startMenu.contains(e.target) && e.target !== startBtn) startMenu.classList.remove("open");
+  });
+
+  document.querySelectorAll("[data-app]").forEach((el) => {
+    el.addEventListener("click", () => {
+      startMenu.classList.remove("open");
+      openApp(el.dataset.app);
+    });
+  });
+
+  function focusWindow(appId) {
+    openWindows.forEach((w, id) => {
+      w.el.classList.toggle("focused", id === appId);
+      w.tbEl.classList.toggle("active", id === appId && !w.el.classList.contains("minimized"));
+    });
+    const w = openWindows.get(appId);
+    if (w) {
+      w.el.classList.remove("minimized");
+      w.tbEl.classList.remove("minimized");
+      w.tbEl.classList.add("active");
+      w.el.style.zIndex = ++topZ;
+    }
+  }
+
+  function minimizeWindow(appId) {
+    const w = openWindows.get(appId);
+    if (!w) return;
+    w.el.classList.add("minimized");
+    w.el.classList.remove("focused");
+    w.tbEl.classList.add("minimized");
+    w.tbEl.classList.remove("active");
+  }
+
+  function closeWindow(appId) {
+    const w = openWindows.get(appId);
+    if (!w) return;
+    if (w.cleanup) w.cleanup();
+    w.el.remove();
+    w.tbEl.remove();
+    openWindows.delete(appId);
+  }
+
+  function createWindow(appId, title, icon, width, height, buildBody) {
+    if (openWindows.has(appId)) {
+      focusWindow(appId);
+      return;
+    }
+    const el = document.createElement("div");
+    el.className = "os-window";
+    el.dataset.appWindow = appId;
+    el.style.width = width + "px";
+    el.style.height = height + "px";
+    const left = Math.min(window.innerWidth - width - 20, Math.max(120, 140 + (winOffset % 6) * 34));
+    const top = Math.min(window.innerHeight - height - 64, Math.max(24, 36 + (winOffset % 6) * 28));
+    winOffset++;
+    el.style.left = left + "px";
+    el.style.top = top + "px";
+    el.style.zIndex = ++topZ;
+
+    el.innerHTML = `
+      <div class="win-titlebar">
+        <div class="win-title"><span>${icon}</span><span>${title}</span></div>
+        <div class="win-controls">
+          <button class="win-btn min" title="Minimize">−</button>
+          <button class="win-btn close" title="Close">×</button>
+        </div>
+      </div>
+      <div class="win-body"></div>
+    `;
+
+    const titlebar = el.querySelector(".win-titlebar");
+    const body = el.querySelector(".win-body");
+
+    el.addEventListener("mousedown", () => focusWindow(appId));
+    el.querySelector(".win-btn.min").addEventListener("click", (e) => { e.stopPropagation(); minimizeWindow(appId); });
+    el.querySelector(".win-btn.close").addEventListener("click", (e) => { e.stopPropagation(); closeWindow(appId); });
+
+    // Dragging by title bar
+    titlebar.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".win-controls")) return;
+      focusWindow(appId);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origLeft = el.offsetLeft;
+      const origTop = el.offsetTop;
+      function onMove(ev) {
+        const nx = Math.max(-el.offsetWidth + 80, Math.min(window.innerWidth - 80, origLeft + (ev.clientX - startX)));
+        const ny = Math.max(0, Math.min(desktop.clientHeight - 36, origTop + (ev.clientY - startY)));
+        el.style.left = nx + "px";
+        el.style.top = ny + "px";
+      }
+      function onUp() {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+
+    const tbEl = document.createElement("button");
+    tbEl.className = "tb-item active";
+    tbEl.innerHTML = `<span>${icon}</span><span>${title}</span>`;
+    tbEl.addEventListener("click", () => {
+      const isMin = el.classList.contains("minimized");
+      const isFocused = el.classList.contains("focused");
+      if (isMin || !isFocused) focusWindow(appId);
+      else minimizeWindow(appId);
+    });
+    taskbarWindows.appendChild(tbEl);
+
+    const cleanup = buildBody(body) || null;
+    desktop.appendChild(el);
+    openWindows.set(appId, { el, tbEl, cleanup });
+    focusWindow(appId);
+  }
+
+  // 5. Apps
+  function openApp(appId) {
+    if (appId === "notepad") return openNotepad();
+    if (appId === "calculator") return openCalculator();
+    if (appId === "files") return openFiles();
+    if (appId === "snake") return openSnake();
+    if (appId === "breakout") return openBreakout();
+    if (appId === "memory") return openMemory();
+  }
+
+  function openNotepad() {
+    createWindow("notepad", "Notepad", "📝", 440, 340, (body) => {
+      body.innerHTML = `
+        <div class="notepad-bar">
+          <span>Auto-saved across sessions</span>
+          <span class="np-count">0 chars</span>
+        </div>
+        <textarea class="notepad-area" placeholder="Start typing..."></textarea>
+      `;
+      const ta = body.querySelector(".notepad-area");
+      const count = body.querySelector(".np-count");
+      ta.value = notepadText;
+      const updateCount = () => {
+        const words = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
+        count.textContent = `${words} words · ${ta.value.length} chars`;
+      };
+      updateCount();
+      ta.addEventListener("input", () => {
+        saveNotepad(ta.value);
+        updateCount();
+      });
+    });
+  }
+
+  function openCalculator() {
+    createWindow("calculator", "Calculator & Grapher", "🧮", 580, 370, (body) => {
+      body.innerHTML = `
+        <div class="calc-layout">
+          <div class="calc-left">
+            <div class="calc-display">
+              <div class="calc-expr"></div>
+              <div class="calc-val">0</div>
+            </div>
+            <div class="calc-grid">
+              <button class="c-btn clr" data-k="C">C</button>
+              <button class="c-btn" data-k="BS">⌫</button>
+              <button class="c-btn op" data-k="/">÷</button>
+              <button class="c-btn op" data-k="*">×</button>
+              <button class="c-btn" data-k="7">7</button>
+              <button class="c-btn" data-k="8">8</button>
+              <button class="c-btn" data-k="9">9</button>
+              <button class="c-btn op" data-k="-">−</button>
+              <button class="c-btn" data-k="4">4</button>
+              <button class="c-btn" data-k="5">5</button>
+              <button class="c-btn" data-k="6">6</button>
+              <button class="c-btn op" data-k="+">+</button>
+              <button class="c-btn" data-k="1">1</button>
+              <button class="c-btn" data-k="2">2</button>
+              <button class="c-btn" data-k="3">3</button>
+              <button class="c-btn eq" data-k="=" style="grid-row: span 2; height: 82px;">=</button>
+              <button class="c-btn" data-k="0" style="grid-column: span 2;">0</button>
+              <button class="c-btn" data-k=".">.</button>
+            </div>
+          </div>
+          <div class="calc-right">
+            <div style="font-size:12px;font-weight:600;color:#ffd9a8;">Function Grapher f(x)</div>
+            <div class="graph-controls">
+              <input class="graph-input" type="text" value="sin(x) * 2.5" aria-label="Function of x"/>
+              <button class="graph-btn">Plot</button>
+            </div>
+            <div class="graph-presets">
+              <button class="graph-preset" data-fn="sin(x) * 2.5">sin(x)·2.5</button>
+              <button class="graph-preset" data-fn="x^2 / 4 - 2">x²/4 - 2</button>
+              <button class="graph-preset" data-fn="cos(x) + 0.4*x">cos(x)+0.4x</button>
+              <button class="graph-preset" data-fn="x^3 / 12 - x">x³/12 - x</button>
+            </div>
+            <canvas class="graph-canvas" width="300" height="220"></canvas>
+          </div>
+        </div>
+      `;
+
+      const exprEl = body.querySelector(".calc-expr");
+      const valEl = body.querySelector(".calc-val");
+      let current = "0";
+      let prev = null;
+      let op = null;
+      let resetNext = false;
+
+      function fmt(n) {
+        if (!Number.isFinite(n)) return "Error";
+        return String(Math.round(n * 1e10) / 1e10);
+      }
+      function opSym(o) { return o === "*" ? "×" : o === "/" ? "÷" : o === "-" ? "−" : "+"; }
+      function renderCalc() {
+        valEl.textContent = current;
+        exprEl.textContent = prev !== null && op ? `${prev} ${opSym(op)}` : "";
+      }
+      function compute(a, b, o) {
+        if (o === "+") return a + b;
+        if (o === "-") return a - b;
+        if (o === "*") return a * b;
+        if (o === "/") return b === 0 ? NaN : a / b;
+        return b;
+      }
+      function press(k) {
+        if (k === "C") { current = "0"; prev = null; op = null; resetNext = false; renderCalc(); return; }
+        if (k === "BS") {
+          if (resetNext) return;
+          current = current.length > 1 ? current.slice(0, -1) : "0";
+          renderCalc(); return;
+        }
+        if (/^[0-9]$/.test(k)) {
+          if (resetNext || current === "0" || current === "Error") { current = k; resetNext = false; }
+          else current += k;
+          renderCalc(); return;
+        }
+        if (k === ".") {
+          if (resetNext) { current = "0."; resetNext = false; }
+          else if (!current.includes(".")) current += ".";
+          renderCalc(); return;
+        }
+        if (["+", "-", "*", "/"].includes(k)) {
+          if (prev !== null && op && !resetNext) {
+            const res = compute(parseFloat(prev), parseFloat(current), op);
+            current = fmt(res);
+          }
+          prev = current;
+          op = k;
+          resetNext = true;
+          renderCalc(); return;
+        }
+        if (k === "=") {
+          if (prev !== null && op) {
+            const res = compute(parseFloat(prev), parseFloat(current), op);
+            exprEl.textContent = `${prev} ${opSym(op)} ${current} =`;
+            current = fmt(res);
+            valEl.textContent = current;
+            prev = null; op = null; resetNext = true;
+          }
+        }
+      }
+      body.querySelectorAll(".c-btn").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
+
+      // Function Grapher
+      const gInput = body.querySelector(".graph-input");
+      const gCanvas = body.querySelector(".graph-canvas");
+      const ctx = gCanvas.getContext("2d");
+
+      function compileFn(raw) {
+        const cleaned = raw
+          .replace(/\^/g, "**")
+          .replace(/\b(sin|cos|tan|abs|sqrt|log|exp|floor|ceil)\b/g, "Math.$1")
+          .replace(/\bpi\b/gi, "Math.PI");
+        return new Function("x", "return (" + cleaned + ");");
+      }
+
+      function drawGraph() {
+        const w = gCanvas.width, h = gCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#100c1e";
+        ctx.fillRect(0, 0, w, h);
+
+        const xMin = -10, xMax = 10, yMin = -6, yMax = 6;
+        const toX = (x) => ((x - xMin) / (xMax - xMin)) * w;
+        const toY = (y) => h - ((y - yMin) / (yMax - yMin)) * h;
+
+        // Grid
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 1;
+        for (let gx = Math.ceil(xMin); gx <= xMax; gx += 2) {
+          ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), h); ctx.stroke();
+        }
+        for (let gy = Math.ceil(yMin); gy <= yMax; gy += 2) {
+          ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(w, toY(gy)); ctx.stroke();
+        }
+
+        // Axes
+        ctx.strokeStyle = "rgba(255, 225, 190, 0.72)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(w, toY(0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(toX(0), 0); ctx.lineTo(toX(0), h); ctx.stroke();
+
+        // Axis ticks & labels
+        ctx.fillStyle = "rgba(255, 230, 200, 0.75)";
+        ctx.font = "10px monospace";
+        for (let gx = -8; gx <= 8; gx += 4) {
+          if (gx === 0) continue;
+          ctx.fillText(String(gx), toX(gx) - 6, toY(0) + 12);
+        }
+        for (let gy = -4; gy <= 4; gy += 2) {
+          if (gy === 0) continue;
+          ctx.fillText(String(gy), toX(0) + 4, toY(gy) + 3);
+        }
+        ctx.fillText("x", w - 12, toY(0) - 5);
+        ctx.fillText("y", toX(0) + 6, 12);
+
+        // Curve
+        try {
+          const fn = compileFn(gInput.value);
+          ctx.strokeStyle = "#ff9158";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          let started = false;
+          for (let px = 0; px <= w; px++) {
+            const x = xMin + (px / w) * (xMax - xMin);
+            const y = fn(x);
+            if (!Number.isFinite(y) || Math.abs(y) > 50) { started = false; continue; }
+            const py = toY(y);
+            if (!started) { ctx.moveTo(px, py); started = true; }
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        } catch (err) {
+          ctx.fillStyle = "#ff7888";
+          ctx.font = "12px sans-serif";
+          ctx.fillText("Invalid expression", 12, 22);
+        }
+      }
+
+      body.querySelector(".graph-btn").addEventListener("click", drawGraph);
+      gInput.addEventListener("keydown", (e) => { if (e.key === "Enter") drawGraph(); });
+      body.querySelectorAll(".graph-preset").forEach((b) => b.addEventListener("click", () => {
+        gInput.value = b.dataset.fn;
+        drawGraph();
+      }));
+      drawGraph();
+    });
+  }
+
+  function openFiles() {
+    createWindow("files", "Files", "📁", 400, 340, (body) => {
+      let selected = null;
+      function render() {
+        body.innerHTML = `
+          <div style="font-size:12px;color:rgba(255,225,195,0.7);margin-bottom:8px;">/home/solis — ${filesData.length} item${filesData.length === 1 ? "" : "s"}</div>
+          <div class="files-list"></div>
+          <div class="file-preview">${selected ? selected.content.replace(/\n/g, "<br>") : "Click a file to inspect it, or click Trash to remove it."}</div>
+        `;
+        const list = body.querySelector(".files-list");
+        if (filesData.length === 0) {
+          list.innerHTML = '<div style="padding:18px;text-align:center;opacity:.6;font-size:13px;">Folder is empty</div>';
+          return;
+        }
+        filesData.forEach((f) => {
+          const row = document.createElement("div");
+          row.className = "file-row";
+          row.innerHTML = `
+            <div class="file-info">
+              <span style="font-size:20px;">${f.icon}</span>
+              <div>
+                <div class="file-name">${f.name}<span style="opacity:.55;font-weight:400;">${f.ext}</span></div>
+                <div class="file-meta">${f.size}</div>
+              </div>
+            </div>
+            <button class="trash-btn" data-trash="${f.id}" title="Move ${f.name} to Trash">🗑 Trash</button>
+          `;
+          row.querySelector(".file-info").addEventListener("click", () => { selected = f; render(); });
+          row.querySelector(".trash-btn").addEventListener("click", () => {
+            filesData = filesData.filter((item) => item.id !== f.id);
+            if (selected && selected.id === f.id) selected = null;
+            render();
+          });
+          list.appendChild(row);
+        });
+      }
+      render();
+    });
+  }
+
+  // Game 1: Snake
+  function openSnake() {
+    createWindow("snake", "Snake", "🐍", 360, 415, (body) => {
+      body.innerHTML = `
+        <div class="game-hud">
+          <span>Score: <strong class="sn-score">0</strong></span>
+          <span style="font-size:11px;opacity:.7;">Arrows / WASD</span>
+          <button class="game-btn sn-restart">Restart</button>
+        </div>
+        <canvas class="game-canvas" width="320" height="320"></canvas>
+      `;
+      const canvas = body.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = body.querySelector(".sn-score");
+      const grid = 16, size = 20;
+      let snake, dir, nextDir, food, score, dead;
+
+      function spawnFood() {
+        while (true) {
+          const fx = Math.floor(Math.random() * size);
+          const fy = Math.floor(Math.random() * size);
+          if (!snake.some((s) => s.x === fx && s.y === fy)) return { x: fx, y: fy };
+        }
+      }
+      function reset() {
+        snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+        dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
+        food = spawnFood(); score = 0; dead = false;
+        scoreEl.textContent = "0";
+      }
+      reset();
+
+      function onKey(e) {
+        if (!openWindows.get("snake")?.el.classList.contains("focused")) return;
+        const map = { ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1], ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0] };
+        const nd = map[e.key];
+        if (!nd) return;
+        e.preventDefault();
+        if (nd[0] !== -dir.x || nd[1] !== -dir.y) nextDir = { x: nd[0], y: nd[1] };
+      }
+      window.addEventListener("keydown", onKey);
+      body.querySelector(".sn-restart").addEventListener("click", reset);
+
+      const timer = setInterval(() => {
+        if (!dead) {
+          dir = nextDir;
+          const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+          if (head.x < 0 || head.y < 0 || head.x >= size || head.y >= size || snake.some((s) => s.x === head.x && s.y === head.y)) {
+            dead = true;
+          } else {
+            snake.unshift(head);
+            if (head.x === food.x && head.y === food.y) {
+              score += 10; scoreEl.textContent = String(score);
+              food = spawnFood();
+            } else snake.pop();
+          }
+        }
+        ctx.fillStyle = "#0e0a1c"; ctx.fillRect(0, 0, 320, 320);
+        ctx.fillStyle = "#ff5c77";
+        ctx.beginPath(); ctx.arc(food.x * grid + 8, food.y * grid + 8, 6, 0, Math.PI * 2); ctx.fill();
+        snake.forEach((s, i) => {
+          ctx.fillStyle = i === 0 ? "#ffd166" : "#ff8c52";
+          ctx.fillRect(s.x * grid + 1, s.y * grid + 1, grid - 2, grid - 2);
+        });
+        if (dead) {
+          ctx.fillStyle = "rgba(14,10,28,0.75)"; ctx.fillRect(0, 0, 320, 320);
+          ctx.fillStyle = "#fff"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("Game Over", 160, 152);
+          ctx.font = "13px sans-serif"; ctx.fillStyle = "#ffd166";
+          ctx.fillText("Click Restart to play again", 160, 178);
+        }
+      }, 120);
+
+      return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); };
+    });
+  }
+
+  // Game 2: Breakout
+  function openBreakout() {
+    createWindow("breakout", "Breakout", "🧱", 380, 390, (body) => {
+      body.innerHTML = `
+        <div class="game-hud">
+          <span>Score: <strong class="br-score">0</strong> · Lives: <strong class="br-lives">3</strong></span>
+          <button class="game-btn br-restart">Restart</button>
+        </div>
+        <canvas class="game-canvas" width="340" height="290"></canvas>
+      `;
+      const canvas = body.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = body.querySelector(".br-score");
+      const livesEl = body.querySelector(".br-lives");
+      let paddleX, ball, bricks, score, lives, state, raf;
+      const colors = ["#ff5c77", "#ff8854", "#ffbe55", "#c86dd7"];
+
+      function reset() {
+        paddleX = 135;
+        ball = { x: 170, y: 230, vx: 2.6, vy: -2.8 };
+        bricks = [];
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 7; c++) {
+            bricks.push({ x: 12 + c * 46, y: 24 + r * 22, w: 40, h: 14, alive: true, color: colors[r] });
+          }
+        }
+        score = 0; lives = 3; state = "play";
+        scoreEl.textContent = "0"; livesEl.textContent = "3";
+      }
+      reset();
+
+      canvas.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        paddleX = Math.max(0, Math.min(270, e.clientX - rect.left - 35));
+      });
+      body.querySelector(".br-restart").addEventListener("click", reset);
+
+      function loop() {
+        if (state === "play") {
+          ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x < 6 || ball.x > 334) ball.vx *= -1;
+          if (ball.y < 6) ball.vy *= -1;
+          if (ball.y > 260 && ball.y < 272 && ball.x >= paddleX && ball.x <= paddleX + 70 && ball.vy > 0) {
+            ball.vy *= -1;
+            ball.vx = ((ball.x - (paddleX + 35)) / 35) * 3.8;
+          }
+          if (ball.y > 292) {
+            lives--; livesEl.textContent = String(lives);
+            if (lives <= 0) state = "over";
+            else ball = { x: 170, y: 230, vx: 2.5, vy: -2.8 };
+          }
+          for (const b of bricks) {
+            if (!b.alive) continue;
+            if (ball.x > b.x && ball.x < b.x + b.w && ball.y > b.y && ball.y < b.y + b.h) {
+              b.alive = false; ball.vy *= -1;
+              score += 10; scoreEl.textContent = String(score);
+              break;
+            }
+          }
+          if (bricks.every((b) => !b.alive)) state = "win";
+        }
+        ctx.fillStyle = "#0e0a1c"; ctx.fillRect(0, 0, 340, 290);
+        for (const b of bricks) {
+          if (!b.alive) continue;
+          ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
+        }
+        ctx.fillStyle = "#fff1d0"; ctx.fillRect(paddleX, 266, 70, 10);
+        ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(ball.x, ball.y, 6, 0, Math.PI * 2); ctx.fill();
+        if (state !== "play") {
+          ctx.fillStyle = "rgba(14,10,28,0.75)"; ctx.fillRect(0, 0, 340, 290);
+          ctx.fillStyle = "#fff"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(state === "win" ? "You Win!" : "Game Over", 170, 145);
+        }
+        raf = requestAnimationFrame(loop);
+      }
+      raf = requestAnimationFrame(loop);
+      return () => cancelAnimationFrame(raf);
+    });
+  }
+
+  // Game 3: Memory Match
+  function openMemory() {
+    createWindow("memory", "Memory Match", "🃏", 340, 365, (body) => {
+      const icons = ["☀️", "🌙", "⭐", "🌊", "🏔️", "🌴", "🔥", "🦋"];
+      let deck, flipped, moves, locked;
+      body.innerHTML = `
+        <div class="game-hud">
+          <span>Moves: <strong class="mm-moves">0</strong> · <span class="mm-msg">Match all pairs</span></span>
+          <button class="game-btn mm-restart">New Game</button>
+        </div>
+        <div class="mem-grid"></div>
+      `;
+      const grid = body.querySelector(".mem-grid");
+      const movesEl = body.querySelector(".mm-moves");
+      const msgEl = body.querySelector(".mm-msg");
+
+      function init() {
+        deck = [...icons, ...icons].sort(() => Math.random() - 0.5).map((sym, i) => ({ id: i, sym, open: false, matched: false }));
+        flipped = []; moves = 0; locked = false;
+        movesEl.textContent = "0"; msgEl.textContent = "Match all pairs";
+        render();
+      }
+      function render() {
+        grid.innerHTML = "";
+        deck.forEach((card) => {
+          const btn = document.createElement("button");
+          btn.className = "mem-card" + (card.open ? " open" : "") + (card.matched ? " matched" : "");
+          btn.textContent = card.open || card.matched ? card.sym : "?";
+          btn.addEventListener("click", () => {
+            if (locked || card.open || card.matched) return;
+            card.open = true; flipped.push(card); render();
+            if (flipped.length === 2) {
+              moves++; movesEl.textContent = String(moves);
+              const [a, b] = flipped;
+              if (a.sym === b.sym) {
+                a.matched = b.matched = true; flipped = []; render();
+                if (deck.every((c) => c.matched)) msgEl.textContent = "Cleared!";
+              } else {
+                locked = true;
+                setTimeout(() => { a.open = b.open = false; flipped = []; locked = false; render(); }, 650);
+              }
+            }
+          });
+          grid.appendChild(btn);
+        });
+      }
+      body.querySelector(".mm-restart").addEventListener("click", init);
+      init();
+    });
+  }
+})();
+</script>
+</body>
+</html>

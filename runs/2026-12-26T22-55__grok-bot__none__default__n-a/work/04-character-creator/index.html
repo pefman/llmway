@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Character Creator Studio</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #1e1633; color: #f8f4ff; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #panel {
+    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 310px; z-index: 20;
+    background: rgba(24, 18, 44, 0.88); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 210, 255, 0.2); border-radius: 16px;
+    padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 13px;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+  }
+  .p-head { display: flex; align-items: center; justify-content: space-between; }
+  .p-head h1 { font-size: 17px; font-weight: 800; background: linear-gradient(90deg, #ff99c8, #fcf6bd, #a9def9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .rand-btn {
+    padding: 7px 12px; border-radius: 999px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #ff5d8f, #ff9e00); color: #fff;
+    font-weight: 700; font-size: 12px; box-shadow: 0 4px 14px rgba(255, 93, 143, 0.4);
+    transition: transform 0.12s;
+  }
+  .rand-btn:hover { transform: scale(1.05); }
+  .rand-btn:active { transform: scale(0.96); }
+
+  .sec { display: flex; flex-direction: column; gap: 6px; }
+  .sec label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(240,225,255,0.72); display: flex; justify-content: space-between; }
+  .sec input[type="text"] {
+    height: 34px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(12, 8, 26, 0.7); color: #fff; padding: 0 10px; font-size: 14px; font-weight: 600; outline: none;
+  }
+  .sec input[type="text"]:focus { border-color: #ff99c8; }
+
+  .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .seg.four { grid-template-columns: repeat(4, 1fr); }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .seg button {
+    padding: 7px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #efe6ff; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .seg button.active { background: linear-gradient(135deg, #7b2cbf, #c77dff); border-color: #e0aaff; color: #fff; }
+  .seg button:hover:not(.active) { background: rgba(255,255,255,0.14); }
+
+  input[type="range"] { width: 100%; accent-color: #ff75a0; cursor: pointer; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
+    cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+  }
+  .swatch.active { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.06); padding: 8px 10px; border-radius: 9px; }
+  .toggle-btn {
+    padding: 5px 14px; border-radius: 999px; border: none; cursor: pointer; font-weight: 700; font-size: 12px;
+    background: rgba(255,255,255,0.14); color: #fff;
+  }
+  .toggle-btn.on { background: #00bbf9; color: #091526; }
+
+  #hint {
+    position: fixed; left: 16px; bottom: 16px; z-index: 10;
+    background: rgba(20, 14, 38, 0.72); backdrop-filter: blur(8px);
+    padding: 8px 13px; border-radius: 10px; font-size: 12px; color: rgba(245,235,255,0.82);
+    border: 1px solid rgba(255,255,255,0.14); pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">Drag anywhere to orbit 360° · Scroll to zoom</div>
+
+<aside id="panel">
+  <div class="p-head">
+    <h1>✨ Character Studio</h1>
+    <button id="btn-rand" class="rand-btn">🎲 Randomize</button>
+  </div>
+
+  <div class="sec">
+    <label for="inp-name">Name Plaque</label>
+    <input id="inp-name" type="text" maxlength="18" value="NOVA" placeholder="Enter name...">
+  </div>
+
+  <div class="sec">
+    <label>Body Type / Sex</label>
+    <div class="seg" id="ctrl-sex">
+      <button data-val="male" class="active">Male</button>
+      <button data-val="female">Female</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <label>Height <span id="lbl-height">175 cm</span></label>
+    <input id="sl-height" type="range" min="0.82" max="1.18" step="0.01" value="1.00">
+  </div>
+
+  <div class="sec">
+    <label>Shoulders <span id="lbl-shoulder">Medium</span></label>
+    <input id="sl-shoulder" type="range" min="0.78" max="1.32" step="0.01" value="1.00">
+  </div>
+
+  <div class="sec">
+    <label>Skin Tone</label>
+    <div class="swatches" id="sw-skin"></div>
+  </div>
+
+  <div class="sec">
+    <label>Hairstyle (6 Meshes)</label>
+    <div class="seg three" id="ctrl-hair">
+      <button data-val="0" class="active">Short</button>
+      <button data-val="1">Spiky</button>
+      <button data-val="2">Long</button>
+      <button data-val="3">Buns</button>
+      <button data-val="4">Afro</button>
+      <button data-val="5">Ponytail</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <label>Hair Color</label>
+    <div class="swatches" id="sw-hair"></div>
+  </div>
+
+  <div class="sec">
+    <label>Shirt Color</label>
+    <div class="swatches" id="sw-shirt"></div>
+  </div>
+
+  <div class="sec">
+    <label>Pants Color</label>
+    <div class="swatches" id="sw-pants"></div>
+  </div>
+
+  <div class="toggle-row">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.04em;">🎩 Playful Hat</span>
+    <button id="btn-hat" class="toggle-btn">OFF</button>
+  </div>
+
+  <div class="sec">
+    <label>Pose</label>
+    <div class="seg four" id="ctrl-pose">
+      <button data-val="stand" class="active">Stand</button>
+      <button data-val="wave">Wave</button>
+      <button data-val="sit">Sit</button>
+      <button data-val="dance">Dance</button>
+    </div>
+  </div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const container = document.getElementById("stage");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x231942);
+  scene.fog = new THREE.Fog(0x231942, 14, 34);
+
+  const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  // Playful studio lighting
+  scene.add(new THREE.HemisphereLight(0xfde2ff, 0x3b2c63, 0.85));
+  const key = new THREE.DirectionalLight(0xfff5e8, 1.15);
+  key.position.set(4, 7, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x72efdd, 0.65);
+  rim.position.set(-5, 4, -4);
+  scene.add(rim);
+  const pinkFill = new THREE.PointLight(0xff75a0, 0.55, 16);
+  pinkFill.position.set(3, 2.5, -3);
+  scene.add(pinkFill);
+
+  // Ground & Pedestal (top surface at y = 0)
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(14, 48),
+    new THREE.MeshStandardMaterial({ color: 0x1b1334, roughness: 0.85 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.32;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const pedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.55, 1.75, 0.32, 36),
+    new THREE.MeshStandardMaterial({ color: 0x3c2a6b, roughness: 0.45, metalness: 0.25 })
+  );
+  pedestal.position.y = -0.16;
+  pedestal.receiveShadow = true;
+  scene.add(pedestal);
+
+  const pedRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.56, 0.035, 12, 48),
+    new THREE.MeshStandardMaterial({ color: 0xff99c8, emissive: 0x661a44, roughness: 0.3 })
+  );
+  pedRing.rotation.x = Math.PI / 2;
+  pedRing.position.y = 0.0;
+  scene.add(pedRing);
+
+  // Stool for the "Sit" pose (shown only when sitting)
+  const stool = new THREE.Group();
+  const mStool = new THREE.MeshStandardMaterial({ color: 0xf4a261, roughness: 0.5 });
+  const mStoolLeg = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.4, metalness: 0.5 });
+  const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 20), mStool);
+  stoolTop.position.set(0, 0.54, -0.16);
+  stoolTop.castShadow = true;
+  stool.add(stoolTop);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.54, 8), mStoolLeg);
+    leg.position.set(Math.cos(a) * 0.2, 0.27, -0.16 + Math.sin(a) * 0.2);
+    stool.add(leg);
+  }
+  stool.visible = false;
+  scene.add(stool);
+
+  // 10. Name Plaque in the scene (front of pedestal)
+  const plaqueCanvas = document.createElement("canvas");
+  plaqueCanvas.width = 512; plaqueCanvas.height = 128;
+  const pCtx = plaqueCanvas.getContext("2d");
+  const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+  const plaqueGroup = new THREE.Group();
+  const plaqueBacking = new THREE.Mesh(
+    new THREE.BoxGeometry(1.48, 0.36, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xd4a33b, roughness: 0.35, metalness: 0.65 })
+  );
+  plaqueGroup.add(plaqueBacking);
+  const plaqueFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.38, 0.28),
+    new THREE.MeshBasicMaterial({ map: plaqueTex })
+  );
+  plaqueFace.position.z = 0.045;
+  plaqueGroup.add(plaqueFace);
+  plaqueGroup.position.set(0, -0.05, 1.62);
+  plaqueGroup.rotation.x = -0.28;
+  scene.add(plaqueGroup);
+
+  function updatePlaque(name) {
+    pCtx.fillStyle = "#18102e";
+    pCtx.fillRect(0, 0, 512, 128);
+    pCtx.strokeStyle = "#ffd166";
+    pCtx.lineWidth = 6;
+    pCtx.strokeRect(6, 6, 500, 116);
+    pCtx.fillStyle = "#fff8dc";
+    pCtx.font = "900 58px sans-serif";
+    pCtx.textAlign = "center";
+    pCtx.textBaseline = "middle";
+    pCtx.fillText((name || "PLAYER").toUpperCase(), 256, 66);
+    plaqueTex.needsUpdate = true;
+  }
+
+  // =========================================================================
+  // Character Materials & Articulated Rig (feet touch y = 0!)
+  // =========================================================================
+  const matSkin = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.65 });
+  const matHair = new THREE.MeshStandardMaterial({ color: 0x3d2417, roughness: 0.72 });
+  const matShirt = new THREE.MeshStandardMaterial({ color: 0x00bbf9, roughness: 0.6 });
+  const matPants = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.75 });
+  const matShoe = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.45 });
+  const matEye = new THREE.MeshStandardMaterial({ color: 0x16161d, roughness: 0.2 });
+  const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const matHat = new THREE.MeshStandardMaterial({ color: 0xff595e, roughness: 0.55 });
+  const matHatBand = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.4 });
+
+  const charRoot = new THREE.Group(); // Scaled by height, always anchored at y = 0
+  scene.add(charRoot);
+
+  const bodyPivot = new THREE.Group(); // Moves for bounce / sit / celebration jump
+  charRoot.add(bodyPivot);
+
+  // Pelvis / Hips (pants mesh!)
+  const pelvis = new THREE.Group();
+  pelvis.position.set(0, 0.94, 0);
+  bodyPivot.add(pelvis);
+
+  const hipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.25), matPants);
+  hipMesh.castShadow = true;
+  pelvis.add(hipMesh);
+
+  // Legs (pants mesh + shoes, total length 0.94 so shoe bottom sits at y = 0)
+  function makeLeg(side) {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.13, -0.06, 0);
+    pelvis.add(hip);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.075, 0.44, 14), matPants);
+    thigh.position.y = -0.22; thigh.castShadow = true;
+    hip.add(thigh);
+
+    const knee = new THREE.Group();
+    knee.position.y = -0.44;
+    hip.add(knee);
+
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.36, 14), matPants);
+    shin.position.y = -0.18; shin.castShadow = true;
+    knee.add(shin);
+
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.25), matShoe);
+    shoe.position.set(0, -0.39, 0.045); shoe.castShadow = true;
+    knee.add(shoe);
+
+    return { hip, knee };
+  }
+  const legL = makeLeg(-1);
+  const legR = makeLeg(1);
+
+  // Torso (shirt mesh!)
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.10, 0);
+  pelvis.add(torsoPivot);
+
+  const lowerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.19, 0.24, 16), matShirt);
+  lowerTorso.position.y = 0.12; lowerTorso.castShadow = true;
+  torsoPivot.add(lowerTorso);
+
+  const upperTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.34, 16), matShirt);
+  upperTorso.position.y = 0.39; upperTorso.castShadow = true;
+  torsoPivot.add(upperTorso);
+
+  // Subtle chest accent for feminine body type
+  const chestShape = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), matShirt);
+  chestShape.scale.set(1.55, 0.78, 0.85);
+  chestShape.position.set(0, 0.38, 0.12);
+  chestShape.visible = false;
+  torsoPivot.add(chestShape);
+
+  // Shirt collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 18), matShirt);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.56;
+  torsoPivot.add(collar);
+
+  // Arms (shirt sleeve + skin forearm & hand)
+  function makeArm(side) {
+    const sh = new THREE.Group();
+    sh.position.set(side * 0.28, 0.50, 0);
+    torsoPivot.add(sh);
+
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.065, 0.22, 12), matShirt);
+    sleeve.position.y = -0.10; sleeve.castShadow = true;
+    sh.add(sleeve);
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.14, 12), matSkin);
+    upperArm.position.y = -0.25; upperArm.castShadow = true;
+    sh.add(upperArm);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.32;
+    sh.add(elbow);
+
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.044, 0.26, 12), matSkin);
+    forearm.position.y = -0.13; forearm.castShadow = true;
+    elbow.add(forearm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), matSkin);
+    hand.position.y = -0.28; hand.castShadow = true;
+    elbow.add(hand);
+
+    return { sh, elbow };
+  }
+  const armL = makeArm(-1);
+  const armR = makeArm(1);
+
+  // Neck & Head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.12, 12), matSkin);
+  neck.position.y = 0.60;
+  torsoPivot.add(neck);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.78, 0);
+  torsoPivot.add(headPivot);
+
+  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.185, 22, 18), matSkin);
+  headMesh.scale.set(0.96, 1.08, 0.98);
+  headMesh.castShadow = true;
+  headPivot.add(headMesh);
+
+  // Ears
+  [-0.18, 0.18].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), matSkin);
+    ear.position.set(ex, -0.01, 0);
+    headPivot.add(ear);
+  });
+
+  // Expressive Eyes, Nose & Smile
+  [-0.065, 0.065].forEach((ex) => {
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), matWhite);
+    sclera.position.set(ex, 0.025, 0.155);
+    headPivot.add(sclera);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), matEye);
+    pupil.position.set(ex, 0.025, 0.175);
+    headPivot.add(pupil);
+  });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 8), matSkin);
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, -0.01, 0.185);
+  headPivot.add(nose);
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 8, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0xa3384c }));
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.055, 0.168);
+  headPivot.add(smile);
+
+  // 6. Six Distinct Hairstyle Meshes
+  const hairStyles = [];
+  // 0: Short Crop
+  {
+    const h = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.195, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), matHair);
+    cap.position.y = 0.02; h.add(cap);
+    const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.10), matHair);
+    fringe.position.set(0, 0.13, 0.13); h.add(fringe);
+    hairStyles.push(h);
+  }
+  // 1: Spiky Punk
+  {
+    const h = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), matHair);
+    base.position.y = 0.02; h.add(base);
+    for (let i = 0; i < 9; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 7), matHair);
+      const a = (i / 9) * Math.PI * 2;
+      sp.position.set(Math.cos(a) * 0.08, 0.22 + (i % 2) * 0.03, Math.sin(a) * 0.09);
+      sp.rotation.z = -Math.cos(a) * 0.45;
+      sp.rotation.x = Math.sin(a) * 0.45;
+      h.add(sp);
+    }
+    hairStyles.push(h);
+  }
+  // 2: Flowing Long
+  {
+    const h = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), matHair);
+    top.position.y = 0.02; h.add(top);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.16), matHair);
+    back.position.set(0, -0.14, -0.12); h.add(back);
+    [-0.17, 0.17].forEach((sx) => {
+      const sideLock = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.40, 10), matHair);
+      sideLock.position.set(sx, -0.12, 0.03); h.add(sideLock);
+    });
+    hairStyles.push(h);
+  }
+  // 3: Twin Buns
+  {
+    const h = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.195, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), matHair);
+    cap.position.y = 0.02; h.add(cap);
+    [-0.18, 0.18].forEach((bx) => {
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), matHair);
+      bun.position.set(bx, 0.18, -0.02); h.add(bun);
+    });
+    hairStyles.push(h);
+  }
+  // 4: Curly Afro
+  {
+    const h = new THREE.Group();
+    const main = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 16), matHair);
+    main.position.set(0, 0.08, -0.03); h.add(main);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), matHair);
+      puff.position.set(Math.cos(a) * 0.21, 0.08 + (i % 3) * 0.06, Math.sin(a) * 0.18 - 0.03);
+      h.add(puff);
+    }
+    hairStyles.push(h);
+  }
+  // 5: High Ponytail
+  {
+    const h = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.195, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), matHair);
+    cap.position.y = 0.02; h.add(cap);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.015, 8, 14), matHatBand);
+    tie.position.set(0, 0.16, -0.17); h.add(tie);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36, 12), matHair);
+    tail.position.set(0, 0.02, -0.25);
+    tail.rotation.x = 0.45;
+    h.add(tail);
+    hairStyles.push(h);
+  }
+  hairStyles.forEach((h, i) => { h.visible = i === 0; headPivot.add(h); });
+
+  // 8. Playful Hat (turns on and off)
+  const hatGroup = new THREE.Group();
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.29, 0.035, 24), matHat);
+  brim.position.y = 0.17; hatGroup.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.18, 20), matHat);
+  crown.position.y = 0.27; hatGroup.add(crown);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.196, 0.202, 0.04, 20), matHatBand);
+  band.position.y = 0.20; hatGroup.add(band);
+  hatGroup.rotation.x = -0.08;
+  hatGroup.visible = false;
+  headPivot.add(hatGroup);
+
+  // Confetti burst for Randomize celebration!
+  const confetti = [];
+  const confColors = [0xff595e, 0xffca3a, 0x8ac926, 0x1982c4, 0xff99c8, 0x72efdd];
+  function triggerCelebrate() {
+    celebrateTimer = 1.65;
+    confetti.forEach((c) => scene.remove(c.mesh));
+    confetti.length = 0;
+    for (let i = 0; i < 42; i++) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.07, 0.02),
+        new THREE.MeshBasicMaterial({ color: confColors[i % confColors.length] })
+      );
+      m.position.set((Math.random() - 0.5) * 0.6, 1.5, (Math.random() - 0.5) * 0.6);
+      scene.add(m);
+      confetti.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 3.8,
+        vy: 2.2 + Math.random() * 2.8,
+        vz: (Math.random() - 0.5) * 3.8,
+        rx: Math.random() * 10, ry: Math.random() * 10
+      });
+    }
+  }
+
+  // =========================================================================
+  // State & Controls
+  // =========================================================================
+  const SKIN_SWATCHES = ["#ffdfc4", "#f0c8a0", "#d9a077", "#b57c52", "#8a5436", "#54321f"];
+  const HAIR_SWATCHES = ["#1c1917", "#4a2c1d", "#b5651d", "#e9c46a", "#e63946", "#8338ec", "#00bbf9", "#f1f5f9"];
+  const SHIRT_SWATCHES = ["#00bbf9", "#ff595e", "#8ac926", "#ffbe0b", "#9b5de5", "#f15bb5", "#f8f9fa", "#264653"];
+  const PANTS_SWATCHES = ["#2b3a55", "#1d1e2c", "#582f0e", "#3a5a40", "#6d597a", "#8d99ae", "#bc4749"];
+
+  const state = {
+    sex: "male",
+    height: 1.0,
+    shoulder: 1.0,
+    skin: SKIN_SWATCHES[1],
+    hairStyle: 0,
+    hairColor: HAIR_SWATCHES[1],
+    shirtColor: SHIRT_SWATCHES[0],
+    pantsColor: PANTS_SWATCHES[0],
+    hat: false,
+    pose: "stand",
+    name: "NOVA"
+  };
+
+  let celebrateTimer = 0;
+
+  function applyBody() {
+    const isFemale = state.sex === "female";
+    // Height keeps feet anchored at y = 0 because charRoot sits at y = 0
+    charRoot.scale.set(1, state.height, 1);
+
+    // Body proportions differ noticeably between Male & Female
+    const shScale = state.shoulder * (isFemale ? 0.88 : 1.06);
+    upperTorso.scale.set(shScale, 1, isFemale ? 0.85 : 1.0);
+    lowerTorso.scale.set(isFemale ? 0.82 : 0.98, 1, isFemale ? 0.86 : 0.98);
+    hipMesh.scale.set(isFemale ? 1.15 : 0.95, 1, isFemale ? 1.08 : 0.98);
+    chestShape.visible = isFemale;
+
+    // Position arms neatly at the edges of the shoulders
+    const armX = 0.24 * shScale + 0.055;
+    armL.sh.position.x = -armX;
+    armR.sh.position.x = armX;
+
+    // Materials & meshes
+    matSkin.color.set(state.skin);
+    matHair.color.set(state.hairColor);
+    matShirt.color.set(state.shirtColor);
+    matPants.color.set(state.pantsColor);
+    hairStyles.forEach((h, i) => { h.visible = i === state.hairStyle; });
+    hatGroup.visible = state.hat;
+    stool.visible = state.pose === "sit";
+
+    // Sync UI labels
+    document.getElementById("lbl-height").textContent = Math.round(175 * state.height) + " cm";
+    document.getElementById("lbl-shoulder").textContent =
+      state.shoulder < 0.92 ? "Narrow" : state.shoulder > 1.12 ? "Broad" : "Medium";
+    const hatBtn = document.getElementById("btn-hat");
+    hatBtn.textContent = state.hat ? "ON" : "OFF";
+    hatBtn.classList.toggle("on", state.hat);
+  }
+
+  function buildSwatches(containerId, list, getVal, onPick) {
+    const el = document.getElementById(containerId);
+    function render() {
+      el.innerHTML = "";
+      list.forEach((col) => {
+        const b = document.createElement("button");
+        b.className = "swatch" + (getVal() === col ? " active" : "");
+        b.style.background = col;
+        b.title = col;
+        b.addEventListener("click", () => { onPick(col); render(); applyBody(); });
+        el.appendChild(b);
+      });
+    }
+    render();
+    return render;
+  }
+
+  const reSkin = buildSwatches("sw-skin", SKIN_SWATCHES, () => state.skin, (c) => state.skin = c);
+  const reHair = buildSwatches("sw-hair", HAIR_SWATCHES, () => state.hairColor, (c) => state.hairColor = c);
+  const reShirt = buildSwatches("sw-shirt", SHIRT_SWATCHES, () => state.shirtColor, (c) => state.shirtColor = c);
+  const rePants = buildSwatches("sw-pants", PANTS_SWATCHES, () => state.pantsColor, (c) => state.pantsColor = c);
+
+  function bindSeg(id, onPick) {
+    const wrap = document.getElementById(id);
+    wrap.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        wrap.querySelectorAll("button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        onPick(b.dataset.val);
+        applyBody();
+      });
+    });
+    return (val) => {
+      wrap.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x.dataset.val === String(val)));
+    };
+  }
+
+  const setSexUI = bindSeg("ctrl-sex", (v) => state.sex = v);
+  const setHairUI = bindSeg("ctrl-hair", (v) => state.hairStyle = Number(v));
+  const setPoseUI = bindSeg("ctrl-pose", (v) => state.pose = v);
+
+  const slHeight = document.getElementById("sl-height");
+  slHeight.addEventListener("input", () => { state.height = parseFloat(slHeight.value); applyBody(); });
+
+  const slShoulder = document.getElementById("sl-shoulder");
+  slShoulder.addEventListener("input", () => { state.shoulder = parseFloat(slShoulder.value); applyBody(); });
+
+  document.getElementById("btn-hat").addEventListener("click", () => { state.hat = !state.hat; applyBody(); });
+
+  const inpName = document.getElementById("inp-name");
+  inpName.addEventListener("input", () => { state.name = inpName.value; updatePlaque(state.name); });
+
+  // 11. Randomize button changes sex, hair, colors, hat, and pose + celebrates!
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  document.getElementById("btn-rand").addEventListener("click", () => {
+    state.sex = pick(["male", "female"]);
+    state.height = +(0.86 + Math.random() * 0.28).toFixed(2);
+    state.shoulder = +(0.82 + Math.random() * 0.44).toFixed(2);
+    state.skin = pick(SKIN_SWATCHES);
+    state.hairStyle = Math.floor(Math.random() * 6);
+    state.hairColor = pick(HAIR_SWATCHES);
+    state.shirtColor = pick(SHIRT_SWATCHES);
+    state.pantsColor = pick(PANTS_SWATCHES);
+    state.hat = Math.random() > 0.45;
+    state.pose = pick(["stand", "wave", "sit", "dance"]);
+
+    slHeight.value = String(state.height);
+    slShoulder.value = String(state.shoulder);
+    setSexUI(state.sex); setHairUI(state.hairStyle); setPoseUI(state.pose);
+    reSkin(); reHair(); reShirt(); rePants();
+    applyBody();
+    triggerCelebrate();
+  });
+
+  updatePlaque(state.name);
+  applyBody();
+
+  // 12. Orbit Camera
+  let orbitAngle = 0.25;
+  let orbitPitch = 0.22;
+  let orbitRadius = 4.6;
+  let isDragging = false, lastX = 0, lastY = 0;
+
+  renderer.domElement.addEventListener("pointerdown", (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener("pointerup", () => { isDragging = false; });
+  window.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    orbitAngle -= (e.clientX - lastX) * 0.008;
+    orbitPitch = Math.max(-0.1, Math.min(1.15, orbitPitch + (e.clientY - lastY) * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  renderer.domElement.addEventListener("wheel", (e) => {
+    orbitRadius = Math.max(2.6, Math.min(8.0, orbitRadius + e.deltaY * 0.004));
+  }, { passive: true });
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Reset limb transforms helper
+  function resetPose() {
+    bodyPivot.position.set(0, 0, 0);
+    bodyPivot.rotation.set(0, 0, 0);
+    torsoPivot.rotation.set(0, 0, 0);
+    headPivot.rotation.set(0, 0, 0);
+    legL.hip.rotation.set(0, 0, 0); legL.knee.rotation.set(0, 0, 0);
+    legR.hip.rotation.set(0, 0, 0); legR.knee.rotation.set(0, 0, 0);
+    armL.sh.rotation.set(0, 0, 0); armL.elbow.rotation.set(0, 0, 0);
+    armR.sh.rotation.set(0, 0, 0); armR.elbow.rotation.set(0, 0, 0);
+  }
+
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    // Camera offset slightly left so character is centered in the visible space beside the right panel
+    camera.position.set(
+      Math.sin(orbitAngle) * Math.cos(orbitPitch) * orbitRadius + 0.45,
+      Math.sin(orbitPitch) * orbitRadius + 1.05,
+      Math.cos(orbitAngle) * Math.cos(orbitPitch) * orbitRadius
+    );
+    camera.lookAt(0.35, 0.95, 0);
+
+    resetPose();
+
+    // 9. Whole-body poses
+    if (celebrateTimer > 0) {
+      celebrateTimer = Math.max(0, celebrateTimer - dt);
+      const jump = Math.abs(Math.sin(celebrateTimer * 9.5)) * 0.42;
+      bodyPivot.position.y = jump;
+      bodyPivot.rotation.y = Math.sin(celebrateTimer * 6) * 0.45;
+      armL.sh.rotation.z = -2.65; armR.sh.rotation.z = 2.65;
+      armL.elbow.rotation.z = -0.3; armR.elbow.rotation.z = 0.3;
+      legL.hip.rotation.z = -0.18; legR.hip.rotation.z = 0.18;
+      headPivot.rotation.x = -0.18;
+    } else if (state.pose === "stand") {
+      torsoPivot.rotation.x = Math.sin(t * 2.0) * 0.025;
+      armL.sh.rotation.z = -0.12; armR.sh.rotation.z = 0.12;
+      armL.sh.rotation.x = Math.sin(t * 1.6) * 0.04;
+      armR.sh.rotation.x = -Math.sin(t * 1.6) * 0.04;
+      headPivot.rotation.y = Math.sin(t * 0.9) * 0.12;
+    } else if (state.pose === "wave") {
+      torsoPivot.rotation.z = -0.09;
+      armR.sh.rotation.z = 2.55;
+      armR.elbow.rotation.z = 0.35 + Math.sin(t * 10) * 0.45;
+      armL.sh.rotation.z = -0.35;
+      armL.elbow.rotation.z = -0.45;
+      legL.hip.rotation.z = -0.08; legR.hip.rotation.z = 0.08;
+      headPivot.rotation.z = 0.12;
+    } else if (state.pose === "sit") {
+      bodyPivot.position.set(0, -0.36, -0.08);
+      legL.hip.rotation.x = -1.48; legL.knee.rotation.x = 1.48;
+      legR.hip.rotation.x = -1.48; legR.knee.rotation.x = 1.48;
+      torsoPivot.rotation.x = 0.08;
+      armL.sh.rotation.x = -0.55; armL.elbow.rotation.x = -0.5;
+      armR.sh.rotation.x = -0.55; armR.elbow.rotation.x = -0.5;
+      headPivot.rotation.y = Math.sin(t * 1.2) * 0.18;
+    } else if (state.pose === "dance") {
+      const beat = t * 7.2;
+      bodyPivot.position.y = Math.abs(Math.sin(beat)) * 0.14;
+      bodyPivot.rotation.y = Math.sin(beat * 0.5) * 0.38;
+      torsoPivot.rotation.z = Math.sin(beat) * 0.16;
+      armL.sh.rotation.z = -1.6 + Math.sin(beat) * 0.7;
+      armR.sh.rotation.z = 1.6 + Math.sin(beat) * 0.7;
+      armL.elbow.rotation.x = -0.8; armR.elbow.rotation.x = -0.8;
+      legL.hip.rotation.x = Math.sin(beat) * 0.35;
+      legR.hip.rotation.x = -Math.sin(beat) * 0.35;
+      legL.knee.rotation.x = Math.max(0, Math.sin(beat) * 0.45);
+      legR.knee.rotation.x = Math.max(0, -Math.sin(beat) * 0.45);
+      headPivot.rotation.z = -Math.sin(beat) * 0.22;
+    }
+
+    // Update celebration confetti
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.vy -= 6.5 * dt;
+      c.mesh.position.x += c.vx * dt;
+      c.mesh.position.y += c.vy * dt;
+      c.mesh.position.z += c.vz * dt;
+      c.mesh.rotation.x += c.rx * dt;
+      c.mesh.rotation.y += c.ry * dt;
+      if (c.mesh.position.y < -0.5) {
+        scene.remove(c.mesh);
+        confetti.splice(i, 1);
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>

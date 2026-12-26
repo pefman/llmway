@@ -1,0 +1,19 @@
+{
+  "id": "03-f22-pad",
+  "title": "F-22 on the pad",
+  "prompt": "Build an F-22 on a landing pad in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild it from meshes only. No GLB, no OBJ, and no image textures. You choose how it looks. Include all of these:\n\n1. An F-22 parked on a concrete pad.\n2. The number 22, readable on the jet.\n3. The canopy is open, and it is transparent. A seat is visible through it.\n4. An internal weapons bay is open, with weapons visible inside it.\n5. Landing gear on the ground.\n6. An open service panel.\n7. One crew member at that panel.\n8. One crew member under a wing.\n9. One crew member on a ladder at the canopy.\n10. A tow tractor at the nose. The word TUG is readable on it.\n11. A cart the crew is moving.\n12. Those crew actions loop, and nobody passes through the jet.\n13. An orbit camera aimed at the jet.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nAn F-22 on a concrete pad. The number 22 is readable.\nThe canopy is open and transparent, with a seat visible.\nAn internal weapons bay is open, with weapons in it.\nAn open service panel, crew at the panel, under a wing, and on a ladder at the canopy.\nA tow tractor marked TUG at the nose, and a cart the crew moves.\nThe crew loops and does not pass through the jet. An orbit camera aims at the jet.\n",
+  "artifact": "work/03-f22-pad/index.html",
+  "output": "Built a meshes-only Three.js F-22 Raptor on a concrete pad with 3D mesh '22' markings, open transparent canopy revealing ejection seat, open internal weapons bay with missiles, grounded landing gear, open service panel, yellow TUG tow tractor with 3D 'TUG' lettering, looping crew at panel/wing/ladder and moving a perimeter cart, and orbit camera.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null
+  },
+  "latency_ms": null,
+  "started_at": "2026-12-26T23:00:36.211Z",
+  "ended_at": "2026-12-26T23:00:36.370Z",
+  "error": null
+}

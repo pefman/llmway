@@ -16,5 +16,11 @@ window.MODELS = {
     "pack": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
     "hf": "meta-models/Muse-Glimmer-1.5-30B",
     "nativeContext": "1,048,576"
+  },
+  "grok-bot": {
+    "name": "Grok Bot",
+    "architecture": "Assistant baseline",
+    "parameters": "n/a",
+    "note": "Written directly by Grok Bot from the prompt bodies, one shot each, no harness or GPU."
   }
 };
