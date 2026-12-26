@@ -20,7 +20,13 @@ def load_run(folder: Path) -> dict | None:
     for path in sorted(folder.glob("*.json")):
         if path.name == "meta.json":
             continue
-        results.append(json.loads(path.read_text(encoding="utf-8")))
+        result = json.loads(path.read_text(encoding="utf-8"))
+        artifact = result.get("artifact")
+        if artifact:
+            artifact_path = folder / artifact
+            if artifact_path.is_file():
+                result["artifact_bytes"] = artifact_path.stat().st_size
+        results.append(result)
     return {"meta": meta, "results": results}
 
 

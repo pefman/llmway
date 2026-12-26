@@ -14,10 +14,6 @@
     });
   }
 
-  function fact(text) {
-    return text ? "<span>" + esc(text) + "</span>" : "";
-  }
-
   function artifactSrc(meta, result) {
     if (!meta.id || !result.artifact) return "";
     return "../runs/" + encodeURIComponent(meta.id) + "/" + result.artifact.split("/").map(encodeURIComponent).join("/");
@@ -242,25 +238,64 @@
     );
   }
 
-  function testFactsHtml(result) {
+  function pair(label, value) {
+    if (value == null || value === "") return "";
+    return "<div><dt>" + esc(label) + "</dt><dd>" + esc(value) + "</dd></div>";
+  }
+
+  function formatBytes(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n < 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace(/\.0$/, "") + " KB";
+    return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, "") + " MB";
+  }
+
+  function formatRate(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return "";
+    return n.toFixed(2).replace(/\.00$/, "") + " tok/s";
+  }
+
+  function runStatsHtml(run) {
+    var meta = run.meta || {};
+    var summary = summarize(run);
+    return (
+      pair("Passed", summary.passed + "/" + summary.total) +
+      pair("Time", formatDuration(summary.timeMs)) +
+      pair("Completion", formatCount(summary.tokens.completion)) +
+      pair("Prompt", formatCount(summary.tokens.prompt)) +
+      pair("Harness", meta.harness) +
+      pair("Mode", meta.thinking) +
+      pair("GPU", meta.gpu_name || meta.gpu_query) +
+      pair("Location", meta.geolocation) +
+      (meta.inet_down_mbps ? pair("Download", meta.inet_down_mbps + " Mb/s") : "") +
+      (meta.dph_total != null ? pair("Price", "$" + Number(meta.dph_total).toFixed(2) + "/hr") : "") +
+      (meta.max_context ? pair("Context", String(meta.max_context)) : "") +
+      (meta.max_tokens ? pair("Max tokens", String(meta.max_tokens)) : "") +
+      (meta.destroyed === false ? pair("Instance", "still up") : "")
+    );
+  }
+
+  function testStatsHtml(result) {
     if (!result) return "";
     var usage = result.usage || {};
-    var parts = {
-      prompt: Number(usage.prompt_tokens || 0),
-      completion: Number(usage.completion_tokens || 0),
-    };
+    var passed = !result.error && result.artifact;
     return (
-      fact(result.id) +
-      fact(formatDuration(result.latency_ms)) +
-      fact(completionLabel(parts.completion)) +
-      fact(promptCompletionLabel(parts))
+      pair("Status", passed ? "passed" : "failed") +
+      pair("Error", result.error) +
+      pair("Latency", formatDuration(result.latency_ms)) +
+      pair("Completion", formatCount(usage.completion_tokens)) +
+      pair("Prompt", formatCount(usage.prompt_tokens)) +
+      pair("Decode", formatRate(result.decode_tokens_per_second)) +
+      pair("Finish", result.finish_reason) +
+      pair("index.html", formatBytes(result.artifact_bytes))
     );
   }
 
   function renderRun(run, note) {
     var meta = run.meta || {};
     var results = run.results || [];
-    var summary = summarize(run);
     var tabs = results.map(function (result, demo) {
       return (
         '<button type="button" data-demo="' + demo + '" data-test="' + esc(result.id || "") + '">' +
@@ -279,37 +314,22 @@
         "</div>"
       );
     }).join("");
-    var facts =
-      fact(summary.passed + "/" + summary.total + " passed") +
-      fact(formatDuration(summary.timeMs)) +
-      fact(completionLabel(summary.tokens.completion)) +
-      fact(promptCompletionLabel(summary.tokens)) +
-      fact(meta.harness) +
-      fact(meta.thinking) +
-      fact(meta.gpu_name || meta.gpu_query) +
-      fact(meta.geolocation) +
-      (meta.inet_down_mbps ? fact(meta.inet_down_mbps + " Mb/s") : "") +
-      (meta.dph_total != null ? fact("$" + Number(meta.dph_total).toFixed(2) + "/hr") : "") +
-      (meta.max_context ? fact(meta.max_context + " context") : "") +
-      (meta.max_tokens ? fact(meta.max_tokens + " max tokens") : "") +
-      (meta.destroyed === false ? fact("instance still up") : "");
-    var notes = results.map(function (result) {
-      var bits = "";
-      if (result.expects) bits += "<details><summary>" + esc(result.title || result.id) + " — what good looks like</summary><pre>" + esc(result.expects) + "</pre></details>";
-      if (result.output) bits += "<details><summary>" + esc(result.title || result.id) + " — harness note</summary><pre>" + esc(result.output) + "</pre></details>";
-      if (result.error) bits += '<p class="error">' + esc(result.title || result.id) + ": " + esc(result.error) + "</p>";
-      return bits;
-    }).join("");
     var runError = meta.error ? '<p class="error">' + esc(meta.error) + "</p>" : "";
     var fallback = note ? '<p class="note">' + esc(note) + "</p>" : "";
     return (
       '<section class="run">' +
       fallback +
       '<div class="tabs">' + tabs + "</div>" +
+      '<div class="demo-row">' +
       '<div class="screen">' + frames + "</div>" +
-      '<div class="facts" data-test-facts></div>' +
-      '<div class="facts">' + facts + "</div>" +
-      runError + notes +
+      '<aside class="stats" aria-label="Run and test details">' +
+      "<h2>Run</h2>" +
+      '<dl data-run-stats>' + runStatsHtml(run) + "</dl>" +
+      "<h2>Test</h2>" +
+      '<dl data-test-stats></dl>' +
+      "</aside></div>" +
+      runError +
+      '<pre class="prompt" data-test-prompt></pre>' +
       "</section>"
     );
   }
@@ -395,8 +415,11 @@
       var frame = frames[i].querySelector("iframe");
       if (on && frame && !frame.getAttribute("src")) frame.setAttribute("src", frame.getAttribute("data-src"));
     }
-    var facts = panel.querySelector("[data-test-facts]");
-    if (facts) facts.innerHTML = testFactsHtml((results || [])[index]);
+    var stats = panel.querySelector("[data-test-stats]");
+    var result = (results || [])[index];
+    if (stats) stats.innerHTML = testStatsHtml(result);
+    var prompt = panel.querySelector("[data-test-prompt]");
+    if (prompt) prompt.textContent = result && result.prompt ? result.prompt : "";
   }
 
   function mount(root, runs) {

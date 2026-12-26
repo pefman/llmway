@@ -504,7 +504,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 41707
       },
       {
         "id": "02-voxel-island",
@@ -1384,7 +1385,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 29139
       },
       {
         "id": "03-f22-pad",
@@ -2756,7 +2758,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 31673
       },
       {
         "id": "04-character-creator",
@@ -3231,7 +3234,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 36689
       },
       {
         "id": "05-drum-machine",
@@ -3481,7 +3485,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 29234
       }
     ]
   },
@@ -3809,7 +3814,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 38693
       },
       {
         "id": "02-voxel-island",
@@ -4329,7 +4335,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 27647
       },
       {
         "id": "03-f22-pad",
@@ -4578,7 +4585,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 19228
       },
       {
         "id": "04-character-creator",
@@ -4782,7 +4790,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 27427
       },
       {
         "id": "05-drum-machine",
@@ -4941,7 +4950,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 19937
       }
     ]
   },
@@ -5089,7 +5099,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 26899
       },
       {
         "id": "02-voxel-island",
@@ -5248,7 +5259,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 16309
       },
       {
         "id": "03-f22-pad",
@@ -5407,7 +5419,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 20075
       },
       {
         "id": "04-character-creator",
@@ -5566,7 +5579,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 25705
       },
       {
         "id": "05-drum-machine",
@@ -5680,7 +5694,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 24022
       }
     ]
   },
@@ -5873,7 +5888,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 33160
       },
       {
         "id": "02-voxel-island",
@@ -6032,7 +6048,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 15705
       },
       {
         "id": "03-f22-pad",
@@ -6665,7 +6682,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 29400
       },
       {
         "id": "05-drum-machine",
@@ -8444,7 +8462,8 @@ window.RUNS = [
             },
             "finish_reason": "stop"
           }
-        ]
+        ],
+        "artifact_bytes": 37554
       }
     ]
   }
