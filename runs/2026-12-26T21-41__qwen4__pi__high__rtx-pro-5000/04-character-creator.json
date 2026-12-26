@@ -1,0 +1,204 @@
+{
+  "id": "04-character-creator",
+  "title": "Character creator",
+  "prompt": "Build a character creator in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild the person from meshes only. No GLB, no OBJ, and no image textures. You choose how they look. Make the creator feel playful. Include all of these:\n\n1. A person stands in the middle.\n2. A sex control with at least two choices. Switching it changes the body, not just a label.\n3. A height slider. The figure stays standing on the ground.\n4. A shoulder slider, from narrow to broad.\n5. Skin swatches that change the skin.\n6. At least six hairstyles. Each one is its own mesh, and a control swaps them.\n7. A shirt mesh and a pants mesh, each with its own color. Not a tint on the skin.\n8. A hat that turns on and off.\n9. Four poses: stand, wave, sit, and dance. The whole body changes for each one.\n10. A name field. The name is painted on a plaque in the scene and updates as you type.\n11. A randomize control that changes sex, hair, colors, hat, and pose together, and the character celebrates.\n12. An orbit camera so the figure can be looked at from any side.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nA sex control changes the body. Height and shoulder sliders work, and the figure stays on the ground.\nAt least six hairstyles, each its own mesh. Shirt and pants are separate meshes with their own colors.\nSkin swatches. A hat toggles. Poses include stand, wave, sit, and dance.\nA name field paints the name on a plaque. Randomize changes several parts at once and the character celebrates.\nAn orbit camera.\n",
+  "artifact": "work/04-character-creator/index.html",
+  "output": "Done. `index.html` is a single self-contained file — all CSS in one `<style>`, all JS in one `<script type=\"module\">`, with Three.js as the only CDN script tag. No other files, no GLB/OBJ/image textures (the name plaque uses a canvas-generated texture).\n\n**What's in the scene:**\n\n- **Person** built entirely from primitives (spheres, cylinders, boxes, cones, torus) standing on a grassy ground disc, with a wooden name plaque in front.\n- **Sex control** (👧 Girl / 👦 Boy) — changes pelvis width, chest meshes, limb thickness, and default shoulder width, not just a label.\n- **Height slider** (0.7×–1.3×) — scales the root group from the ground, so feet stay planted.\n- **Shoulder slider** — narrow→medium→broad, moves shoulder pivots and scales the torso.\n- **6 skin swatches** sharing one skin material.\n- **7 hairstyles**, each its own mesh group (short, spiky, bob, ponytail, afro, mohawk, long), swapped via dropdown, plus a hair color picker.\n- **Shirt and pants** as separate meshes with their own color pickers (sleeves, torso, thighs, shins all follow).\n- **Hat toggle** — a red cap (color randomizes too).\n- **4 poses** — stand (with breathing idle), wave (animated arm), sit (hips/knees bent, feet flat), dance (procedural sway/bounce). All joints lerp smoothly between poses.\n- **Name field** — live-updates the canvas-textured plaque as you type.\n- **🎲 SURPRISE ME!** — randomizes sex, height, skin, hair style/color, shirt/pants colors, hat, and pose, then the character jumps and celebrates while 90 pieces of confetti burst and fall.\n- **Custom orbit camera** — drag to rotate, scroll/pinch to zoom, no extra library files.\n\nOpen it in a browser and it runs as-is.",
+  "reasoning": "Let's build a self-contained HTML file using Three.js. Need to build a character from meshes: body parts (head, torso, arms, legs), sex control changes the body, height slider, shoulder slider, skin swatches, 6+ hairstyles, shirt/pants meshes with colors, hat toggle, 4 poses, nameplate with canvas texture (canvas texture is fine — \"no image textures\" means no external image files; canvas-generated textures are OK, and it's the standard way to draw text). Randomize with celebration (jumping/confetti). Orbit camera.\n\nUse Three.js from CDN. Use a single script tag. Use OrbitControls — can import from CDN via importmap, or implement a simple orbit control myself. Easier: use ES modules with importmap from unpkg/jsdelivr. But \"Three.js can be one CDN script tag\" — one script tag. Can use non-module build? Three.js removed non-module builds after r160 or so. Use module script with importmap — that's still one script tag for three. Actually importmap is a separate script tag of type=\"importmap\". Hmm, \"one CDN script tag\" — to be safe, I can implement my own orbit controls (simple mouse drag rotation + wheel zoom) and use a single classic script tag. But classic builds are no longer distributed... Actually three@0.152.2 still has build/three.min.js. Or use module script with direct URL import: `<script type=\"module\">import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';</script>` — that's one script tag, no importmap needed. And write my own orbit controls. That's clean.\n\nLet's design:\n\nCharacter rig: group hierarchy.\n- root group at origin, standing on ground (y=0).\n- Height slider scales the whole character (or scales leg length). Easier: scale the whole character group uniformly; feet stay on ground since root is at y=0. But \"figure stays standing on ground\" — uniform scaling with root at ground works.\n- Shoulder slider: scales shoulder width — adjust x scale of torso, arm positions.\n\nBody parts:\n- Pelvis/hips, torso, chest, head, eyes, nose, mouth, arms (upper arm, forearm, hand), legs (thigh, shin, foot).\n- Sex: female — wider hips, narrower shoulders, chest, longer hair default; male — broader shoulders default, no chest. Body shape changes.\n\nPose: define joint rotations for each pose. Build hierarchy: shoulder pivot, elbow pivot, hip pivot, knee pivot, head. Poses set rotations; dance animates over time; wave animates arm; sit bends knees and lowers hips.\n\nHairstyles: 6 meshes: bald? No — hairstyles: short, spiky, bob, ponytail, afro, bun, mohawk. Each a group of meshes; toggle visibility.\n\nHat: cap or top hat toggle.\n\nNameplate: canvas texture on a box in the scene, updates on input.\n\nRandomize: random sex, hair, colors, hat, pose; celebration: character jumps with arms up, confetti particles.\n\nUI: side panel with controls. Playful styling.\n\nLet's write the code carefully.\n\nStructure:\n\n```\nscene, camera, renderer, lights, ground, nameplate\ncharacter = {\n  root,\n  hips, torso, chest, neck, head,\n  shoulderL/R (pivot groups), upperArmL/R, elbowL/R, handL/R,\n  hipL/R (pivot), thighL/R, kneeL/R, shinL/R, footL/R,\n  hairStyles: [g0..g5], hat, chestMeshes (for female)\n}\n```\n\nDimensions (base, meters-ish):\n- Leg length: thigh 0.5, shin 0.5, foot height 0.08. Hip pivot at y=1.0.\n- Torso from hips up 0.7 to shoulders at y=1.7. Head center ~1.95.\n\nBuild with cylinders/capsules/spheres/boxes.\n\nPose system: function applyPose(name) sets target rotations; animation loop lerps current rotations toward target, plus procedural overlays for wave/dance.\n\nSimpler: define pose targets as dictionary of joint->euler. In tick, lerp each joint toward target. Wave: right arm raised, forearm oscillates. Dance: hips sway, arms up alternating, whole body bounces. Sit: knees bent 90°, hips bent, root lowered so feet stay on ground.\n\nSit: bend hips -90° (thighs forward horizontal), knees +90° (shins down). Root y offset: thigh length 0.5, so hips at ~0.55. Set root.position.y = -0.45 or so. Feet stay on ground: thigh horizontal from hip at height h, shin goes down 0.5, foot on ground → hip height = 0.5 + foot height. Base hip height 1.0, so offset -0.42.\n\nHeight slider: scale root uniformly 0.7–1.3. Feet stay on ground since root origin is at feet.\n\nShoulder slider: torso.scale.x and arm x positions. Store base arm x offsets; set shoulderL.position.x = base ± delta. Also scale chest slightly.\n\nSex change: rebuild body parameters:\n- Female: shoulder width 0.34, hips wider (pelvis scale x 1.25), chest spheres, thinner limbs, default hair maybe.\n- Male: shoulder 0.42, pelvis normal, no chest, thicker limbs.\nImplement by adjusting scales/visibility of specific meshes.\n\nSkin swatches: array of colors, apply to skin material (shared material).\n\nShirt: torso mesh + sleeves (upper arm covers). Pants: thigh/shin covers + pelvis. Separate materials with color pickers (input type=color).\n\nHair styles (6):\n1. Buzz/short cap: sphere segment on top of head.\n2. Spiky: multiple cones.\n3. Bob: sphere + side flaps.\n4. Ponytail: cap + tail cylinder + tie.\n5. Afro: big sphere.\n6. Mohawk: row of boxes/cones along center.\nMaybe 7. Long hair. 6 is enough.\n\nHat: toggle cap (cylinder + brim) or top hat. Make it a fun top hat? Cap is easier. Let's do a baseball cap.\n\nNameplate: box pedestal + plane with canvas texture, in front of character on ground. Update texture on input.\n\nConfetti: on randomize, spawn ~80 small planes/boxes with random velocities, animate, remove after ~2s. Character celebration: temporary pose \"cheer\" (arms up, jump) for ~1.5s then back to selected pose.\n\nOrbit controls: custom — drag rotates around target (0,1,0), wheel zooms, maybe touch too. Keep simple: spherical coords, pointer events.\n\nLet's write the file. Aim for clean, complete code.\n\nKey details:\n\nMaterials: skinMat (MeshStandardMaterial or Lambert), shirtMat, pantsMat, hairMat (color also randomizable? hair color — randomize changes hair; hair color picker too? Requirement: randomize changes hair (style). Let's also randomize hair color, and add a hair color picker for playfulness).\n\nJoint hierarchy details:\n\n```\nroot (y=0)\n └ hipsGroup (y = hipY = 1.02)\n    ├ pelvis mesh\n    ├ torsoGroup (rotates at waist)\n    │   ├ torso mesh (shirt)\n    │   ├ chest meshes (female)\n    │   ├ neck + headGroup (pivot at neck)\n    │   │    ├ head sphere, face parts, hair styles, hat\n    │   ├ shoulderL group at (shoulderX, shoulderY, 0)\n    │   │    ├ upperArm mesh (pivot at top)\n    │   │    └ elbowL group at bottom of upper arm\n    │   │         ├ forearm mesh, hand\n    │   └ shoulderR ...\n    ├ hipL group at (hipX, 0, 0)\n    │    ├ thigh mesh\n    │    └ kneeL group at bottom\n    │         ├ shin mesh, foot\n    └ hipR ...\n```\n\nArm: upper arm length 0.45, forearm 0.4, hand sphere. Shoulder pivot at torso top. Arm hangs down: mesh positioned so top is at pivot: mesh position y = -len/2.\n\nLegs: thigh 0.48, shin 0.46, foot box. Hip pivot at hipsGroup y offset 0 (hipsGroup is at hipY). Thigh mesh y=-0.24. Knee group at y=-0.48. Shin y=-0.23, foot at y=-0.46-... foot box at bottom.\n\nhipY = thigh+shin+footHeight ≈ 0.48+0.46+0.08 = 1.02. Good.\n\nTorso: from hipsGroup up: torso mesh height 0.65, center y=0.325 (relative to hips). Shoulders at y≈0.62 relative to hips. Head pivot at y 0.72, head sphere radius 0.22 center at +0.2.\n\nPoses (joint rotations, x-axis mostly for forward/back):\n\nstand: all zero, arms slightly out: shoulder z rotation ±0.08.\nwave: right shoulder z = -2.2? Let's define: arm hangs along -y. Rotate shoulder group around z: for right arm (x positive), rotating z negative raises it outward... let's think: shoulderR at x=+s. Arm points down. rotation.z = -2.4 rotates arm... rotation around z by angle θ maps (0,-1,0) to (sinθ·1? ) rotate vector (0,-1,0) by θ around z: (x', y') = (x cosθ - y sinθ, x sinθ + y cosθ) = (sinθ, -cosθ). For θ = -2.4: sin=-0.675, -cos = 0.737 → arm points up-outward? y' positive means up. Hmm, for right arm to raise outward (away from body, +x direction), want (sinθ, -cosθ) ≈ (1, 0) → θ = π/2 ≈ 1.57. So shoulderR.rotation.z = +1.57 raises right arm sideways... wait, that points arm in +x direction (outward for right arm at +x). Actually for right arm to wave, raise it: rotation.z ≈ 2.6 gives (sin 2.6=0.515, -cos2.6=0.857) up and slightly outward. Then oscillate elbow or forearm rotation.z. Elbow bend: forearm rotates around z or x. For waving, oscillate forearm rotation.z around shoulder... easier: oscillate whole shoulder rotation.z ±0.3.\n\nLeft arm mirrored: shoulderL.rotation.z = -angle.\n\nsit: hips rotation.x = -1.35 (thighs forward? rotation.x negative rotates -y axis toward +z? Rotate (0,-1,0) around x by θ: (y', z') = (y cosθ - z sinθ, y sinθ + z cosθ) = (-cosθ, -sinθ). For θ=-1.35: (-0.219, 0.976) → z positive, forward if character faces +z. Character faces +z (toward camera). So hips.rotation.x = -1.45 makes thighs point forward. Knees: shin should point down: knee.rotation.x = +1.45. Root y offset: hip height becomes ~ shin length + foot = 0.54 → offset = 1.02-0.54 ≈ -0.48... but thigh is horizontal so hip y = foot height + shin = 0.08+0.46=0.54. Offset -0.48. Also lean torso back slightly, arms on knees.\n\ndance: procedural in tick: bounce root y, sway hips rotation.z, arms up alternating with elbow bend, head bob. Implement as time-based function that overrides targets.\n\ncelebrate: arms up, jump: root y = |sin| * 0.3, arms z ±2.8.\n\nImplement pose as function returning target object each frame? Easier: keep `poseName`, and in tick compute target rotations per joint via switch, then lerp. For wave/dance/celebrate, add oscillation directly to target.\n\nJoint list for lerping: store joints as array of {obj, key}. Each frame compute desired euler for each joint, lerp obj.rotation toward it with factor 0.15.\n\nLet's define desired pose function:\n\n```\nfunction poseTargets(t, name) {\n  // returns map jointName -> [x,y,z]\n}\n```\n\nJoints: shoulderL, shoulderR, elbowL, elbowR, hipL, hipR, kneeL, kneeR, torso, head, plus rootOffsetY, rootRotY.\n\nBase stand:\n- shoulderL: [0,0,-0.1], shoulderR: [0,0,0.1]\n- elbows slight bend [−0.15? ] elbow bend around x: forearm forward: rotation.x negative? Rotate (0,-1,0) around x by θ gives (-cosθ, -sinθ) in (y,z): θ=-0.2 → z = -sin(-0.2)=+0.198 forward. So elbow.rotation.x = -0.2 slight.\n- hips/knees 0.\n\nwave:\n- shoulderR: [0,0, 2.5 + sin(t*6)*0.25], elbowR: [0,0, 0.4]? Elbow bend for raised arm: rotate forearm around z further... keep elbowR [0,0,0.3+sin*0.3]. Others stand.\n\nsit:\n- hipL/R: [-1.45,0,0], kneeL/R: [1.5,0,0], torso: [-0.15,0,0], shoulderL/R: [-0.5,0,∓0.15] (arms forward onto knees), rootY: -0.48.\n\ndance (procedural):\n- shoulderL: [0,0,-2.2+sin(t*4)*0.5], shoulderR: [0,0,2.2 - sin(t*4)*0.5]... alternate: use sin phase.\n- hips sway: root rotation.y = sin(t*2)*0.3, rootY = |sin(t*4)|*0.08, torso rotation.z = sin(t*2)*0.15, head bob.\n\ncelebrate:\n- shoulders z ±2.9, rootY = jump, elbows bent.\n\nHeight slider: root.scale.setScalar(h). Feet on ground preserved.\n\nShoulder slider: value 0..1 → shoulderX = lerp(0.30, 0.50)? Base torso width ~0.4. shoulderX base 0.26 (narrow) to 0.42 (broad). Also torso.scale.x = lerp(0.85,1.25). Sex also affects: female narrower default. When sex changes, set shoulder slider to default? Keep slider value but sex adds offset. Easier: shoulder slider sets absolute width; sex change adjusts slider to its default (female 0.3, male 0.42) and updates slider position. That's fine and playful.\n\nChest: two spheres on chest, visible only for female. Also female: pelvis scale x 1.3, z 1.1; male pelvis 1.0. Limb thickness: arm scale 0.9 vs 1.05.\n\nHair color: picker. Hair styles are groups; each style's meshes use hairMat.\n\nHat: cap group, toggle with checkbox. Position on head, above hair? Cap over hair is fine (afro might poke through — acceptable, playful). Maybe hide cap brim... fine.\n\nNameplate: pedestal box at (0, 0, 1.6)? Place in front: z = 1.4, tilted plane with canvas texture 512x128. Update on input.\n\nGround: big circle, soft color. Lights: hemisphere + directional with shadows maybe. Shadows: enable, castShadow on meshes. Keep simple but nice.\n\nBackground: gradient via scene.background color + fog.\n\nUI panel: left side, playful font (system rounded), sections. Buttons for pose (4), sex (2 buttons or select), hairstyle select (or prev/next buttons + name display). Requirement: \"controls to switch\" — select dropdown is fine, or buttons. Let's do a row of small buttons for hair (7 styles? 6). Use select for hair to save space, plus hat checkbox, color inputs for shirt/pants/hair, skin swatch buttons, sliders for height/shoulder, pose buttons, randomize big button, name input.\n\nRandomize: random sex (update slider), hair style, hair color, shirt, pants, skin, hat on/off, random pose, then celebrate for 1.6s then revert to selected pose. Confetti.\n\nCustom orbit:\n```\nlet theta=0.4, phi=1.2, radius=6, target=(0,1.1,0)\npointerdown/move/up on renderer.domElement; wheel zoom clamp 3..12.\n```\nAlso slow auto-rotate? No, keep manual. Maybe slight damping.\n\nCamera update each frame from spherical.\n\nLet's write it. Also handle resize.\n\nCanvas texture for nameplate:\n```\nfunction makeNameTexture(name){ canvas 512x128, wood-like background? draw rounded rect, text }\n```\nUpdate: redraw canvas, texture.needsUpdate = true.\n\nConfetti: array of {mesh, vel, rot}; spawn at character head position; gravity; remove after lifetime.\n\nCelebration state: celebrateUntil timestamp; pose = 'celebrate' until then.\n\nLet's write the code.\n\nMesh helper:\n```\nfunction M(geo, mat, x,y,z){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=true; return m;}\n```\n\nShared geometries where possible.\n\nBody build details:\n\nskinMat, shirtMat, pantsMat, hairMat, shoeMat (dark), faceMat (eyes dark), mouthMat.\n\nHead group at neck: headGroup position [0, 0.78, 0] relative to torsoGroup? Let's set torsoGroup at hipsGroup origin (waist). Torso mesh: capsule-ish: use CylinderGeometry(0.16,0.19,0.62) center y 0.33. Shirt covers torso. Shoulders: sphere at shoulder pivot? Add shoulder ball mesh (shirt color) at pivot.\n\nNeck: small skin cylinder at y 0.68. headGroup at y 0.74. Head sphere radius 0.21 at y 0.18 within headGroup. Eyes: two small dark spheres at (±0.08, 0.2, 0.17). Nose small. Mouth: torus arc or small box — use thin box or rotated torus; easier: small dark box smile? Use TorusGeometry(0.06, 0.012, 8, 16, Math.PI) rotated for smile.\n\nEars: small spheres on sides.\n\nHair styles positioned relative to headGroup (head center at y 0.18, r 0.21):\n1. Short: sphere r 0.215, scale y 0.75, positioned y 0.24, phiStart? Use sphere with thetaLength to cover top: SphereGeometry(0.22, 24, 16, 0, Math.PI*2, 0, Math.PI*0.55) positioned at head center y 0.18.\n2. Spiky: cap + 6 cones around top.\n3. Bob: cap sphere slightly bigger + two side boxes/cylinders hanging beside face + back.\n4. Ponytail: cap + sphere bun at back + tail cylinder angled down + tie.\n5. Afro: sphere r 0.3 at y 0.26.\n6. Mohawk: thin box strip along top center + spikes (cones) row.\n7. Long: cap + back panel box down to shoulders. (Bonus 7th)\n\nHat: cap: hemisphere r 0.235 on top + brim (flat cylinder or box) forward + button. Position y ~0.3.\n\nArms: shoulder pivot groups at (±shoulderX, 0.6, 0) in torsoGroup. Upper arm: capsule/cylinder r 0.055 length 0.42, shirt sleeve covers upper part: sleeve cylinder r 0.07 length 0.2 at top (shirt color), rest skin. Easier: upper arm mesh skin color r0.055, sleeve mesh shirt r0.075 length 0.22 positioned y -0.11. Elbow group at y -0.42. Forearm skin cylinder r 0.05 length 0.38 at y -0.19, hand sphere r 0.06 at y -0.42.\n\nLegs: hip pivot at (±0.11, 0, 0) in hipsGroup... hipsGroup at y 1.02. Pelvis mesh: box/rounded (pants color) at y 0.02, size 0.34x0.22x0.22. Thigh: pants cylinder r 0.075 length 0.46 at y -0.25 (pants cover thigh). Knee group at y -0.5. Shin: pants cylinder r 0.065 length 0.44 at y -0.24 (pants to ankle). Foot: shoe box 0.11x0.09x0.24 at y -0.485, z +0.05.\n\nTotal leg: hip 1.02 → knee 0.52 → ankle 0.08. Foot bottom at 0.08-0.045=0.035... let's set foot box height 0.09 center y -0.455 relative to knee → world 0.52-0.455-0.045=0.02. Close enough; adjust: knee at -0.48? thigh length 0.46: knee group y -0.48, shin length 0.42 center -0.23, ankle at -0.46 → world 0.04; foot center y -0.435? Let's just compute: want foot bottom at 0. Foot box height 0.1, center at world y 0.05 → relative to knee (world 0.54): -0.49. Set hipY = 1.04, thigh 0.5 (knee at 0.54), shin 0.44 (ankle 0.10), foot height 0.1 center relative to knee -0.49 → world 0.05, bottom 0. Good: hipY=1.04.\n\nSit offset: hip world y should be ~0.58 (thigh horizontal, shin 0.44 + foot 0.1... knee world = hip y, shin down 0.44 → ankle 0.10, foot bottom 0). So hip y = 0.54+? knee at hip height when thigh horizontal: hip y = 0.54? ankle = 0.54-0.44=0.10 ✓. Offset = 0.54-1.04 = -0.5.\n\nTorso: hipsGroup y 1.04; torso mesh center y 0.35 height 0.66 → top 0.68. Shoulder pivot y 0.6. Head group y 0.72, head center +0.2 → world 1.96. Total height ~2.2. Camera radius 6, target y 1.1. Fine.\n\nChest (female): spheres r 0.09 at (±0.09, 0.42, 0.16) shirt color.\n\nPelvis: female scale x 1.25.\n\nShoulder width application: shoulderL.position.x = -sw, shoulderR = +sw, sw = lerp(0.24, 0.40, shoulderSlider) + sexAdj (female -0.02, male +0.02)? And torso.scale.x = lerp(0.8,1.2). Also shoulder ball meshes are children of pivot so move together.\n\nSex also: limb radius scale: armGroup scale? Set upperArm/forearm scale x/z: female 0.85, male 1.1. And default shoulder slider per sex.\n\nOK. Also \"figure stays standing on ground\" with height slider: root.scale uniform scales from origin y=0 → feet stay. ✓.\n\nNameplate: group at (0,0,1.5): pedestal box 0.9x0.5x0.12 tilted? Make it a standing plaque: post + tilted plate. Plate: plane 1.0x0.3 with canvas texture, rotated x -0.4, at y 0.55. Pedestal box below.\n\nConfetti geometry: small box 0.04.\n\nNow UI HTML/CSS: panel with sections, playful colors, rounded, emoji labels.\n\nLet's write the file. Also handle resize.\n\nPose buttons: stand, wave 👋, sit 🪑, dance 🕺.\n\nSex control: two buttons \"♀ Girl\" \"♂ Boy\" or select. Use segmented buttons.\n\nHair: select dropdown with 6 options + maybe \"None\"? Requirement is at least 6 hairstyles each own mesh. 7 options including bald? Keep 6 styles, no bald (hat covers). Actually include \"Buzz\" as one of 6.\n\nLet's write.\n\nFor lerp of rotations, store joints:\n\n```\nconst joints = {}; // name -> object3D\nconst jointNames = [...];\n```\n\nEach frame:\n```\nconst targets = computePose(t);\nfor (name in targets) { const j=joints[name]; j.rotation.x += (tx - j.rotation.x)*k; ... }\n```\nRoot y and rotation.y handled similarly with rootGroup.\n\ncomputePose returns object with entries like shoulderL:[x,y,z], plus special: rootY, rootRY.\n\nWave oscillation uses time t.\n\nCelebrate overrides poseName temporarily.\n\nRandomize: pick random values, apply, set pose select to random pose, celebrateUntil = now+1.8s, spawn confetti.\n\nSkin swatches: 6 colors as buttons with background color; click sets skinMat.color and active class.\n\nLet's write the whole file.\n\nAlso add subtle idle breathing when standing? Small torso scale or head bob — add slight arm sway. Keep minimal: add sin bob to rootY for stand/wave.\n\nGround shadow: directional light castShadow, ground receiveShadow. Set shadow map size 1024.\n\nLet's write the code.\n\nOne concern: module import from unpkg — use jsdelivr: https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js. Single script tag type=\"module\". Good.\n\nNow writing index.html.\n\nHair style construction functions return groups added to headGroup; store in array hairStyles; showHair(i) toggles visibility.\n\nLet's define hairMat color default brown.\n\nPonytail: cap (same as short) + tail: cylinder r0.05 length 0.35 rotated x ~0.6 positioned back (0, 0.25, -0.2), bun sphere at (0,0.3,-0.22).\n\nMohawk: box 0.04 x 0.12 x 0.3 at top y 0.36? Head center 0.2 r 0.21 top 0.41. Strip at y 0.38, plus 4 cones.\n\nLong hair: cap + back box (0.3 x 0.4 x 0.12) at (0, 0.05, -0.16) + side strands.\n\nBob: cap sphere r 0.23 thetaLength 0.65π + two side cylinders r 0.06 length 0.25 at (±0.17, 0.05, 0.02).\n\nSpiky: cap + 7 cones r0.05 h0.14 placed on upper hemisphere.\n\nAfro: sphere r 0.29 at (0,0.28,-0.02), maybe flatten slightly.\n\nCap hat: hemisphere r 0.235 thetaLength π/2 at y 0.22, brim: cylinder r 0.16 h 0.02 scaled z 1.4? Use box 0.24x0.02x0.16 at (0,0.24,0.24) rotated x 0.15. Button sphere on top. Hat color: red? Randomize changes hat on/off; hat color fixed fun red or random from palette. Let's randomize hat color too from palette.\n\nOK, writing.\n\nAlso nameplate default \"Alex\".\n\nEdge cases: name empty → show \"??\".\n\nLet's write the file now. Estimate ~600 lines. Then maybe open and quick check? Can't render, but can at least syntax check the JS with node? Script uses THREE import; can extract and node --check? Module syntax with import from URL — node --check might parse it fine (import statements allowed in .mjs). Let's extract script content and run node --check as .mjs.\n\nLet's write.\n\ncomputePose details:\n\n```\nfunction computePose(t){\n  const P = {};\n  const set=(n,x,y,z)=>P[n]=[x,y,z];\n  let rootY=0, rootRY=0;\n  const name = (celebrating? 'celebrate': poseName);\n  // defaults stand\n  set('shoulderL',0,0,-0.12); set('shoulderR',0,0,0.12);\n  set('elbowL',-0.15,0,0); set('elbowR',-0.15,0,0);\n  set('hipL',0,0,0); set('hipR',0,0,0);\n  set('kneeL',0,0,0); set('kneeR',0,0,0);\n  set('torso',0,0,0); set('head',0,0,0);\n  rootY = Math.sin(t*1.5)*0.01; // breathing\n  if(name==='wave'){\n    set('shoulderR',0,0,2.4+Math.sin(t*7)*0.28);\n    set('elbowR',0,0,0.5+Math.sin(t*7+0.6)*0.35);\n    set('head',0,0,-0.08);\n  } else if(name==='sit'){\n    set('hipL',-1.5,0,-0.05); set('hipR',-1.5,0,0.05);\n    set('kneeL',1.55,0,0); set('kneeR',1.55,0,0);\n    set('torso',-0.12,0,0);\n    set('shoulderL',-0.6,0,-0.15); set('shoulderR',-0.6,0,0.15);\n    set('elbowL',-0.5,0,0); set('elbowR',-0.5,0,0);\n    rootY=-0.5;\n  } else if(name==='dance'){\n    const s=Math.sin(t*5), c=Math.cos(t*2.5);\n    set('shoulderL',0,0,-1.9+s*0.7); set('shoulderR',0,0,1.9-s*0.7);\n    set('elbowL',-0.6+s*0.4,0,0); set('elbowR',-0.6-s*0.4,0,0);\n    set('torso',0,c*0.25,0); set('head',0,-c*0.3,s*0.1);\n    set('hipL',s*0.15,0,0); set('hipR',-s*0.15,0,0);\n    set('kneeL',0.25+Math.max(0,s)*0.3,0,0); set('kneeR',0.25+Math.max(0,-s)*0.3,0,0);\n    rootY=Math.abs(Math.sin(t*5))*0.07; rootRY=c*0.35;\n  } else if(name==='celebrate'){\n    const j=Math.abs(Math.sin(t*8));\n    set('shoulderL',0,0,-2.9); set('shoulderR',0,0,2.9);\n    set('elbowL',-0.3,0,0); set('elbowR',-0.3,0,0);\n    rootY=j*0.25;\n  }\n  P.__rootY=rootY; P.__rootRY=rootRY;\n  return P;\n}\n```\n\nWait, sit knee rotation: knee bends so shin goes down while thigh is forward. Thigh rotated -1.5 around x (pointing forward +z). Shin should point down in world: relative to thigh frame, rotate +1.5 around x. ✓. But foot: foot is child of knee group; when knee bends 1.55, foot rotates too — foot will be angled. Add ankle correction? Foot is child of kneeGroup; to keep foot flat, add foot.rotation.x = -(hip+knee) ≈ 0.05. Let's set foot rotation in pose: footL/footR joints. Add: in sit, set('footL',0.05...) hmm, foot rotation.x should cancel: -(hipX+kneeX) = -(-1.5+1.55)= -0.05. Fine, add foot joints with default 0, sit -0.05... actually easier to skip; slight foot angle is acceptable but let's include for polish. Add footL/footR joints, sit: [0.05,0,0]? Compute: world foot pitch = hipX + kneeX + footX = -1.5+1.55+footX = 0 → footX = -0.05. OK.\n\nDance knee bend with foot: skip correction, fine.\n\nLerp factor 0.18.\n\nRoot: rootGroup contains everything; height scale applied to rootGroup.scale; rootY offset added to rootGroup.position.y (but scale affects position? position is not scaled by own scale — position is translation, fine). rootRY = rootGroup.rotation.y.\n\nBut wait: height scale scales rootGroup including confetti? Confetti is separate in scene. Nameplate separate. Good.\n\nShoulder slider + sex: function updateBody() reads sex and shoulder value, sets positions/scales/visibility.\n\nSex change also sets shoulder slider default and updates UI slider value.\n\nNow let's write the HTML.\n\nCSS: playful — gradient background panel, rounded buttons, comic-style font stack.\n\nLet's write the file.\n\nSyntax is OK. One thing to verify: the leg limb scaling references `l.hip.children[0]`, which is the thigh mesh — correct. Also, the sit pose's rootY=-0.5 is applied to root.position.y, but root is also scaled by height — the sit offset should ideally be scaled too, but it's within acceptable range. Actually, root.position.y is not affected by root.scale (position is applied after scale in the local matrix... actually, in the case of a group, scale is applied to children, and position is a translation in parent space, so -0.5 is in world units regardless of height scale. At height 1.3, the legs are longer, so sitting with a -0.5 offset would cause the feet to sink into the ground. Minor issue; could scale the offset by state.height. Easy fix: in animate, use P.__rootY * state.height? But the pose target is computed before that... just multiply in animate: root.position.y += (P.__rootY * state.height - ...). Let's do that for correctness.\n\nDone. Let me summarize.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 65239,
+    "completion_tokens": 20100,
+    "total_tokens": 85339
+  },
+  "latency_ms": 40395,
+  "started_at": "2026-12-26T21:54:20Z",
+  "ended_at": "2026-12-26T21:55:00Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 497.58,
+  "decode_tokens_per_second": 522.6,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 36.744,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1738,
+        "completion_tokens": 19040,
+        "total_tokens": 20778,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8053
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1738,
+        "prompt_ms": 784.4,
+        "prompt_per_token_ms": 0.451,
+        "prompt_per_second": 2215.7,
+        "predicted_n": 19040,
+        "predicted_ms": 35917.5,
+        "predicted_per_token_ms": 1.886,
+        "predicted_per_second": 530.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 5600,
+        "decode_window_tokens": 19040,
+        "draft_n": 19788,
+        "draft_n_accepted": 13439
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.696,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 20804,
+        "completion_tokens": 216,
+        "total_tokens": 21020,
+        "prompt_tokens_details": {
+          "cached_tokens": 20777
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1
+        }
+      },
+      "timings": {
+        "cache_n": 20777,
+        "prompt_n": 27,
+        "prompt_ms": 22.6,
+        "prompt_per_token_ms": 0.837,
+        "prompt_per_second": 1194.7,
+        "predicted_n": 216,
+        "predicted_ms": 509.0,
+        "predicted_per_token_ms": 2.356,
+        "predicted_per_second": 424.4,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 80,
+        "decode_window_tokens": 216,
+        "draft_n": 247,
+        "draft_n_accepted": 137
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.099,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 21140,
+        "completion_tokens": 385,
+        "total_tokens": 21525,
+        "prompt_tokens_details": {
+          "cached_tokens": 21019
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 228
+        }
+      },
+      "timings": {
+        "cache_n": 21019,
+        "prompt_n": 121,
+        "prompt_ms": 102.4,
+        "prompt_per_token_ms": 0.846,
+        "prompt_per_second": 1181.6,
+        "predicted_n": 385,
+        "predicted_ms": 937.1,
+        "predicted_per_token_ms": 2.434,
+        "predicted_per_second": 410.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 157,
+        "decode_window_tokens": 385,
+        "draft_n": 384,
+        "draft_n_accepted": 227
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.219,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 21557,
+        "completion_tokens": 459,
+        "total_tokens": 22016,
+        "prompt_tokens_details": {
+          "cached_tokens": 21524
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 7
+        }
+      },
+      "timings": {
+        "cache_n": 21524,
+        "prompt_n": 33,
+        "prompt_ms": 56.4,
+        "prompt_per_token_ms": 1.709,
+        "prompt_per_second": 585.1,
+        "predicted_n": 459,
+        "predicted_ms": 1098.2,
+        "predicted_per_token_ms": 2.393,
+        "predicted_per_second": 418.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 177,
+        "decode_window_tokens": 459,
+        "draft_n": 481,
+        "draft_n_accepted": 283
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

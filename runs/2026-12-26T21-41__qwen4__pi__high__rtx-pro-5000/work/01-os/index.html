@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuskOS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ---------- Boot screen ---------- */
+  #boot {
+    position: fixed; inset: 0; z-index: 9000;
+    background: radial-gradient(circle at 50% 30%, #1c0f38 0%, #0b0618 70%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    color: #ffd9a0; transition: opacity .6s ease;
+  }
+  #boot.hide { opacity: 0; pointer-events: none; }
+  .bootSun {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #fff3c4 0%, #ffb35c 45%, #ff7a3c 75%, #d4506b 100%);
+    box-shadow: 0 0 60px 18px rgba(255, 150, 70, .45);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  #boot h1 { font-size: 34px; letter-spacing: 3px; color: #fff; text-shadow: 0 0 24px rgba(255,170,90,.6); }
+  #bootTrack { width: 280px; height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; border: 1px solid rgba(255,255,255,.15); }
+  #bootFill { height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #ff7a3c, #ffb35c, #ffe08a); transition: width .12s linear; }
+  #bootPct { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums; }
+  #bootMsg { font-size: 12px; opacity: .65; height: 16px; }
+
+  /* ---------- Desktop / sunset wallpaper ---------- */
+  #desktop {
+    position: fixed; inset: 0; opacity: 0; transition: opacity .7s ease;
+    background-image:
+      radial-gradient(2px 2px at 8% 10%,  rgba(255,255,255,.9), transparent),
+      radial-gradient(2px 2px at 22% 6%,  rgba(255,255,255,.7), transparent),
+      radial-gradient(1.5px 1.5px at 37% 14%, rgba(255,255,255,.8), transparent),
+      radial-gradient(2px 2px at 55% 5%,  rgba(255,255,255,.6), transparent),
+      radial-gradient(1.5px 1.5px at 68% 12%, rgba(255,255,255,.8), transparent),
+      radial-gradient(2px 2px at 81% 7%,  rgba(255,255,255,.7), transparent),
+      radial-gradient(1.5px 1.5px at 92% 15%, rgba(255,255,255,.6), transparent),
+      radial-gradient(circle at 50% 84%, rgba(255,240,180,.95) 0%, rgba(255,190,90,.6) 7%, rgba(255,130,60,.28) 16%, transparent 30%),
+      radial-gradient(ellipse at 50% 105%, rgba(255,150,70,.55), transparent 55%),
+      linear-gradient(to top, #140a2e 0%, #341554 26%, #7c2a5e 46%, #c94a67 62%, #ef7449 78%, #ffb45e 100%);
+  }
+  #desktop.on { opacity: 1; }
+
+  #deskName {
+    position: absolute; top: 14%; left: 0; right: 0; text-align: center;
+    color: #fff; pointer-events: none; text-shadow: 0 2px 20px rgba(20,5,40,.55);
+  }
+  #deskName h1 { font-size: 68px; font-weight: 800; letter-spacing: 4px; }
+  #deskName p { margin-top: 6px; font-size: 16px; opacity: .85; letter-spacing: 1px; }
+
+  /* ---------- Windows ---------- */
+  #windows { position: absolute; inset: 0 0 46px 0; }
+  .window {
+    position: absolute; min-width: 240px;
+    background: rgba(28, 16, 52, .94);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 12px 34px rgba(0,0,0,.45);
+    display: flex; flex-direction: column;
+  }
+  .window.active { border-color: rgba(255,190,110,.55); box-shadow: 0 14px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(255,170,90,.25); }
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 10px; background: linear-gradient(90deg, rgba(120,40,90,.9), rgba(200,90,60,.85));
+    color: #fff; user-select: none; touch-action: none; cursor: grab;
+  }
+  .titlebar:active { cursor: grabbing; }
+  .wtitle { font-size: 13px; font-weight: 600; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wbtns { display: flex; gap: 6px; }
+  .winbtn {
+    width: 24px; height: 22px; border: none; border-radius: 5px;
+    background: rgba(255,255,255,.18); color: #fff; font-size: 13px; line-height: 1;
+  }
+  .winbtn:hover { background: rgba(255,255,255,.35); }
+  .winbtn.close:hover { background: #e04545; }
+  .winbody { flex: 1; padding: 10px; overflow: auto; color: #f3ecff; font-size: 13px; }
+
+  /* ---------- Taskbar ---------- */
+  #taskbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 5000;
+    display: flex; align-items: center; gap: 8px; padding: 0 10px;
+    background: rgba(16, 8, 34, .82); backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(255,255,255,.14); user-select: none;
+  }
+  #startBtn {
+    height: 32px; padding: 0 14px; border: none; border-radius: 7px;
+    background: linear-gradient(90deg, #ff7a3c, #ffb35c); color: #2a1030;
+    font-weight: 700; font-size: 13px;
+  }
+  #startBtn:hover { filter: brightness(1.1); }
+  #taskItems { display: flex; gap: 6px; flex: 1; overflow: hidden; }
+  .taskbtn {
+    max-width: 160px; height: 32px; padding: 0 12px; border: 1px solid rgba(255,255,255,.15);
+    border-radius: 7px; background: rgba(255,255,255,.1); color: #fff; font-size: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .taskbtn:hover { background: rgba(255,255,255,.2); }
+  .taskbtn.minimized { opacity: .55; border-style: dashed; }
+  #clock { color: #ffe6c4; font-size: 13px; font-variant-numeric: tabular-nums; padding-left: 8px; white-space: nowrap; }
+
+  /* ---------- Start menu ---------- */
+  #startMenu {
+    position: absolute; left: 10px; bottom: 54px; width: 230px; z-index: 6000;
+    background: rgba(24, 12, 46, .96); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 10px; padding: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.5);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: all .15s ease;
+  }
+  #startMenu.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  .smHead { padding: 6px 10px 8px; color: #ffb35c; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 6px; }
+  .smSep { padding: 8px 10px 4px; color: rgba(255,255,255,.5); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  #startMenu button {
+    display: block; width: 100%; text-align: left; padding: 8px 10px; margin: 2px 0;
+    border: none; border-radius: 7px; background: transparent; color: #f3ecff; font-size: 13px;
+  }
+  #startMenu button:hover { background: rgba(255,170,90,.22); }
+
+  /* ---------- Notepad ---------- */
+  #npText {
+    width: 100%; height: calc(100% - 24px); resize: none; border: 1px solid rgba(255,255,255,.15);
+    border-radius: 7px; background: rgba(10,5,22,.7); color: #f5efff; padding: 8px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.5;
+  }
+  #npText:focus { outline: 1px solid rgba(255,170,90,.5); }
+  .npStatus { margin-top: 5px; font-size: 11px; color: rgba(255,255,255,.55); }
+
+  /* ---------- Calculator ---------- */
+  .calcDisplay {
+    background: rgba(8,4,18,.8); border: 1px solid rgba(255,255,255,.15); border-radius: 7px;
+    padding: 10px 12px; text-align: right; font-size: 26px; color: #ffe6c4;
+    font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; min-height: 48px;
+  }
+  .calcGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .calcGrid button {
+    height: 34px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px;
+    background: rgba(255,255,255,.09); color: #fff; font-size: 15px;
+  }
+  .calcGrid button:hover { background: rgba(255,255,255,.2); }
+  .calcGrid button.eq { background: linear-gradient(90deg, #ff7a3c, #ffb35c); color: #2a1030; font-weight: 700; }
+  .calcGrid .zero { grid-column: span 2; }
+  .calcGrid .dot  { grid-column: span 2; }
+  .graphSec { border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
+  .graphRow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; }
+  .graphRow input {
+    flex: 1; min-width: 0; background: rgba(8,4,18,.8); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 6px; color: #ffe6c4; padding: 5px 7px; font-family: ui-monospace, monospace; font-size: 12px;
+  }
+  .graphRow button {
+    border: none; border-radius: 6px; padding: 5px 10px;
+    background: linear-gradient(90deg, #ff7a3c, #ffb35c); color: #2a1030; font-weight: 700; font-size: 12px;
+  }
+  #graphCv { display: block; width: 100%; border: 1px solid rgba(255,255,255,.15); border-radius: 7px; background: #140a26; }
+  .graphMsg { margin-top: 4px; font-size: 11px; color: #ff9d9d; min-height: 14px; }
+
+  /* ---------- Files ---------- */
+  .filesHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+  #trashBtn {
+    border: 1px solid rgba(255,255,255,.2); border-radius: 7px; padding: 5px 10px;
+    background: rgba(224,69,69,.25); color: #ffd7d7; font-size: 12px;
+  }
+  #trashBtn:hover { background: rgba(224,69,69,.5); }
+  .fileList { list-style: none; }
+  .fileList li {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 4px 0;
+    border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(255,255,255,.05);
+    cursor: pointer; transition: all .3s ease;
+  }
+  .fileList li:hover { background: rgba(255,170,90,.15); }
+  .fileList li.trashing { opacity: 0; transform: translateX(40px); }
+  .ficon { font-size: 20px; }
+  .fname { font-weight: 600; }
+  .fdesc { margin-left: auto; font-size: 11px; color: rgba(255,255,255,.5); }
+  .filesStatus { margin-top: 8px; font-size: 11px; color: rgba(255,255,255,.55); min-height: 14px; }
+
+  /* ---------- Games (shared) ---------- */
+  .gameBar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .gameBar button {
+    margin-left: auto; border: none; border-radius: 6px; padding: 5px 10px;
+    background: linear-gradient(90deg, #ff7a3c, #ffb35c); color: #2a1030; font-weight: 700; font-size: 12px;
+  }
+  .gameHint { margin-top: 7px; font-size: 11px; color: rgba(255,255,255,.55); }
+  canvas { display: block; border: 1px solid rgba(255,255,255,.15); border-radius: 7px; background: #160b28; }
+  canvas:focus { outline: 1px solid rgba(255,170,90,.5); }
+
+  /* Memory */
+  .memGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .memCard {
+    aspect-ratio: 1; border: 1px solid rgba(255,255,255,.18); border-radius: 9px;
+    background: rgba(255,255,255,.08); color: #fff; font-size: 26px;
+    display: flex; align-items: center; justify-content: center; transition: all .18s ease;
+  }
+  .memCard:hover { background: rgba(255,255,255,.16); }
+  .memCard.up { background: linear-gradient(135deg, rgba(255,122,60,.35), rgba(255,179,92,.3)); }
+  .memCard.done { background: rgba(124,228,155,.25); border-color: rgba(124,228,155,.6); }
+</style>
+</head>
+<body>
+
+  <!-- Boot -->
+  <div id="boot">
+    <div class="bootSun"></div>
+    <h1>DuskOS</h1>
+    <div id="bootTrack"><div id="bootFill"></div></div>
+    <div id="bootPct">0%</div>
+    <div id="bootMsg">Starting up…</div>
+  </div>
+
+  <!-- Desktop -->
+  <div id="desktop">
+    <div id="deskName">
+      <h1>DuskOS</h1>
+      <p>— have a golden evening —</p>
+    </div>
+    <div id="windows"></div>
+
+    <div id="startMenu">
+      <div class="smHead">🌇 DuskOS</div>
+      <button data-app="notepad">📝 Notepad</button>
+      <button data-app="calc">🧮 Calculator</button>
+      <button data-app="files">🗂️ Files</button>
+      <div class="smSep">Games</div>
+      <button data-app="snake">🐍 Snake</button>
+      <button data-app="memory">🃏 Memory Match</button>
+      <button data-app="breakout">🧱 Breakout</button>
+    </div>
+
+    <div id="taskbar">
+      <button id="startBtn">🌇 Start</button>
+      <div id="taskItems"></div>
+      <div id="clock"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Boot sequence ================= */
+  var boot = document.getElementById('boot');
+  var bootFill = document.getElementById('bootFill');
+  var bootPct = document.getElementById('bootPct');
+  var bootMsg = document.getElementById('bootMsg');
+  var bootMsgs = ['Loading kernel…', 'Mounting filesystem…', 'Starting window server…', 'Warming up the sunset…', 'Almost there…'];
+  var p = 0, mi = 0;
+  var bootTimer = setInterval(function () {
+    p += 4 + Math.random() * 9;
+    if (p >= 100) {
+      p = 100;
+      clearInterval(bootTimer);
+      bootFill.style.width = '100%';
+      bootPct.textContent = '100%';
+      bootMsg.textContent = 'Welcome!';
+      setTimeout(function () {
+        boot.classList.add('hide');
+        document.getElementById('desktop').classList.add('on');
+        setTimeout(function () { boot.remove(); }, 700);
+      }, 350);
+    } else {
+      bootFill.style.width = p + '%';
+      bootPct.textContent = Math.floor(p) + '%';
+      var step = Math.floor(p / 22);
+      if (step > mi) { mi = step; bootMsg.textContent = bootMsgs[Math.min(mi, bootMsgs.length - 1)]; }
+    }
+  }, 110);
+
+  /* ================= Clock (real time, ticking) ================= */
+  var clockEl = document.getElementById('clock');
+  function tickClock() {
+    var d = new Date();
+    var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    clockEl.textContent = days[d.getDay()] + '  ' + t;
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  /* ================= Window manager ================= */
+  var winsLayer = document.getElementById('windows');
+  var taskItems = document.getElementById('taskItems');
+  var zTop = 10, cascade = 0, activeWin = null;
+  var wins = {}; // id -> { el, btn, minimized, cleanup }
+
+  function focusWin(id) {
+    var w = wins[id];
+    if (!w) return;
+    w.el.style.zIndex = ++zTop;
+    if (activeWin && activeWin !== w) activeWin.el.classList.remove('active');
+    activeWin = w;
+    w.el.classList.add('active');
+  }
+
+  function minimizeWin(id) {
+    var w = wins[id];
+    if (!w || w.minimized) return;
+    w.minimized = true;
+    w.el.style.display = 'none';
+    w.btn.classList.add('minimized');
+    if (activeWin === w) { activeWin = null; w.el.classList.remove('active'); }
+  }
+
+  function restoreWin(id) {
+    var w = wins[id];
+    if (!w) return;
+    w.minimized = false;
+    w.el.style.display = '';
+    w.btn.classList.remove('minimized');
+    focusWin(id);
+  }
+
+  function closeWin(id) {
+    var w = wins[id];
+    if (!w) return;
+    if (w.cleanup) { try { w.cleanup(); } catch (e) {} }
+    w.el.remove();
+    w.btn.remove();
+    delete wins[id];
+    if (activeWin === w) activeWin = null;
+  }
+
+  function makeDraggable(el, bar) {
+    bar.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.winbtn')) return;
+      e.preventDefault();
+      var rect = el.getBoundingClientRect();
+      var dx = e.clientX - rect.left, dy = e.clientY - rect.top;
+      function mv(ev) {
+        var nx = Math.max(-rect.width + 90, Math.min(ev.clientX - dx, window.innerWidth - 60));
+        var ny = Math.max(0, Math.min(ev.clientY - dy, window.innerHeight - 90));
+        el.style.left = nx + 'px';
+        el.style.top = ny + 'px';
+      }
+      function up() {
+        document.removeEventListener('pointermove', mv);
+        document.removeEventListener('pointerup', up);
+      }
+      document.addEventListener('pointermove', mv);
+      document.addEventListener('pointerup', up);
+    });
+  }
+
+  function createWindow(id, title, icon, width, height, setup) {
+    if (wins[id]) { // already open: restore or focus
+      if (wins[id].minimized) restoreWin(id); else focusWin(id);
+      return;
+    }
+    var el = document.createElement('div');
+    el.className = 'window';
+    el.style.width = width + 'px';
+    el.style.height = height + 'px';
+    var off = (cascade++ % 6) * 28;
+    el.style.left = (60 + off) + 'px';
+    el.style.top = (36 + off) + 'px';
+    el.innerHTML =
+      '<div class="titlebar">' +
+        '<span class="wtitle">' + icon + ' ' + title + '</span>' +
+        '<span class="wbtns">' +
+          '<button class="winbtn min" title="Minimize">–</button>' +
+          '<button class="winbtn close" title="Close">✕</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="winbody"></div>';
+    winsLayer.appendChild(el);
+
+    var btn = document.createElement('button');
+    btn.className = 'taskbtn';
+    btn.innerHTML = icon + ' ' + title;
+    btn.title = title;
+    taskItems.appendChild(btn);
+
+    var w = wins[id] = { el: el, btn: btn, minimized: false, cleanup: null };
+
+    btn.addEventListener('click', function () {
+      if (w.minimized) restoreWin(id);
+      else if (activeWin === w) minimizeWin(id);
+      else focusWin(id);
+    });
+    el.querySelector('.min').addEventListener('click', function (e) { e.stopPropagation(); minimizeWin(id); });
+    el.querySelector('.close').addEventListener('click', function (e) { e.stopPropagation(); closeWin(id); });
+    el.addEventListener('pointerdown', function () { focusWin(id); });
+    makeDraggable(el, el.querySelector('.titlebar'));
+    focusWin(id);
+    if (setup) setup(el.querySelector('.winbody'), w);
+  }
+
+  /* ================= Start menu ================= */
+  var startBtn = document.getElementById('startBtn');
+  var startMenu = document.getElementById('startMenu');
+  startBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    startMenu.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!startMenu.contains(e.target) && e.target !== startBtn) startMenu.classList.remove('open');
+  });
+  Array.prototype.forEach.call(startMenu.querySelectorAll('[data-app]'), function (item) {
+    item.addEventListener('click', function () {
+      startMenu.classList.remove('open');
+      openApp(item.dataset.app);
+    });
+  });
+
+  /* ================= App registry ================= */
+  var apps = {
+    notepad:  { title: 'Notepad',       icon: '📝', w: 400, h: 300, build: buildNotepad },
+    calc:     { title: 'Calculator',    icon: '🧮', w: 300, h: 500, build: buildCalc },
+    files:    { title: 'Files',         icon: '🗂️', w: 360, h: 300, build: buildFiles },
+    snake:    { title: 'Snake',         icon: '🐍', w: 330, h: 400, build: buildSnake },
+    memory:   { title: 'Memory Match',  icon: '🃏', w: 340, h: 400, build: buildMemory },
+    breakout: { title: 'Breakout',      icon: '🧱', w: 360, h: 380, build: buildBreakout }
+  };
+  function openApp(id) {
+    var a = apps[id];
+    if (!a) return;
+    createWindow(id, a.title, a.icon, a.w, a.h, function (body, w) { a.build(body, w); });
+  }
+
+  /* ================= Notepad (text persists across close/open) ================= */
+  var notepadText = '';
+  try { notepadText = localStorage.getItem('duskos-notepad') || ''; } catch (e) {}
+
+  function buildNotepad(body) {
+    body.innerHTML =
+      '<textarea id="npText" spellcheck="false" placeholder="Type here… your text survives closing this window."></textarea>' +
+      '<div class="npStatus"></div>';
+    var ta = body.querySelector('#npText');
+    var status = body.querySelector('.npStatus');
+    ta.value = notepadText;
+    function upd() { status.textContent = ta.value.length + ' characters'; }
+    ta.addEventListener('input', function () {
+      notepadText = ta.value;
+      try { localStorage.setItem('duskos-notepad', notepadText); } catch (e) {}
+      upd();
+    });
+    upd();
+    setTimeout(function () { ta.focus(); }, 60);
+  }
+
+  /* ================= Calculator + function graph ================= */
+  function buildCalc(body) {
+    body.innerHTML =
+      '<div class="calcDisplay" id="calcDisp">0</div>' +
+      '<div class="calcGrid">' +
+        '<button data-k="C">C</button><button data-k="back">⌫</button><button data-k="/">÷</button><button data-k="*">×</button>' +
+        '<button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="-">−</button>' +
+        '<button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="+">+</button>' +
+        '<button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="=" class="eq">=</button>' +
+        '<button data-k="0" class="zero">0</button><button data-k="." class="dot">.</button>' +
+      '</div>' +
+      '<div class="graphSec">' +
+        '<div class="graphRow"><span>f(x)&nbsp;=</span>' +
+          '<input id="fnInput" value="sin(x)" spellcheck="false">' +
+          '<button id="graphBtn">Graph</button></div>' +
+        '<canvas id="graphCv" width="264" height="140"></canvas>' +
+        '<div class="graphMsg" id="graphMsg"></div>' +
+      '</div>';
+
+    /* --- arithmetic --- */
+    var disp = '0', acc = null, op = null, overwrite = true, err = false;
+    var dispEl = body.querySelector('#calcDisp');
+    function show() { dispEl.textContent = disp; }
+    function reset() { disp = '0'; acc = null; op = null; overwrite = true; err = false; show(); }
+    function compute(a, b, o) {
+      if (o === '+') return a + b;
+      if (o === '-') return a - b;
+      if (o === '*') return a * b;
+      if (o === '/') return b === 0 ? NaN : a / b;
+      return b;
+    }
+    function fmt(n) {
+      if (!isFinite(n)) return 'Error';
+      return String(Math.round(n * 1e10) / 1e10);
+    }
+    body.querySelector('.calcGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var k = b.dataset.k;
+      if (err) reset();
+      if (/^[0-9]$/.test(k)) {
+        if (overwrite) { disp = k; overwrite = false; }
+        else disp = (disp === '0') ? k : disp + k;
+        show();
+      } else if (k === '.') {
+        if (overwrite) { disp = '0.'; overwrite = false; }
+        else if (disp.indexOf('.') === -1) disp += '.';
+        show();
+      } else if (k === 'C') {
+        reset();
+      } else if (k === 'back') {
+        if (!overwrite) {
+          disp = disp.length > 1 ? disp.slice(0, -1) : '0';
+          if (disp === '-') disp = '0';
+          show();
+        }
+      } else if (k === '=') {
+        if (op !== null && acc !== null) {
+          var r = compute(acc, parseFloat(disp), op);
+          disp = fmt(r);
+          if (disp === 'Error') err = true;
+          acc = null; op = null; overwrite = true;
+          show();
+        }
+      } else { // + - * /
+        var v = parseFloat(disp);
+        if (op !== null && acc !== null && !overwrite) {
+          var r2 = compute(acc, v, op);
+          if (!isFinite(r2)) { disp = 'Error'; err = true; show(); return; }
+          acc = r2; disp = fmt(r2);
+        } else {
+          acc = v;
+        }
+        op = k; overwrite = true;
+        show();
+      }
+    });
+
+    /* --- function graph with visible axes --- */
+    var cv = body.querySelector('#graphCv');
+    var ctx = cv.getContext('2d');
+    var fnInput = body.querySelector('#fnInput');
+    var msg = body.querySelector('#graphMsg');
+
+    function compile(src) {
+      var s = src.toLowerCase().replace(/\s+/g, '');
+      // implicit multiplication: 2x, (x+1)x, 2(3)
+      s = s.replace(/(\d)x/g, '$1*x').replace(/\)(x|\d|\()/g, ')*$1');
+      // validate: strip known names, then only safe characters may remain
+      var probe = s.replace(/\b(sin|cos|tan|asin|acos|atan|sqrt|cbrt|abs|log2|log10|log|exp|min|max|pow|floor|ceil|round|sign|pi|e)\b/g, '');
+      probe = probe.replace(/[x0-9+\-*/%^().,]/g, '');
+      if (probe !== '') throw new Error('Unsupported: ' + probe);
+      s = s.replace(/\b(sin|cos|tan|asin|acos|atan|sqrt|cbrt|abs|log2|log10|log|exp|min|max|pow|floor|ceil|round|sign)\b/g, 'Math.$1');
+      s = s.replace(/\bpi\b/g, 'Math.PI').replace(/\be\b/g, 'Math.E');
+      s = s.replace(/\^/g, '**');
+      var f = new Function('x', 'return (' + s + ');');
+      f(0.7); f(-1.3); f(2.1); // smoke test
+      return f;
+    }
+
+    function drawGraph() {
+      var W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#140a26';
+      ctx.fillRect(0, 0, W, H);
+      var xmin = -10, xmax = 10, ymin = -6, ymax = 6;
+      function X(x) { return (x - xmin) / (xmax - xmin) * W; }
+      function Y(y) { return H - (y - ymin) / (ymax - ymin) * H; }
+      // grid
+      ctx.strokeStyle = 'rgba(255,255,255,.08)';
+      ctx.lineWidth = 1;
+      var g;
+      for (g = Math.ceil(xmin); g <= xmax; g++) { ctx.beginPath(); ctx.moveTo(X(g), 0); ctx.lineTo(X(g), H); ctx.stroke(); }
+      for (g = Math.ceil(ymin); g <= ymax; g++) { ctx.beginPath(); ctx.moveTo(0, Y(g)); ctx.lineTo(W, Y(g)); ctx.stroke(); }
+      // axes
+      ctx.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), H); ctx.stroke();
+      // tick labels
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
+      ctx.font = '9px monospace';
+      for (g = xmin + 2; g <= xmax - 2; g += 2) { if (g !== 0) ctx.fillText(String(g), X(g) + 2, Y(0) + 10); }
+      for (g = ymin + 2; g <= ymax - 2; g += 2) { if (g !== 0) ctx.fillText(String(g), X(0) + 4, Y(g) - 2); }
+      // curve
+      var f;
+      try { f = compile(fnInput.value); msg.textContent = ''; }
+      catch (e) { msg.textContent = 'Can’t parse that function'; return; }
+      ctx.strokeStyle = '#ffb35c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      var pen = false;
+      for (var px = 0; px <= W; px++) {
+        var x = xmin + (px / W) * (xmax - xmin);
+        var y;
+        try { y = f(x); } catch (e2) { y = NaN; }
+        if (typeof y !== 'number' || !isFinite(y)) { pen = false; continue; }
+        var py = Y(y);
+        if (py < -300 || py > H + 300) { pen = false; continue; }
+        if (!pen) { ctx.moveTo(px, py); pen = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    body.querySelector('#graphBtn').addEventListener('click', drawGraph);
+    fnInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') drawGraph(); });
+    drawGraph();
+  }
+
+  /* ================= Files ================= */
+  var files = [
+    { name: 'readme.txt', icon: '📄', desc: 'Text document' },
+    { name: 'photo.jpg',  icon: '🖼️', desc: 'Image' },
+    { name: 'song.mp3',   icon: '🎵', desc: 'Audio' }
+  ];
+
+  function buildFiles(body) {
+    function render() {
+      body.innerHTML =
+        '<div class="filesHead"><span>My Files</span>' +
+        '<button id="trashBtn" title="Move readme.txt to the trash">🗑 Trash</button></div>' +
+        '<ul class="fileList">' +
+        files.map(function (f, i) {
+          return '<li data-i="' + i + '"><span class="ficon">' + f.icon + '</span>' +
+                 '<span class="fname">' + f.name + '</span>' +
+                 '<span class="fdesc">' + f.desc + '</span></li>';
+        }).join('') +
+        '</ul>' +
+        '<div class="filesStatus" id="filesStatus">' + files.length + ' item' + (files.length !== 1 ? 's' : '') + '</div>';
+
+      body.querySelector('#trashBtn').addEventListener('click', function () {
+        var idx = -1;
+        for (var i = 0; i < files.length; i++) if (files[i].name === 'readme.txt') { idx = i; break; }
+        var status = body.querySelector('#filesStatus');
+        if (idx >= 0) {
+          var li = body.querySelectorAll('.fileList li')[idx];
+          li.classList.add('trashing');
+          setTimeout(function () { files.splice(idx, 1); render(); }, 350);
+        } else {
+          status.textContent = 'Trash is empty — readme is already gone.';
+        }
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('.fileList li'), function (li) {
+        li.addEventListener('click', function () {
+          var f = files[+li.dataset.i];
+          body.querySelector('#filesStatus').textContent = f.name + ' — ' + f.desc;
+        });
+      });
+    }
+    render();
+  }
+
+  /* ================= Game 1: Snake ================= */
+  function buildSnake(body, w) {
+    body.innerHTML =
+      '<div class="gameBar"><span id="snakeScore">Score: 0</span><button id="snakeNew">New game</button></div>' +
+      '<canvas id="snakeCv" width="280" height="280" tabindex="0"></canvas>' +
+      '<div class="gameHint">Arrow keys / WASD to steer. Click the board if keys don’t respond.</div>';
+    var cv = body.querySelector('#snakeCv');
+    var ctx = cv.getContext('2d');
+    var scoreEl = body.querySelector('#snakeScore');
+    var N = 20, CELL = 14;
+    var snake, dir, nextDir, food, score, over, timer;
+
+    function placeFood() {
+      do {
+        food = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) };
+      } while (snake.some(function (s) { return s.x === food.x && s.y === food.y; }));
+    }
+    function reset() {
+      snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+      dir = { x: 1, y: 0 }; nextDir = dir;
+      score = 0; over = false;
+      placeFood();
+      scoreEl.textContent = 'Score: 0';
+      if (timer) clearInterval(timer);
+      timer = setInterval(step, 110);
+      draw();
+    }
+    function step() {
+      if (over) return;
+      dir = nextDir;
+      var h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N ||
+          snake.some(function (s) { return s.x === h.x && s.y === h.y; })) {
+        over = true; clearInterval(timer); draw(); return;
+      }
+      snake.unshift(h);
+      if (h.x === food.x && h.y === food.y) {
+        score++; scoreEl.textContent = 'Score: ' + score; placeFood();
+      } else snake.pop();
+      draw();
+    }
+    function draw() {
+      ctx.fillStyle = '#160b28';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = 'rgba(255,255,255,.05)';
+      for (var i = 1; i < N; i++) {
+        ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, cv.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(cv.width, i * CELL); ctx.stroke();
+      }
+      ctx.fillStyle = '#ff5d5d';
+      ctx.beginPath();
+      ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL / 2 - 2, 0, 7);
+      ctx.fill();
+      snake.forEach(function (s, i) {
+        ctx.fillStyle = i === 0 ? '#ffd166' : '#7CE49B';
+        ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
+      });
+      if (over) {
+        ctx.fillStyle = 'rgba(0,0,0,.6)';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('Game over — ' + score, cv.width / 2, cv.height / 2 - 8);
+        ctx.font = '13px sans-serif';
+        ctx.fillText('Press “New game”', cv.width / 2, cv.height / 2 + 16);
+        ctx.textAlign = 'left';
+      }
+    }
+    function key(e) {
+      var win = wins.snake;
+      if (!win || win.minimized || activeWin !== win) return;
+      var k = e.key.toLowerCase(), d = null;
+      if (k === 'arrowup' || k === 'w') d = { x: 0, y: -1 };
+      else if (k === 'arrowdown' || k === 's') d = { x: 0, y: 1 };
+      else if (k === 'arrowleft' || k === 'a') d = { x: -1, y: 0 };
+      else if (k === 'arrowright' || k === 'd') d = { x: 1, y: 0 };
+      if (d) {
+        e.preventDefault();
+        if (!(d.x === -nextDir.x && d.y === -nextDir.y)) nextDir = d;
+        cv.focus();
+      }
+    }
+    document.addEventListener('keydown', key);
+    cv.addEventListener('pointerdown', function () { cv.focus(); });
+    body.querySelector('#snakeNew').addEventListener('click', reset);
+    w.cleanup = function () { clearInterval(timer); document.removeEventListener('keydown', key); };
+    reset();
+    setTimeout(function () { cv.focus(); }, 60);
+  }
+
+  /* ================= Game 2: Memory Match ================= */
+  function buildMemory(body) {
+    var symbols = ['🌞', '🌙', '⭐', '🍊', '🌺', '🦋', '🍉', '🔥'];
+    var deck, first, lock, moves, matched;
+
+    function newGame() {
+      deck = symbols.concat(symbols).map(function (s) { return { s: s, up: false, done: false }; });
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+      }
+      first = null; lock = false; moves = 0; matched = 0;
+      render();
+    }
+    function render() {
+      body.innerHTML =
+        '<div class="gameBar"><span>Moves: ' + moves + '</span><button id="memNew">New game</button></div>' +
+        '<div class="memGrid">' +
+        deck.map(function (c, i) {
+          var up = c.up || c.done;
+          return '<button class="memCard' + (up ? ' up' : '') + (c.done ? ' done' : '') + '" data-i="' + i + '">' + (up ? c.s : '?') + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div class="gameHint" id="memMsg">Find all 4 pairs.</div>';
+      body.querySelector('#memNew').addEventListener('click', newGame);
+      Array.prototype.forEach.call(body.querySelectorAll('.memCard'), function (el) {
+        el.addEventListener('click', function () { flip(+el.dataset.i); });
+      });
+    }
+    function flip(i) {
+      if (lock) return;
+      var c = deck[i];
+      if (c.up || c.done) return;
+      c.up = true;
+      if (first === null) { first = i; render(); return; }
+      moves++;
+      var a = deck[first], b = c;
+      if (a.s === b.s) {
+        a.done = b.done = true;
+        first = null; matched += 2;
+        render();
+        if (matched === deck.length) body.querySelector('#memMsg').textContent = '🎉 You win in ' + moves + ' moves!';
+        return;
+      }
+      lock = true;
+      render();
+      setTimeout(function () {
+        a.up = b.up = false;
+        first = null; lock = false;
+        render();
+      }, 750);
+    }
+    newGame();
+  }
+
+  /* ================= Game 3: Breakout ================= */
+  function buildBreakout(body, w) {
+    body.innerHTML =
+      '<div class="gameBar"><span id="bkScore">Score: 0</span><span id="bkLives">Lives: 3</span><button id="bkNew">New game</button></div>' +
+      '<canvas id="bkCv" width="320" height="240"></canvas>' +
+      '<div class="gameHint">Move the mouse over the board to steer the paddle. Click to launch the ball.</div>';
+    var cv = body.querySelector('#bkCv');
+    var ctx = cv.getContext('2d');
+    var scoreEl = body.querySelector('#bkScore');
+    var livesEl = body.querySelector('#bkLives');
+    var W = cv.width, H = cv.height;
+    var rows = 4, cols = 7, bw = W / cols, bh = 14, top = 24;
+    var colors = ['#ff5d5d', '#ffb35c', '#7CE49B', '#6ec6ff'];
+    var bricks, paddle, ball, score, lives, launched, over, won, raf;
+
+    function upd() {
+      scoreEl.textContent = 'Score: ' + score;
+      livesEl.textContent = 'Lives: ' + lives;
+    }
+    function reset() {
+      bricks = [];
+      for (var r = 0; r < rows; r++)
+        for (var c = 0; c < cols; c++)
+          bricks.push({ x: c * bw, y: top + r * (bh + 3), alive: true, color: colors[r] });
+      paddle = { w: 70, x: W / 2 - 35 };
+      ball = { x: W / 2, y: H - 30, vx: 2.2, vy: -2.6, r: 5 };
+      score = 0; lives = 3; launched = false; over = false; won = false;
+      upd();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(step);
+    }
+    function step() {
+      if (over || won) { draw(); return; }
+      if (launched) {
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -1; }
+        if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx *= -1; }
+        if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -1; }
+        if (Math.abs(ball.vx) < 0.8) ball.vx = ball.vx < 0 ? -0.8 : 0.8;
+        // paddle bounce
+        if (ball.vy > 0 && ball.y + ball.r >= H - 14 && ball.y + ball.r <= H - 2 &&
+            ball.x >= paddle.x - 4 && ball.x <= paddle.x + paddle.w + 4) {
+          ball.vy *= -1;
+          ball.vx += ((ball.x - (paddle.x + paddle.w / 2)) / paddle.w) * 3;
+          ball.vx = Math.max(-4, Math.min(4, ball.vx));
+        }
+        // brick bounce
+        for (var i = 0; i < bricks.length; i++) {
+          var b = bricks[i];
+          if (!b.alive) continue;
+          if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + bw &&
+              ball.y + ball.r > b.y && ball.y - ball.r < b.y + bh) {
+            b.alive = false; score += 10; upd();
+            var ox = Math.min(ball.x + ball.r - b.x, b.x + bw - (ball.x - ball.r));
+            var oy = Math.min(ball.y + ball.r - b.y, b.y + bh - (ball.y - ball.r));
+            if (ox < oy) ball.vx *= -1; else ball.vy *= -1;
+            break;
+          }
+        }
+        var allGone = bricks.every(function (b) { return !b.alive; });
+        if (allGone) won = true;
+        // ball fell
+        if (ball.y > H + 10) {
+          lives--; upd();
+          if (lives <= 0) over = true;
+          else { launched = false; ball.x = W / 2; ball.y = H - 30; ball.vx = 2.2; ball.vy = -2.6; }
+        }
+      }
+      draw();
+      if (!over && !won) raf = requestAnimationFrame(step);
+    }
+    function draw() {
+      ctx.fillStyle = '#160b28';
+      ctx.fillRect(0, 0, W, H);
+      bricks.forEach(function (b) {
+        if (b.alive) { ctx.fillStyle = b.color; ctx.fillRect(b.x + 1, b.y + 1, bw - 2, bh - 2); }
+      });
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(paddle.x, H - 14, paddle.w, 8);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, 7);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      if (!launched && !over && !won) {
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Click to launch', W / 2, H / 2);
+      }
+      if (over || won) {
+        ctx.fillStyle = 'rgba(0,0,0,.6)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText(won ? '🎉 You win! ' + score : 'Game over — ' + score, W / 2, H / 2);
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Press “New game”', W / 2, H / 2 + 20);
+      }
+      ctx.textAlign = 'left';
+    }
+    cv.addEventListener('pointermove', function (e) {
+      var r = cv.getBoundingClientRect();
+      paddle.x = Math.max(0, Math.min(W - paddle.w, e.clientX - r.left - paddle.w / 2));
+    });
+    cv.addEventListener('pointerdown', function () { launched = true; });
+    body.querySelector('#bkNew').addEventListener('click', reset);
+    w.cleanup = function () { cancelAnimationFrame(raf); };
+    reset();
+  }
+
+})();
+</script>
+</body>
+</html>

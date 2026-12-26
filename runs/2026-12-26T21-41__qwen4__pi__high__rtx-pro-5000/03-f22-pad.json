@@ -1,0 +1,249 @@
+{
+  "id": "03-f22-pad",
+  "title": "F-22 on the pad",
+  "prompt": "Build an F-22 on a landing pad in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild it from meshes only. No GLB, no OBJ, and no image textures. You choose how it looks. Include all of these:\n\n1. An F-22 parked on a concrete pad.\n2. The number 22, readable on the jet.\n3. The canopy is open, and it is transparent. A seat is visible through it.\n4. An internal weapons bay is open, with weapons visible inside it.\n5. Landing gear on the ground.\n6. An open service panel.\n7. One crew member at that panel.\n8. One crew member under a wing.\n9. One crew member on a ladder at the canopy.\n10. A tow tractor at the nose. The word TUG is readable on it.\n11. A cart the crew is moving.\n12. Those crew actions loop, and nobody passes through the jet.\n13. An orbit camera aimed at the jet.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nAn F-22 on a concrete pad. The number 22 is readable.\nThe canopy is open and transparent, with a seat visible.\nAn internal weapons bay is open, with weapons in it.\nAn open service panel, crew at the panel, under a wing, and on a ladder at the canopy.\nA tow tractor marked TUG at the nose, and a cart the crew moves.\nThe crew loops and does not pass through the jet. An orbit camera aims at the jet.\n",
+  "artifact": "work/03-f22-pad/index.html",
+  "output": "Done. `index.html` (19 KB, single file) is in `/data/work/high/03-f22-pad` — one CDN script tag (Three.js r128), all CSS in `<style>`, all JS in one inline `<script>`, syntax verified. Everything is built from meshes only (boxes, cylinders, spheres, extruded planforms) — no GLB/OBJ/image textures.\n\nWhat's in the scene:\n\n1. **F-22 on a concrete pad** — gray fuselage with tapered nose/tail, delta wings, canted twin fins, intakes, exhaust nozzles, on a 36×36 concrete pad with yellow markings and grass surround.\n2. **\"22\" readable on the jet** — white 7-segment-style digits built from box segments, on both fuselage sides.\n3. **Open transparent canopy** — half-sphere bubble with `transparent: true, opacity: 0.32`, hinged at the rear and rotated open; the green ejection seat (pan, backrest, headrest) is visible inside.\n4. **Open weapons bay** — dark belly cavity with two missiles (cylinder bodies, red cone tips, fins) and both bay doors swung open downward on their hinges.\n5. **Landing gear on the ground** — nose gear + two main gears with struts and wheels; wheel bottoms sit exactly at y=0.\n6. **Open service panel** — dark opening on the left aft fuselage with the door hinged and swung outward.\n7. **Crew at the panel** — orange-vest figure facing the fuselage, arms pumping as if working.\n8. **Crew under the wing** — blue-vest figure crouched under the right wing, arms reaching up, bobbing.\n9. **Crew on the ladder at the canopy** — red-vest figure climbing a leaning ladder up/down in a loop with pauses at top and bottom.\n10. **Tow tractor at the nose** — red tug with cab, windshield, wheels, tow bar to the nose gear, and \"TUG\" spelled in box-built letters on both sides.\n11. **Cart** — flatbed cart with wheels, handle, and crates, being pushed by a purple-vest crew member.\n12. **Looping actions, no clipping** — all four crew animations are periodic (sin/triangle-wave loops); positions are kept outside the jet's footprint (ladder crew stays at x ≤ −1.2 vs. fuselage side at −1.0, cart path at x=3.6 clears the tug and nose).\n13. **Orbit camera** — custom drag-to-orbit + scroll-to-zoom controls aimed at the jet, with a gentle auto-orbit when idle.\n\nOpen it directly in a browser (needs internet for the Three.js CDN).",
+  "reasoning": "I need to create a single self-contained HTML file using Three.js. Requirements:\n\n- F-22 on a concrete pad (mesh only)\n- Number \"22\" readable on the aircraft — use canvas texture? \"No image textures\" — hmm, \"no image textures\" probably means no external image files. Canvas-generated textures might be borderline. Safer approach: build \"22\" from geometry (boxes) — digits made of boxes. That's definitely mesh-only. Make digits from small boxes (7-segment style or block digits).\n- Open transparent canopy, seat visible through it\n- Open internal weapons bay with visible weapons\n- Landing gear on the ground\n- Open service panel\n- Crew member at the panel\n- Crew member under the wing\n- Crew member on the ladder at the canopy\n- Tow tractor at the nose, \"TUG\" readable — again geometry letters (boxes)\n- Cart being moved by crew\n- Crew actions loop, no one passes through the aircraft\n- Orbit camera targeting the aircraft\n\nUse Three.js CDN script tag. Use non-module build? Three.js r128 has a global THREE via cdnjs. Use https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js — reliable. OrbitControls: to avoid extra script tags, I can implement a simple manual orbit (drag to rotate, wheel to zoom). The requirement says \"orbit camera targeting the aircraft\" — manual orbit controls are fine and avoid a second CDN tag. Actually \"Three.js may be one CDN script tag\" — so only one script tag. Write my own orbit controls.\n\nLet me design the scene:\n\nGround: large concrete pad (gray plane with slightly darker border), maybe grass around it.\n\nF-22 shape (approximate):\n- Fuselage: elongated box/cylinder. Use a combination: main body box with tapered nose (cone or custom geometry). Simple approach: use several boxes and cylinders.\n- Wings: delta-shaped — use ExtrudeGeometry or custom BufferGeometry, or just rotated/sheared boxes. Simplest: THREE.Shape + ExtrudeGeometry for wing planform.\n- Tail: two canted vertical stabilizers (rotated boxes), horizontal stabilizers.\n- Canopy: transparent material (MeshPhysicalMaterial or MeshPhongMaterial with opacity), open — rotate around hinge at rear.\n- Seat: box inside cockpit.\n- Weapons bay: open doors on belly (two rotated boxes), missiles inside (cylinders with cone tips).\n- Landing gear: nose gear + 2 main gears, cylinders + wheels (torus or cylinder).\n- Service panel: open door on fuselage side (rotated box), hinge.\n- Crew: simple capsule/box figures — torso, head, arms, legs. Animate:\n  - Crew at panel: arm motion (wrenching).\n  - Crew under wing: crouching/moving.\n  - Crew on ladder at canopy: climbing up and down loop.\n  - Crew moving cart: pushing cart back and forth loop.\n- Tug: box body, cab, wheels, \"TUG\" letters made of boxes on the side.\n- Cart: flatbed with wheels, being pushed.\n\nDigits \"22\": build from boxes — 7-segment style. Make a function makeDigit(n) that returns a group of boxes forming segments. Place on fuselage side and maybe tail.\n\nLetters \"TUG\": also 7-segment style or block letters. T, U, G — build from boxes.\n\nAnimation loop: use clock, update crew positions/limbs.\n\nNo one passes through the aircraft: define paths that avoid the fuselage. Ladder crew climbs up and down the ladder (ladder leans against fuselage side near canopy). Cart crew pushes cart along a path away from the aircraft.\n\nLet me write the code.\n\nCoordinate system: y up. Aircraft faces +z (nose at +z). Pad centered at origin.\n\nFuselage: length ~16, along z from -8 (tail) to +8 (nose). Width ~2.\n\nBuild fuselage with custom geometry? Simpler: use a few scaled boxes/cylinders:\n- Main body: BoxGeometry(2, 1.2, 10) centered at z=0, y=1.5.\n- Nose: cone or tapered box — use CylinderGeometry with radiusTop small... actually a rotated cone: ConeGeometry pointing +z. Or use a scaled sphere. Let me use a custom approach: THREE.CylinderGeometry(0.15, 0.9, 4, 8) rotated to lie along z for the nose taper.\n- Tail end: similar taper.\n\nWings: ExtrudeGeometry from Shape: delta planform. Points: root at z=2 to z=-3, tip at z=-2.5, x=±4.5. Extrude thin (0.15). Position at y=1.4.\n\nActually simpler: use Shape in x-z plane... ExtrudeGeometry extrudes along z. Create shape in x,y then rotate. Let me define shape points (x, y) where y maps to z after rotation.\n\nHorizontal stabilizers: smaller similar shape.\n\nVertical stabilizers: canted boxes, rotated ~30° around z... canted outward. BoxGeometry(0.12, 2, 2.5) rotated.\n\nCanopy: transparent hemisphere-ish — use SphereGeometry scaled, or a \"bubble\" made from half of a scaled sphere. Open: rotate around hinge at rear of canopy. Canopy group positioned at rear hinge point, rotate -60° around x to open upward/backward.\n\nSeat: box + backrest inside cockpit.\n\nCockpit interior: dark box opening on top of fuselage.\n\nWeapons bay: on belly, two doors hinged at outer edges, rotated open downward. Inside: bay cavity (dark box) and 2 missiles (cylinder + cone) and maybe AMRAAM shapes.\n\nLanding gear:\n- Nose gear at z=5.5: strut cylinder from fuselage bottom to wheel.\n- Main gears at x=±1.5, z=-1.\nWheel: CylinderGeometry rotated, dark.\n\nGround contact: fuselage bottom at y ~0.9; gear length ~0.9.\n\nService panel: on left side of fuselage (x=-1), open door rotated outward.\n\nCrew figures: function makeCrew(color) returns group with body parts, with named parts for animation (arm pivot etc). Keep simple: torso box, head sphere, two arms (boxes with pivot at shoulder), two legs. Animate by rotating arms/legs with sin.\n\nPositions:\n- Crew A at service panel: standing at x=-2.2, z=1, facing fuselage, arm motion.\n- Crew B under wing: crouching under right wing, x=2.5, z=-1.5, slight bobbing.\n- Crew C on ladder: ladder leans against fuselage left side near canopy (z=3). Crew climbs up and down: position y oscillates along ladder, legs pump. Loop.\n- Crew D pushes cart: cart moves along a path, e.g., z from 8 to 12 at x=4, back and forth. Crew walks behind cart, legs animate.\n\nTug at nose: at z=9, facing aircraft, connected by tow bar. \"TUG\" letters on side.\n\nCart: flatbed 1.5x1, 4 wheels, handle. Crew pushes.\n\nLighting: hemisphere + directional with shadows. Shadows optional but nice; enable shadowMap.\n\nSky: scene.background color, maybe fog.\n\nCamera orbit: manual — spherical coords, drag to rotate, wheel to zoom, target (0,1.5,0). Auto-rotate slowly maybe? \"Orbit camera targeting the aircraft\" — manual orbit controls suffice; add gentle auto-rotate that pauses on interaction? Keep simple: drag + wheel, plus slow auto-rotate.\n\nDigits \"22\": 7-segment function. Segments a-g. Digit 2: segments a,b,g,e,d... standard: 2 = a,b,g,e,d. 7-seg layout:\n- a: top horizontal\n- b: top-right vertical\n- c: bottom-right vertical\n- d: bottom horizontal\n- e: bottom-left vertical\n- f: top-left vertical\n- g: middle horizontal\n\n2 = a, b, g, e, d.\n\nmakeSegmentDigit returns group of thin boxes. Place \"22\" on fuselage side (both sides) and maybe on tail. Size ~0.8.\n\nLetters TUG: block letters from boxes:\n- T: top horizontal bar + center vertical.\n- U: left vertical, right vertical, bottom horizontal.\n- G: top, left vertical, bottom, right vertical (bottom half), middle horizontal.\nMake a generic letter builder with box list.\n\nLet me write helper: function bar(w,h,d,x,y,z) returns mesh.\n\nNow let me write the whole file. Keep it organized but complete. Use r128 global THREE.\n\nShadows: directional light with shadow camera covering scene.\n\nLet me write the code carefully.\n\nKey dimensions:\n- Pad: 40x40 concrete, y=0.\n- Fuselage center y=1.6.\n\nFuselage parts:\n- Main: Box(2.0, 1.3, 9) at (0,1.6,-0.5) → z from -5 to 4.\n- Nose taper: Cylinder(rTop=0.12, rBottom=0.95, h=3.5, 4 segments?) rotated x by -90°... Cylinder axis is y; rotate x by 90° to align with z. Position z=4+1.75=5.75... let me set nose from z=4 to 7.5, center 5.75. Scale y to flatten: scale.y=0.75 after rotation? After rotation, cylinder's local y becomes world z; flatten vertically = scale world y. Use mesh.scale.set(1, 0.8, 1) — but after rotation, scale is applied in local space before rotation... Object scale is applied in local space then rotated. Local axes: cylinder radial x,z and height y. After rotateX(90°), local y → world -z? Let me just use a group: create cylinder, rotate geometry with geometry.rotateX(Math.PI/2), then mesh.scale works in world-ish. Simpler: geometry.rotateX so height is along z, then mesh.scale.y flattens vertically. Good.\n\nUse 8 radial segments, scale to make it diamond-ish? F-22 is diamond cross-section. Scale x by 1.2, y by 0.8.\n\n- Tail taper: similar smaller, z=-5 to -7.5.\n\nWings (extrude): shape points in (x, y) plane, extrude depth 0.18 along z, then rotateX(-90°) so extrusion is vertical (y) and shape's y becomes world z... rotateX(-PI/2): y→ -z? Let me think: rotateX(-90°) maps +y to +z? Rotation around x by angle θ: y' = y cosθ - z sinθ, z' = y sinθ + z cosθ. θ=-90°: cos=0, sin=-1. y' = z, z' = -y. So point (x, y, 0) → (x, 0, -y). Shape's y becomes world -z. Fine, define shape with y = -z desired.\n\nWing shape (right wing, x>0): root leading edge at (0.9, -2) [z=2], tip (4.6, -3.2)... let me define in shape coords (x, s) where world z = -s.\nPoints: (0.9, -1.5) → root LE at z=1.5; (4.8, -3.0) tip LE... hmm, let me just pick:\n- (0.9, -1.0) root LE (z=1.0)\n- (4.8, -3.4) tip LE (z=3.4)?? That's forward. F-22 wing: LE sweeps back, so tip LE is further back (more negative z... wait nose is +z, so back is -z). Tip LE z should be less than root LE z. World z = -s, so tip s > root s.\n\nShape points (x, s):\n- Root LE: (0.9, -1.2) → z=1.2\n- Tip LE: (4.6, -3.0) → z=3.0?? No: z=-s = 3.0 is forward. Wrong sign.\n\nLet me define world z directly: use shape (x, y) and after rotateX(-PI/2), world z = -y. So to get world z = -3 (back), need y=3. OK:\n- Root LE: (0.9, 1.2) → z=-1.2? Hmm, I want root LE at z=+1.5 (forward). Then y=-1.5.\n\nPoints:\n- (0.9, -1.5) root LE → z=1.5\n- (4.6, -3.5)?? tip LE should be at z=-0.5 → y=0.5. Wait, sweep: tip LE behind root LE: z_tip < z_root. z_tip=-0.5 → y=0.5. Hmm, but then tip is at z=-0.5, root at 1.5. OK.\n- Tip TE: (4.6, 1.5) → z=-1.5\n- Root TE: (0.9, 2.5) → z=-2.5\n\nSo shape: (0.9,-1.5), (4.6,0.5), (4.6,1.5), (0.9,2.5). Extrude 0.16. Left wing mirror with scale.x=-1.\n\nPosition wings at y=1.5.\n\nHorizontal stabilizers: similar smaller at z=-5.5..-7:\nShape: (0.8,-5.2)... let me just make separate shape in same coord scheme: root LE (0.7, 4.8)→z=-4.8? Hmm, let me just place stabilizers as separate meshes with their own shape coords:\n- (0.7, -4.6) root LE z=4.6? No — stabilizers are at tail, z around -5 to -7. Root LE z=-4.8 → y=4.8. Tip LE z=-6.0 → y=6.0, x=2.2. Tip TE z=-6.8 → y=6.8. Root TE z=-6.8 → y=6.8, x=0.7.\nPoints: (0.7,4.8), (2.2,6.0), (2.2,6.8), (0.7,6.8).\n\nVertical stabilizers: canted. Box(0.12, 2.2, 2.6) — but should be tapered; use extrude shape too, or just a box rotated. Canted outward ~35°. Position at x=±0.8, z=-6, y=2.6. Rotate around z axis by ∓35°... rotation around z tilts in x-y plane. For right stab (x>0), cant top outward: rotate around z by -35°? Rotation around z: x' = x cos - y sin... for a vertical fin, rotating around z by angle θ tilts top toward +x if θ negative? Point (0,1,0) rotated around z by θ: (−sinθ, cosθ, 0). For top to go +x, need −sinθ>0 → θ<0. So right fin rotation.z = -0.6, left +0.6. Also sweep: rotate around y slightly. Keep simple.\n\nCanopy: hinge at z=1.2 (rear of canopy), canopy extends z=1.2 to 3.4. Canopy group at (0, 2.25, 1.2). Canopy mesh: SphereGeometry(1, 16, 12, 0, Math.PI*2, 0, Math.PI/2) scaled (0.75, 0.55, 1.1), positioned at z offset +1.1 inside group so front is at z≈2.3... let me set: sphere half, scale z by 1.15, position z=1.05 in group → spans z=1.2-0.05.. hmm, sphere centered at group origin spans z ±1.15; position z=1.05 → world z 0.15..2.35 relative... group at z=1.2, so world z 1.35..3.55? Sphere center at group z=1.05 → world 2.25, spans 1.1..3.4. Good. Open: rotate group around x by -1.0 rad (top tips back). Rotation around x: positive rotation moves +z toward +y? Point (0,0,1) rotated around x by θ: (0, −sinθ... y' = y cosθ − z sinθ = −sinθ, z' = cosθ. For canopy front (z+) to go up (y+), need −sinθ>0 → θ<0. So rotation.x = -0.9 opens it. Hmm wait, that lifts the front up — canopy hinged at rear opens with front going up and back. Yes, rotation.x negative... let me double-check: rotation around x by θ maps (y,z) → (y cosθ − z sinθ, y sinθ + z cosθ). Point at front (0,0,1): → (−sinθ, cosθ). θ=−0.9: y=+0.78, z=0.62. Front goes up.\n\nBut hinge should be at rear (z=1.2 side) and canopy extends forward (+z). Group origin at hinge (0,2.2,1.2), canopy sphere center at local z=+1.0. Rotate group by rotation.x = -0.9 → canopy swings up. Good.\n\nCockpit opening: dark box on top of fuselage under canopy area: Box(1.2, 0.1, 2.2) at (0, 2.26, 2.3) dark. Seat: box at (0, 2.0, 2.0): seat pan + backrest, gray/green.\n\nFuselage top at y = 1.6+0.65=2.25. Canopy sits at ~2.25. OK.\n\nWeapons bay: belly at y≈0.95 (fuselage bottom 1.6-0.65=0.95). Bay at z=0.5..2.5? F-22 weapons bay is mid-fuselage. Bay cavity: dark box (1.0, 0.3, 2.0) at (0, 0.95, 0.8) — actually make it look recessed: dark box slightly below belly. Doors: two boxes (0.5, 0.06, 2.0) hinged at outer edges x=±0.5, rotated open downward ~70°. Door group at (±0.5, 0.95, 0.8), rotate around z: right door (x+) hinge at x=0.5, opens down-outward: rotation.z positive? Point (1,0,0) rotated around z by θ → (cosθ, sinθ). For door extending +x to go down (−y), need sinθ<0 → θ negative... right door extends from hinge in +x direction; to swing down, rotation.z = -1.2? Hmm: rotation around z by θ maps (x,y)→(x cosθ − y sinθ, x sinθ + y cosθ). Point (1,0): → (cosθ, sinθ). Down means y<0 → sinθ<0 → θ<0. So right door rotation.z=-1.2, left door (extends −x): point (−1,0)→(−cosθ, −sinθ); down needs −sinθ<0 → sinθ>0 → θ=+1.2.\n\nMissiles inside: cylinders along z, radius 0.09, length 1.6, with cone tips, at (±0.22, 0.85, 0.8). Visible from below/side since doors open. Bay interior dark.\n\nLanding gear:\n- Nose: strut cylinder r=0.07, from y=0.95 down to wheel center y=0.35. Wheel: cylinder r=0.35, h=0.2, rotated z 90° (axis along x). Position (0, 0.35, 5.0). Strut at (0, 0.65, 5.0) height 0.6.\n- Main: at (±1.4, ..., -1.5). Wheel r=0.4, y=0.4. Strut from 0.95 to 0.4.\nWheel bottom at y=0 → on ground.\n\nFuselage bottom 0.95, gear struts fill gap. Good.\n\nService panel: left side x=-1.0 (fuselage side at x=-1.0), at z=1.5, y=1.6. Panel door: box (0.06, 0.7, 0.9) hinged at top edge? Or side edge. Hinge at rear vertical edge: group at (-1.02, 1.6, 1.95), door extends −z... door opens outward (−x) and rotates around y. Door local: box centered at (0,0,-0.45) (extends −z from hinge). Rotate group around y by +1.9 rad to swing outward. Point (0,0,-1) rotated around y by θ: x' = x cosθ + z sinθ = −sinθ, z' = −x sinθ + z cosθ = −cosθ. For door to swing to −x (outward on left side), need x'<0 → −sinθ<0 → sinθ>0 → θ>0. rotation.y = 1.9. Good. Dark opening behind: dark box on fuselage side.\n\nCrew member: makeCrew returns {group, lArm, rArm, lLeg, rLeg, head}. Parts:\n- Torso: Box(0.36, 0.5, 0.22) at y=0.95 (orange vest).\n- Head: sphere r=0.14 at y=1.38, skin color; maybe helmet.\n- Arms: group at shoulder (±0.24, 1.15, 0), box(0.1,0.45,0.1) positioned at y=-0.22 inside group so pivot at shoulder.\n- Legs: group at hip (±0.1, 0.7, 0), box(0.12,0.7,0.12) at y=-0.35.\nTotal height ~1.5.\n\nAnimations:\n- Panel crew: standing at (-2.0, 0, 1.5), facing +x (toward fuselage): rotation.y = -PI/2? Facing +x means forward is +x; default forward is +z, so rotation.y = ... rotate +z to +x: rotation.y = PI/2? Point (0,0,1) rotated around y by θ → (sinθ, 0, cosθ). For +x: sinθ=1 → θ=PI/2. Yes rotation.y=PI/2... wait that gives (1,0,0)? sin(PI/2)=1 yes. Hmm, but actually rotation.y = -PI/2 gives (−1,0,0). Use PI/2. Arm motion: rotate arms with sin(t*4) around x, slight body bob.\n- Wing crew: crouching under right wing at (2.6, 0, -1.2): scale y by 0.75 or bend — just lower group y and animate arms reaching up. Bob up and down.\n- Ladder crew: ladder at left side near canopy: ladder from ground (-1.6, 0, 3.2) leaning to fuselage at (-1.0, 2.2, 3.0). Ladder: two rails + rungs, rotated. Crew climbs: parameterize s in [0,1] with triangle wave over time; position = lerp along ladder; legs pump with sin. Crew faces ladder (+... facing −x? standing on ladder facing fuselage: rotation.y = PI/2 facing +x). Position along ladder: base (-1.9,0,3.2), top (-1.05,2.1,3.05). Crew y = lerp, x,z lerp. Keep crew on outside of ladder (x slightly more negative). Loop with pause at top? Just triangle wave.\n- Cart crew: cart path along x=3.5, z from 6 to 10, back and forth. Cart: flatbed box (1.2,0.12,1.8) at y=0.45, 4 wheels, handle bar at front. Crew behind (further from aircraft) pushing, walking legs. Cart z = 8 + 2*sin(t*0.5)? Use smooth ping-pong: z = 8 + 2.2*Math.sin(t*0.45). Crew at z = cartZ + 1.4 (behind, away from jet which is at z<6... jet nose at z=7.5, tug at z~9.5). Hmm, tug at nose occupies z 8.5-11. Cart path at x=3.5 avoids tug (tug at x=0). Crew walks: legs swing with sin(t*6), position follows cart.\n\nTug: at (0, 0, 9.8), facing −z (toward jet). Body box (1.6, 0.5, 2.6) at y=0.55, cab box on top rear, 4 wheels, tow bar from tug to nose gear: thin box from z=8.5 to 5.2 at y=0.3. \"TUG\" letters on side of body: letters made of boxes, on both sides (x=±0.81), facing outward. Letter size ~0.35.\n\nLetter builder: function letterBoxes(ch) returns array of {w,h,x,y} bars in unit cell (width 0.6, height 1). Build with thin boxes of depth 0.04.\n\nT: top bar (0.6,0.14) at y=0.93; vertical (0.14,0.8) at x=0.3? Center: vertical bar at (0.3, 0.46) size (0.14, 0.8)... let me define cell width 0.6, height 1.0, bar thickness 0.14.\n- T: horizontal (0.6,0.14) at (0.3,0.93); vertical (0.14,0.86) at (0.3,0.43).\n- U: left vertical (0.14,0.86) at (0.07,0.43); right vertical at (0.53,0.43); bottom horizontal (0.6,0.14) at (0.3,0.07).\n- G: top (0.6,0.14) at (0.3,0.93); left vertical (0.14,0.86) at (0.07,0.43); bottom (0.6,0.14) at (0.3,0.07); right vertical bottom half (0.14,0.43) at (0.53,0.215); middle horizontal (0.33,0.14) at (0.365,0.43)... middle bar from x=0.27 to 0.6: width 0.33 center 0.435. OK.\n\nDigit 2 (7-seg), cell width 0.6 height 1.0, thickness 0.14:\n- a top: (0.6,0.14) at (0.3,0.93)\n- b top-right: (0.14,0.36) at (0.53,0.68)\n- g middle: (0.6,0.14) at (0.3,0.5)\n- e bottom-left: (0.14,0.36) at (0.07,0.32)\n- d bottom: (0.6,0.14) at (0.3,0.07)\n\nPlace \"22\" on fuselage side: two digits side by side, on left side (x=-1.01) facing −x, and right side. Rotate group so letters face outward: for left side, rotate y by -PI/2? Letter built in x-y plane facing +z. To face −x (left side outward), rotation.y = -PI/2? Facing +z rotated by θ around y → (sinθ,0,cosθ). For −x: sinθ=−1 → θ=−PI/2. Position at (-1.02, 1.7, -1.5) or so. Right side: rotation.y=PI/2, x=+1.02. Also on vertical stabilizer? Maybe just fuselage sides + nose. Keep fuselage sides.\n\nBut fuselage side is at x=±1.0 only for main box (z -5..4). Place digits at z=-1.\n\nAlso \"22\" on tail? Optional. Add on both sides of fuselage.\n\nMaterials: MeshStandardMaterial. Fuselage gray (#8a9099 or F-22 gray #757f8a). Darker gray for details. Canopy: MeshPhysicalMaterial({color:0x88ccee, transparent:true, opacity:0.35, metalness:0, roughness:0.1}) — r128 has MeshPhysicalMaterial. Or MeshPhongMaterial with shininess. Use MeshStandardMaterial transparent.\n\nGround: pad circle/box 36x36 concrete #9a9a9a, with yellow markings? Add painted lines: thin boxes on pad. Grass: larger plane #5a7d4a below.\n\nShadows: renderer.shadowMap.enabled = true; directional light castShadow, set shadow camera bounds ±20. Meshes castShadow/receiveShadow.\n\nCamera controls:\nlet theta=0.9, phi=1.1, radius=22, target=(0,1.5,0). Pointerdown/move/up on canvas, wheel to zoom clamp 8..40. Auto-rotate: theta += 0.0015 per frame when not dragging.\n\nAnimation details in tick:\n- t = clock.getElapsedTime()\n- Panel crew: arms rotation.x = sin(t*5)*0.5 - 0.3 etc; slight torso lean.\n- Wing crew: group.position.y = base + sin(t*2)*0.03; arms reaching up rotation.x = -2.2 + sin(t*3)*0.2.\n- Ladder crew: cycle = (t*0.25)%1; tri = cycle<0.5? cycle*2 : 2-cycle*2; smooth. s = tri. pos = lerp(base, top, s). Legs: rotation.x = sin(t*8)*0.5 * (moving?1:0.2). Arms hold rails: rotation.x = -0.6 fixed + slight.\n- Cart crew: cartZ = 8.5 + 2.0*sin(t*0.4); crew z = cartZ + 1.5; legs swing sin(t*5)*0.6; arms forward fixed rotation.x=-1.2 (pushing handle). Cart wheels rotate.\n\nEnsure no pass-through: crew positions all outside fuselage footprint (|x|>1.3 or z>7.6). Ladder crew x ≈ -1.9..-1.05 — top at x=-1.05 near fuselage side x=-1.0... ladder leans against fuselage; crew stands on ladder outside, x maybe -1.3. Fuselage side at x=-1.0, crew torso depth 0.22 → crew at x=-1.35 spans -1.46..-1.24, clear. Ladder top touches fuselage at x=-1.0. Crew x = lerp(-1.9, -1.35, s). OK.\n\nWing crew under wing at (2.6,0,-1.2): wing spans x 0.9..4.6 at z... wing at y=1.5, crew height 1.5*0.75 crouched ~1.1 — under wing fine, wing is above. Not passing through jet (fuselage at |x|<1). Good.\n\nCart at x=3.5, z 6.5..10.5: tug at x=0 z~9.8 spans x -0.8..0.8 — clear. Jet nose at z=7.5, x=0 — cart at x=3.5 clear.\n\nTow bar from tug front (z=8.5) to nose gear (z=5.3): box at (0,0.25,6.9) size (0.08,0.08,3.2).\n\nAdd some pad details: F-22 silhouette markings? Skip. Maybe yellow taxi lines.\n\nAlso add exhaust nozzles at tail: two cylinders at rear.\n\nLet me write the file now. Also handle resize.\n\nOne more: \"number 22 readable on the aircraft\" — 7-seg digits from boxes, fine.\n\nLet me write index.html.\n\nFor crew figure, define makeCrew(vestColor) returning group with userData parts.\n\nLadder: group at base, rotated to lean. Rails: two boxes (0.06, 3.4, 0.06) at x=±0.25 local, rungs every 0.4. Lean: rotate around... ladder in y-z? Ladder plane faces x (crew climbs in x direction? no—crew climbs up along ladder which leans in x). Ladder from ground point (-2.0,0,3.2) to top (-1.0,2.2,3.1). Direction mostly +y with some +x. Build ladder in local y (vertical), then rotate around z by angle: tilt top toward +x: rotation.z = -atan2(1.0, 2.2) ≈ -0.43. Position group at base (-2.0, 0, 3.15). Ladder length ~2.5.\n\nCrew on ladder: position along: base (-1.85, 0.1, 3.15), top (-1.15, 1.9, 3.15). Feet at that position.\n\nOK, writing.\n\nAlso seat visible through canopy: canopy transparent, seat inside. Canopy is open (rotated back) so cockpit visible anyway.\n\nLet me write the code.\n\nfunction box(w,h,d,color,x,y,z) helper returns mesh with shadows.\n\nDigits: makeText22() returns group of two digits.\n\nLet me write it all out.\n\nRenderer: antialias, setPixelRatio, setSize, shadowMap PCFSoft.\n\nScene background: 0x87b5d9 sky, fog.\n\nGround grass plane 200x200 at y=-0.01 color 0x6a8f5a. Pad: box 34x0.1x34 at y=-0.05? Pad top at y=0: box(34,0.2,34) center y=-0.1. receiveShadow.\n\nMarkings: thin yellow boxes on pad y=0.011.\n\nNow crew animation references: store in array with update functions.\n\nCode:\n\n```html\n<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>F-22 on the Pad</title>\n<style>\nhtml,body{margin:0;height:100%;overflow:hidden;background:#000}\ncanvas{display:block}\n#hud{position:fixed;left:12px;top:10px;color:#fff;font-family:sans-serif;font-size:13px;...}\n</style>\n</head>\n<body>\n<div id=\"hud\">Drag to orbit · scroll to zoom</div>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script>\n<script>\n...\n</script>\n</body>\n</html>\n```\n\nNow the JS. Let me write it fully.\n\nMaterials:\nconst matGray = new THREE.MeshStandardMaterial({color:0x7d8590, roughness:0.6, metalness:0.4});\nDarker: 0x5a6168. Dark interior 0x22262a.\n\nFuselage group.\n\nLet me write it all in one go, being careful with rotations.\n\nNose cylinder: CylinderGeometry(0.1, 0.95, 3.6, 8); geometry.rotateX(Math.PI/2) → axis along z? rotateX(PI/2): y→z? Point (0,1,0) → (0, cos90*1, sin90*1)=(0,0,1). Yes, height along +z. radiusTop is at +y originally → now +z (front). So radiusTop=0.1 is front tip. Good. mesh.scale.set(1.15, 0.8, 1) to flatten vertically and widen. Position (0,1.6,5.8): spans z 4.0..7.6.\n\nTail cylinder: CylinderGeometry(0.55, 0.95, 2.6, 8) rotateX(PI/2): top (small) at +z... I want small at rear (−z). rotateX(-PI/2): (0,1,0)→(0,0,−1). So radiusTop at −z. Use rotateX(-PI/2), radiusTop=0.5, radiusBottom=0.95, position (0,1.6,-6.2): spans z -4.9..-7.5. Scale (1.15,0.8,1).\n\nExhaust: two cylinders r=0.28 h=0.5 at (±0.45,1.6,-7.6) axis z, dark.\n\nMain body box(2.0,1.3,9.2) at (0,1.6,-0.4): z -5.0..4.2. Overlaps with nose/tail tapers fine.\n\nTop spine: maybe box(1.4,0.3,6) at (0,2.3,-1) for canopy blend. Canopy area: cockpit cutout — just place dark cockpit box on top.\n\nCockpit: dark box(1.3,0.15,2.4) at (0,2.28,2.2). Seat at (0,2.05,1.9): pan box(0.5,0.12,0.5) y=2.05? Seat: pan at y=2.15, backrest box(0.5,0.55,0.12) at z=1.65, y=2.4. Color 0x3a4a3a greenish gray. Headrest.\n\nCanopy hinge at z=1.0? Canopy should cover z 1.0..3.4. Hinge group at (0,2.25,1.0). Sphere half radius 1 scaled (0.72,0.5,1.2), local position (0,0,1.15) → world z 1.0..3.35 when closed... sphere center local z=1.15, spans ±1.2 → local -0.05..2.35 → world 0.95..3.35. Good. Open rotation.x = -1.05.\n\nWait — when open, canopy rotates around hinge at rear; front lifts up and back. rotation.x=-1.05: front point (0,0,2.35) → y = −sin(−1.05)*2.35 = +0.87*2.35≈2.04 up, z=cos*2.35≈1.17. Canopy sticks up and back over hinge. Looks open. Good.\n\nCanopy frame: add rim? Skip, maybe add thin box frame. Keep simple.\n\nWings extrude:\n```js\nfunction wingShape(pts){ const s=new THREE.Shape(); s.moveTo(pts[0][0],pts[0][1]); for(...) lineTo; s.closePath(); return s;}\nconst wingGeo = new THREE.ExtrudeGeometry(shape,{depth:0.16,bevelEnabled:false});\nwingGeo.rotateX(-Math.PI/2); // shape y → world -z? \n```\nCheck rotateX(-PI/2): (x,y,0) → y' = y cos(−90) − 0 = 0... point (x,y,z): y' = y cosθ − z sinθ, θ=−90: cos=0,sin=−1 → y' = z*1? y' = y*0 − z*(−1) = z. z' = y*(−1)*... z' = y sinθ + z cosθ = −y. So (x,y,0)→(x,0,−y). Shape y becomes world −z. Extrusion depth along +z local → world y' = z → extrusion becomes +y (up). Good: wing horizontal, thickness vertical.\n\nSo shape coord (x, s) → world (x, 0, −s). To get world z=1.5 (root LE forward), s=−1.5. Matches earlier plan:\nRight wing points: (0.9,−1.5), (4.6,0.5), (4.6,1.5), (0.9,2.5) → world z: 1.5, −0.5, −1.5, −2.5. Wing at y=1.45 (mesh position y). Left wing: clone mesh with scale.x=−1.\n\nStabilizers: points (0.7,4.8),(2.2,6.0),(2.2,6.8),(0.7,6.8) → world z −4.8,−6.0,−6.8,−6.8. y=1.7. Mirror.\n\nVertical stabilizers: use extrude shape in x-y? Fin: shape in (z,y) plane... simpler: BoxGeometry(0.12,2.0,2.4) with shear? Just box, rotate: position (±0.85, 2.9, -6.2), rotation.z = ∓0.55, rotation.y = ±0.35 (sweep). Box is symmetric so fine. Maybe taper with scale... keep box, acceptable. Actually let me make fin from extrude shape in local x-y (x=chord→z after rotation). Shape: (0,0),(2.4,0.6)... let me just do: shape points (0,0), (2.2,0), (1.4,1.9), (0.5,1.9) in (chord, height). Extrude 0.1, rotateY(PI/2)? Extrude along z (thickness), shape in x-y. Then rotateY(90°): x→−z? Point (1,0,0)→(cos90*1 + sin90*0, 0, −sin90*1+0)=(0,0,−1). So chord along −z (backward). Fine: fin chord extends −z. Position at (±0.8, 2.2, -5.2), rotation.z=∓0.55 cant, rotation.y slight.\n\nHmm, rotation order: default XYZ. rotation.z cant then... whatever, looks fine.\n\nLanding gear details:\nNose gear group at (0,0,5.0): strut cylinder(0.06,0.06,0.75) at y=0.62; wheel cylinder(0.32,0.32,0.18,20) rotateZ(PI/2) at y=0.32; hub smaller cylinder lighter. Wheel bottom 0.\nMain gear at (±1.35,0,-1.6): strut h=0.85 y=0.55... wheel r=0.38 y=0.38, strut from 0.95 to 0.38: cylinder h=0.6 center y=0.67. Wheel bottom 0.\n\nGear doors maybe skip.\n\nService panel: opening dark box(0.05,0.75,0.95) at (-1.01,1.55,1.4). Door group at (-1.03,1.55,1.875) hinge at rear edge (z=1.875), door box(0.05,0.75,0.9) local position (0,0,-0.45). rotation.y=2.0 opens outward.\n\nWait, hinge at z=1.875, door extends −z to 0.975. Opening at z 0.925..1.875 center 1.4. Good.\n\nCrew at panel: standing at (-2.1,0,1.4), facing +x: rotation.y=PI/2? Earlier: rotation.y=PI/2 maps +z→+x. Hmm check: rotation around y by θ: x' = x cosθ + z sinθ, z' = −x sinθ + z cosθ. Point (0,0,1): x'=sinθ, z'=cosθ. θ=PI/2 → (1,0,0). Yes faces +x.\n\nBut wait — service panel door opens outward at x≈-1.03−0.9... door rotated 2.0 rad around hinge: door tip local (0,0,-0.9) → x' = −sin(2.0)*(−0.9)?? x' = x cosθ + z sinθ = 0 + (−0.9)(0.909) = −0.818. So door tip at world x = −1.03−0.82 = −1.85, z = 1.875 + (−0.9)(cos2.0=−0.416)→ z' = −x sinθ + z cosθ = (−0.9)(−0.416)=0.374 → z=2.25. Door sticks out to x≈−1.85. Crew at x=−2.1 might collide with door (door at z~2.25, crew at z=1.4). Crew torso z spans 1.4±0.11... door at z 1.875..2.25 region. Crew at z=1.4 clear. OK, maybe move crew to z=1.2.\n\nWing crew at (2.7,0,-1.0) crouched under right wing. Wing at y≈1.45, thickness 0.16 → bottom 1.37. Crouched crew height ~1.05. Fine.\n\nLadder and crew as planned.\n\nCart crew path: x=3.6. Cart: group; bed box(1.1,0.1,1.7) y=0.5; wheels 4 cylinder r=0.18; handle: two vertical posts + crossbar at front (−z side? crew pushes from +z side moving... crew behind cart at larger z, pushing toward −z or +z depending on direction). Handle at z=+0.85 side (crew side). Crew at z = cartZ+1.35.\n\ncartZ(t) = 8.6 + 2.0*sin(t*0.45). Range 6.6..10.6. Tug at z 8.5..11.1 x −0.8..0.8 — cart at x=3.6 clear. Jet nose z=7.6 x=0 — clear.\n\nCrew walking: legs rotation.x = ±sin(t*6)*0.55, arms fixed forward rotation.x = −1.15 (holding handle). Body slight lean rotation.x=0.1? Lean toward cart: rotation.x positive leans +z... crew faces −z (toward cart/jet): rotation.y = PI. Facing −z. Lean forward = toward −z = rotation.x negative? Point (0,1,0) rotated around x by θ → (0,cosθ, sinθ). Lean toward −z: sinθ<0 → θ<0. rotation.x=−0.12.\n\nTug details: body box(1.5,0.45,2.4) at (0,0.55,9.9); cab box(1.2,0.55,0.9) at (0,1.05,10.6); wheels 4 at (±0.75,0.3, 9.1/10.7) r=0.3; tow bar box(0.07,0.07,3.4) at (0,0.28,7.3) spans z 5.6..9.0 — connects to nose gear area z=5.0... nose wheel at z=5.0; bar to z=5.6 close enough, maybe extend: length 3.8 center 7.15 spans 5.25..9.05. Fine.\n\nTUG letters on both sides of body: at x=±0.76, y=0.55, z=9.9, facing outward. Letter group built in x-y plane facing +z, total width ~3*0.6+gaps=2.0. Scale 0.5 → width 1.0, height 0.5. Left side (x=−0.76) facing −x: rotation.y=−PI/2. Right: +PI/2.\n\nWait, letters on side of body: body spans z 8.7..11.1, letters width 1.0 centered z=9.9 fine.\n\n\"22\" on fuselage: digit cell 0.6x1.0, two digits + gap 0.15 → width 1.35, scale 0.7 → ~0.95 wide, 0.7 tall. Place at (±1.02, 1.75, -1.2) facing outward. Fuselage side at x=±1.0 (main box width 2.0). z=-1.2 within -5..4.2. Good. Also add \"22\" on fin? Skip.\n\nAlso maybe add nose number... skip.\n\nLighting:\n- Hemisphere(0xbfd8ff, 0x5a6a50, 0.7)\n- Directional 0xffffff 0.9 at (12,18,8), castShadow, shadow.camera ±18, mapSize 2048.\n\nCamera: PerspectiveCamera(50, aspect, 0.1, 300). Initial spherical: radius 20, theta 0.7, phi 1.15 (from y axis). Target (0,1.6,0).\n\nControls: pointer events on renderer.domElement; track drag; wheel radius *= 1+deltaY*0.001 clamp 8..45. Auto-rotate when idle: theta += 0.0012.\n\nAnimation loop with clock; update crew updaters; render.\n\nCrew builder:\n\n```js\nfunction makeCrew(vest){\n  const g = new THREE.Group();\n  const skin = new THREE.MeshStandardMaterial({color:0xd9a066, roughness:0.8});\n  const dark = new THREE.MeshStandardMaterial({color:0x2f3640, roughness:0.9});\n  const vestM = new THREE.MeshStandardMaterial({color:vest, roughness:0.7});\n  // torso\n  const torso = mesh(new THREE.BoxGeometry(0.36,0.5,0.22), vestM, 0,0.95,0);\n  // head\n  const head = mesh(new THREE.SphereGeometry(0.13,12,10), skin, 0,1.36,0);\n  const helmet = mesh(new THREE.SphereGeometry(0.145,12,8,0,Math.PI*2,0,Math.PI/2), dark, 0,1.38,0);\n  // arms\n  function limb(w,h,d,mat){ const pivot=new THREE.Group(); const m=mesh(new THREE.BoxGeometry(w,h,d),mat,0,-h/2,0); pivot.add(m); return pivot;}\n  const lArm=limb(0.09,0.42,0.09,vestM); lArm.position.set(-0.23,1.17,0);\n  const rArm=limb(0.09,0.42,0.09,vestM); rArm.position.set(0.23,1.17,0);\n  const lLeg=limb(0.11,0.7,0.11,dark); lLeg.position.set(-0.1,0.7,0);\n  const rLeg=limb(0.11,0.7,0.11,dark); rLeg.position.set(0.1,0.7,0);\n  g.add(torso,head,helmet,lArm,rArm,lLeg,rLeg);\n  g.userData={lArm,rArm,lLeg,rLeg,torso,head};\n  return g;\n}\n```\n\nmesh helper sets castShadow.\n\nPanel crew update:\n```js\nu.lArm.rotation.x = -0.9 + Math.sin(t*5)*0.35;\nu.rArm.rotation.x = -0.9 + Math.sin(t*5+Math.PI)*0.35;\nu.torso.rotation.x = 0.15 + Math.sin(t*2.5)*0.05;\n```\nArms reach forward toward panel: rotation.x negative raises arms forward? Arm pivot at shoulder, limb hangs −y. rotation.x = −1.5 raises arm forward (+z? point (0,−1,0) rotated around x by θ: y'=−cosθ, z'=−sinθ. θ=−1.5: z'=−sin(−1.5)=+0.997 → arm points +z (forward). Yes negative rotation.x raises arm forward.\n\nWing crew: crouch: g.scale.y=0.8; position y=0; arms up: rotation.x = −2.6 + sin(t*3)*0.15 (reaching up toward wing underside). Bob: g.position.y = Math.abs(Math.sin(t*1.5))*0.03.\n\nLadder crew:\n```js\nconst cyc = (t*0.22)%1;\nlet s = cyc<0.45? cyc/0.45 : cyc<0.55? 1 : cyc<1? 1-(cyc-0.55)/0.45 : 0;\n```\nHmm, simpler: s = triangle wave with pauses. Let me do: phase = (t*0.18)%1; s = phase<0.4? phase/0.4 : phase<0.5?1 : phase<0.9? 1-(phase-0.5)/0.4 : 0.\nPosition: lerp base(-1.8,0.05,3.15) top(-1.2,1.75,3.15). Feet at position → group origin at feet (legs pivot at hip y=0.7, limb extends down to 0). Good, group origin = feet.\nLegs pump: moving = (phase<0.4||phase<0.9&&...) — just always animate legs with sin(t*7)*0.45*(s>0&&s<1?1:0.15). Arms: hold rails rotation.x=−0.5+sin(t*7)*0.2.\nFacing: crew faces +x (fuselage): rotation.y=PI/2. But climbing ladder facing fuselage — fine.\n\nWait, ladder at z=3.15 near canopy (canopy z 1..3.35, hinge z=1.0, open canopy sticks up/back). Ladder top at fuselage side z=3.15 — canopy area. Open canopy rotated back might overlap ladder top? Canopy when open: front at world z ≈ 1.0+1.17=2.17, y up to 2.25+2.04=4.3. Ladder top at (−1.0,2.2,3.15) — canopy at z 2.17 max... canopy sphere spans local z −0.05..2.35 rotated; after rotation, points spread. Canopy x half-width 0.72 — ladder at x=−1.0 outside canopy width. Fine.\n\nCart crew and cart as planned.\n\nAlso maybe add a second crew? Requirement: crew at panel, under wing, on ladder, moving cart = 4 crew. Good.\n\nPad markings: yellow line box(0.3,0.02,10) etc. Add circle? Keep a few lines.\n\nAlso add chocks? Skip.\n\nLet me write the final file. Also HUD text.\n\nDouble-check ExtrudeGeometry shape winding — either way fine.\n\nOne concern: THREE r128 ExtrudeGeometry exists. Yes.\n\nShadows on transparent canopy: castShadow false for canopy.\n\nLet me write it.\n\nAlso ensure \"no one passes through the aircraft\": ladder crew top x=−1.2, torso half-depth 0.11 → −1.31..−1.09; fuselage side −1.0. Clear by 0.09. OK.\n\nCart crew at x=3.6, cart width 1.1 → x 3.05..4.15. Clear.\n\nWing crew at x=2.7 under wing — wing is part of aircraft but crew is under it, not passing through. Fine.\n\nNow let me write the file.\n\nFor digits, function segDigit(): returns group with segments for \"2\". And makeNumber22(): two digits offset.\n\nLetter builder: function makeLetter(ch, mat): returns group of bars. Implement T, U, G with bar list.\n\nBars defined as [w,h,cx,cy] in cell 0.6x1.0, thickness handled by w/h.\n\nT: [[0.6,0.14,0.3,0.93],[0.14,0.86,0.3,0.43]]\nU: [[0.14,0.86,0.07,0.43],[0.14,0.86,0.53,0.43],[0.6,0.14,0.3,0.07]]\nG: [[0.6,0.14,0.3,0.93],[0.14,0.86,0.07,0.43],[0.6,0.14,0.3,0.07],[0.14,0.5,0.53,0.25],[0.34,0.14,0.43,0.43]]\nG right vertical bottom half: from y=0 to 0.5: center 0.25 height 0.5. Middle bar at y=0.43 from x=0.26 to 0.6: width 0.34 center 0.43. OK.\n\nDigit 2 segments: [[0.6,0.14,0.3,0.93],[0.14,0.4,0.53,0.66],[0.6,0.14,0.3,0.5],[0.14,0.4,0.07,0.34],[0.6,0.14,0.3,0.07]]\nb: top-right vertical from y=0.5 to 0.93: center 0.715 height 0.43 → use [0.14,0.43,0.53,0.715]. e: bottom-left from 0.07 to 0.5: center 0.285 height 0.43 → [0.14,0.43,0.07,0.285].\n\nLetter mesh depth 0.05, positioned slightly off surface.\n\nmakeText(str, mat, scale): group of letters spaced 0.75 apart, centered.\n\nNow let me write it all.\n\nAlso add small details: pitot tube, intake on fuselage sides? F-22 intakes are on sides. Add two intake boxes on sides: box(0.5,0.7,2.5) at (±1.15,1.5,1.5)? Might conflict with service panel at z 0.9..1.9 x=−1.0. Intakes at z 0.5..3.0... service panel at z~1.4 would be inside intake. Move service panel to z=-2.5 (rear side). Panel crew at (-2.1,0,-2.5). Ladder still at z=3.15 near canopy. Intakes: box(0.55,0.75,2.6) at (±1.2,1.45,1.8), dark opening face at front. Hmm, but wings root at x=0.9 z 1.5..−2.5 y=1.45 — intakes overlap wing root area; visually fine (intakes below/beside). Actually F-22 intakes are under wing root. OK.\n\nService panel at (-1.01,1.55,-2.5): opening box(0.05,0.7,0.9); door hinge at z=-2.05, extends −z. Crew at (-2.1,0,-2.5) facing +x. Door opens outward rotation.y=2.0: tip at x=−1.03−0.82=−1.85, z=−2.05+0.374=−1.68. Crew at z=−2.5 clear.\n\n\"22\" digits at z=-1.2 might conflict with intake (z 0.5..3.1)? No, -1.2 is clear. But wing root TE at z=-2.5 x=0.9 — digits at x=±1.02 y=1.75, wing at y=1.45 thickness 0.16 (1.37..1.53). Digits at y 1.75±0.35 → 1.4..2.1 slightly overlaps wing y range at x=1.02? Wing spans x 0.9..4.6 at y~1.45. Digit at x=1.02, y down to 1.4 — might intersect wing edge. Move digits up: y=1.9, scale 0.6 → height 0.6, spans 1.6..2.2. Fuselage top 2.25. OK. Or move digits to z=-3.5 (behind wing TE -2.5). Let me put at z=-3.6, y=1.7. Fuselage side there fine.\n\nAlso add \"22\" on fin? Skip.\n\nNose gear at z=5.0, nose taper spans 4.0..7.6 bottom y≈1.6−0.95*0.8=0.84 at rear... strut from 0.95 fine.\n\nTow bar connects tug to nose: fine.\n\nLet me write the file now. Also add subtle auto-rotate.\n\nRenderer outputEncoding default fine.\n\nLet me write it.\n\nEmpty folder. Write index.html.\n\nI passed the directory as the path. I'll write to /data/work/high/03-f22-pad/index.html.\n\nQuick sanity check: verify that the file exists, and if necessary, run a JS syntax check with node (extract the script). Let's extract the inline script and run `node --check`.\n\nDone. One file, one CDN script tag (three.min.js r128), one inline script. All requirements are covered. Let me summarize.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 109146,
+    "completion_tokens": 31979,
+    "total_tokens": 141125
+  },
+  "latency_ms": 57760,
+  "started_at": "2026-12-26T21:53:14Z",
+  "ended_at": "2026-12-26T21:54:12Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 553.65,
+  "decode_tokens_per_second": 580.03,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 35.043,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1691,
+        "completion_tokens": 14734,
+        "total_tokens": 16425,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14695
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1691,
+        "prompt_ms": 1152.6,
+        "prompt_per_token_ms": 0.682,
+        "prompt_per_second": 1467.1,
+        "predicted_n": 14734,
+        "predicted_ms": 33835.7,
+        "predicted_per_token_ms": 2.296,
+        "predicted_per_second": 435.5,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 5583,
+        "decode_window_tokens": 14734,
+        "draft_n": 14995,
+        "draft_n_accepted": 9152
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 11.418,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 16490,
+        "completion_tokens": 8212,
+        "total_tokens": 24702,
+        "prompt_tokens_details": {
+          "cached_tokens": 16424
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8
+        }
+      },
+      "timings": {
+        "cache_n": 16424,
+        "prompt_n": 66,
+        "prompt_ms": 61.5,
+        "prompt_per_token_ms": 0.932,
+        "prompt_per_second": 1073.2,
+        "predicted_n": 8212,
+        "predicted_ms": 11217.3,
+        "predicted_per_token_ms": 1.366,
+        "predicted_per_second": 732.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1578,
+        "decode_window_tokens": 8212,
+        "draft_n": 8517,
+        "draft_n_accepted": 6633
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 8.287,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 24736,
+        "completion_tokens": 8206,
+        "total_tokens": 32942,
+        "prompt_tokens_details": {
+          "cached_tokens": 24701
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 24701,
+        "prompt_n": 35,
+        "prompt_ms": 65.9,
+        "prompt_per_token_ms": 1.883,
+        "prompt_per_second": 531.1,
+        "predicted_n": 8206,
+        "predicted_ms": 8124.9,
+        "predicted_per_token_ms": 0.99,
+        "predicted_per_second": 1010.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1063,
+        "decode_window_tokens": 8206,
+        "draft_n": 7290,
+        "draft_n_accepted": 7142
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.588,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 32969,
+        "completion_tokens": 179,
+        "total_tokens": 33148,
+        "prompt_tokens_details": {
+          "cached_tokens": 32941
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 40
+        }
+      },
+      "timings": {
+        "cache_n": 32941,
+        "prompt_n": 28,
+        "prompt_ms": 50.3,
+        "prompt_per_token_ms": 1.796,
+        "prompt_per_second": 556.7,
+        "predicted_n": 179,
+        "predicted_ms": 437.3,
+        "predicted_per_token_ms": 2.443,
+        "predicted_per_second": 409.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 68,
+        "decode_window_tokens": 179,
+        "draft_n": 218,
+        "draft_n_accepted": 112
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.668,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 33260,
+        "completion_tokens": 648,
+        "total_tokens": 33908,
+        "prompt_tokens_details": {
+          "cached_tokens": 33147
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 32
+        }
+      },
+      "timings": {
+        "cache_n": 33147,
+        "prompt_n": 113,
+        "prompt_ms": 82.7,
+        "prompt_per_token_ms": 0.732,
+        "prompt_per_second": 1366.4,
+        "predicted_n": 648,
+        "predicted_ms": 1518.3,
+        "predicted_per_token_ms": 2.343,
+        "predicted_per_second": 426.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 237,
+        "decode_window_tokens": 648,
+        "draft_n": 677,
+        "draft_n_accepted": 412
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
