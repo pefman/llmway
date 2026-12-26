@@ -1,3 +1,5 @@
 .env
 *.key
 .DS_Store
+_site/
+

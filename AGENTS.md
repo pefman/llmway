@@ -225,7 +225,7 @@ If the DELETE fails, set `destroyed` to `false`, put the instance id in `meta.er
 
 ## Page
 
-After the archive is written, rebuild `site/runs.js` from every folder in `runs/`, newest first. Do not restyle `site/index.html` or `site/app.js`. The page frames each demo from `../runs/<run id>/<artifact>`. `artifact` stays a path like `work/01-os/index.html` inside the run folder.
+After the archive is written, rebuild `site/runs.js` from every folder in `runs/`, newest first. `python3 scripts/build-runs.py` does that. Do not restyle `site/index.html` or `site/app.js`. The page frames each demo from `../runs/<run id>/<artifact>`. `artifact` stays a path like `work/01-os/index.html` inside the run folder. Commit the run folder. A push to `main` publishes the page with GitHub Pages; the Pages workflow rebuilds `site/runs.js` from `runs/` again so the static site lists every saved run.
 
 ```javascript
 window.RUNS = [

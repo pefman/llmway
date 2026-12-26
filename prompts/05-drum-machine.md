@@ -1,4 +1,4 @@
-so---
+---
 id: 05-drum-machine
 title: Drum machine
 expects: |
