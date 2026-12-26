@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solara OS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; }
+  /* ---------- Boot ---------- */
+  #boot {
+    position: fixed; inset: 0; z-index: 1000;
+    background: linear-gradient(180deg, #1a1033 0%, #3b1d5e 55%, #7a2e5e 100%);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  }
+  #boot h1 { font-size: 52px; letter-spacing: 3px; font-weight: 300; }
+  #boot h1 b { font-weight: 800; color: #ffb347; }
+  #boot p { opacity: .85; letter-spacing: 2px; text-transform: uppercase; font-size: 13px; }
+  #boot-track { width: 320px; height: 10px; background: rgba(255,255,255,.18); border-radius: 6px; overflow: hidden; }
+  #boot-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ffb347, #ff6b6b, #ff9a9e); border-radius: 6px; transition: width .08s linear; }
+  #boot-percent { font-size: 18px; font-variant-numeric: tabular-nums; }
+  /* ---------- Desktop / sunset wallpaper ---------- */
+  #desktop {
+    position: fixed; inset: 0; display: none;
+    background: linear-gradient(to top, #ff512f 0%, #dd2476 22%, #ff7e5f 45%, #feb47b 68%, #ffd194 85%, #a18cd1 100%);
+    overflow: hidden;
+  }
+  .sun {
+    position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+    width: 170px; height: 170px; border-radius: 50%;
+    background: radial-gradient(circle, #fff7ae 0%, #ffd93d 45%, #ff9a3d 75%, rgba(255,122,61,0) 100%);
+    box-shadow: 0 0 90px 40px rgba(255, 190, 80, .55);
+  }
+  .cloud { position: absolute; background: rgba(255,255,255,.75); border-radius: 50px; filter: blur(1px); }
+  .cloud::before, .cloud::after { content:""; position:absolute; background:inherit; border-radius:50%; }
+  .cloud::before { width:55px; height:55px; top:-28px; left:22px; }
+  .cloud::after { width:38px; height:38px; top:-18px; left:70px; }
+  .c1 { width:130px; height:34px; top:12%; left:12%; animation: drift 40s linear infinite alternate; }
+  .c2 { width:100px; height:28px; top:22%; left:68%; animation: drift 55s linear infinite alternate; }
+  .c3 { width:150px; height:36px; top:6%; left:45%; opacity:.6; animation: drift 70s linear infinite alternate; }
+  @keyframes drift { from { transform: translateX(-30px);} to { transform: translateX(50px);} }
+  .mountains { position: absolute; left:0; right:0; bottom: 46px; height: 220px; pointer-events:none; }
+  .mountains svg { width:100%; height:100%; display:block; }
+  .os-name {
+    position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
+    color: #fff; text-align: center; text-shadow: 0 2px 14px rgba(0,0,0,.45); pointer-events: none; z-index: 1;
+  }
+  .os-name h1 { font-size: 44px; font-weight: 300; letter-spacing: 4px; }
+  .os-name h1 b { font-weight: 800; color: #ffe29a; }
+  .os-name p { letter-spacing: 5px; text-transform: uppercase; font-size: 12px; opacity: .9; }
+  /* Desktop icons */
+  #desktop-icons { position: absolute; top: 110px; left: 18px; display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+  .desktop-icon {
+    width: 84px; padding: 10px 4px 8px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35);
+    border-radius: 12px; color: #fff; text-align: center; cursor: pointer; backdrop-filter: blur(4px); font-size: 12px;
+  }
+  .desktop-icon:hover { background: rgba(255,255,255,.3); }
+  .desktop-icon .ico { font-size: 30px; display:block; margin-bottom: 5px; }
+  /* ---------- Windows ---------- */
+  .window {
+    position: absolute; background: #f4f6fb; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 14px 40px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.6);
+    display: flex; flex-direction: column; min-width: 280px; min-height: 160px;
+  }
+  .titlebar {
+    height: 38px; background: linear-gradient(90deg, #ff7e5f, #dd2476); color: #fff;
+    display: flex; align-items: center; padding: 0 8px 0 12px; cursor: move; user-select: none; touch-action: none; flex: 0 0 auto;
+  }
+  .titlebar .title { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-btn {
+    width: 28px; height: 26px; border: none; border-radius: 6px; background: rgba(255,255,255,.22); color: #fff;
+    font-size: 15px; cursor: pointer; margin-left: 5px; line-height: 1;
+  }
+  .win-btn:hover { background: rgba(255,255,255,.45); }
+  .win-btn.close:hover { background: #e81123; }
+  .window-body { padding: 12px; overflow: auto; flex: 1; }
+  /* ---------- Taskbar / Start ---------- */
+  #taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 900;
+    background: rgba(20, 12, 40, .82); backdrop-filter: blur(8px);
+    display: flex; align-items: center; padding: 0 10px; gap: 8px; border-top: 1px solid rgba(255,255,255,.25);
+  }
+  #start-btn {
+    background: linear-gradient(90deg, #ffb347, #ff6b6b); color: #fff; border: none; border-radius: 8px;
+    padding: 8px 16px; font-weight: 700; cursor: pointer; font-size: 14px;
+  }
+  #start-btn:hover { filter: brightness(1.1); }
+  #taskbar-apps { display: flex; gap: 6px; flex: 1; overflow-x: auto; }
+  .task-btn {
+    background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; white-space: nowrap; font-size: 13px;
+  }
+  .task-btn.active { background: rgba(255,255,255,.35); }
+  .task-btn.minimized { opacity: .55; font-style: italic; }
+  #clock { color: #fff; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  #start-menu {
+    position: fixed; left: 10px; bottom: 54px; z-index: 950; width: 240px;
+    background: rgba(255,255,255,.97); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.5);
+    padding: 10px; display: none;
+  }
+  #start-menu.open { display: block; }
+  #start-menu h3 { padding: 6px 8px 10px; color: #dd2476; }
+  .app-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 10px; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-size: 15px;
+  }
+  .app-btn:hover { background: #ffe8ec; }
+  .app-btn .ico { font-size: 20px; }
+  /* ---------- Notepad ---------- */
+  #notepad-area { width: 100%; height: 320px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font: 14px/1.5 monospace; resize: vertical; }
+  /* ---------- Calculator ---------- */
+  #calc-display { width: 100%; padding: 12px; font-size: 26px; text-align: right; border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .calc-btn { padding: 13px 0; font-size: 17px; border: 1px solid #d0d5e0; border-radius: 8px; background: #fff; cursor: pointer; }
+  .calc-btn:hover { background: #ffe8ec; }
+  .calc-btn.op { background: #ff7e5f; color: #fff; border-color: #ff7e5f; }
+  .calc-btn.clear { background: #e81123; color: #fff; border-color: #e81123; }
+  .calc-btn.equals { background: #dd2476; color: #fff; border-color: #dd2476; }
+  .graph-box { margin-top: 14px; border-top: 1px solid #ddd; padding-top: 10px; }
+  .graph-box h4 { margin-bottom: 6px; }
+  .graph-box input { padding: 7px; width: 170px; border: 1px solid #ccc; border-radius: 6px; }
+  .graph-box button { padding: 7px 12px; border: none; border-radius: 6px; background: #dd2476; color: #fff; cursor: pointer; }
+  #graph-canvas { display: block; margin-top: 8px; background: #fff; border: 1px solid #999; border-radius: 6px; }
+  /* ---------- Files ---------- */
+  .file-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e2e6ef; border-radius: 8px; margin-bottom: 8px; background: #fff; }
+  .file-row .f-ico { font-size: 24px; }
+  .file-row .f-name { flex: 1; font-weight: 600; }
+  .trash-btn { border: none; background: #fde8e8; color: #c0392b; border-radius: 7px; padding: 7px 10px; cursor: pointer; font-size: 13px; }
+  .trash-btn:hover { background: #f5b7b1; }
+  /* ---------- Games ---------- */
+  .game-controls { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .game-controls button { padding: 8px 14px; border: none; border-radius: 7px; background: #dd2476; color: #fff; cursor: pointer; font-weight: 600; }
+  .game-controls button.secondary { background: #eee; color: #333; }
+  #snake-canvas { display: block; background: #10231a; border: 2px solid #2ecc71; border-radius: 8px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; margin-top: 10px; justify-content: center; }
+  .dpad button { height: 38px; font-size: 16px; border: 1px solid #ccc; border-radius: 7px; background: #fff; cursor: pointer; }
+  .ttt-grid { display: grid; grid-template-columns: repeat(3, 84px); gap: 7px; justify-content: center; }
+  .ttt-cell { height: 84px; font-size: 38px; font-weight: 800; border: 2px solid #dd2476; border-radius: 10px; background: #fff; cursor: pointer; }
+  .ttt-cell:disabled { cursor: default; background: #ffe8ec; }
+  .memory-grid { display: grid; grid-template-columns: repeat(4, 62px); gap: 8px; justify-content: center; }
+  .mem-card { height: 62px; font-size: 28px; border: 2px solid #dd2476; border-radius: 10px; background: #fff; cursor: pointer; }
+  .mem-card.flipped { background: #ffe8ec; }
+  .mem-card.matched { background: #d5f5e3; border-color: #27ae60; cursor: default; }
+  .status { margin-top: 10px; font-weight: 600; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- BOOT -->
+<div id="boot" role="status" aria-label="Booting Solara OS">
+  <h1><b>Solara</b> OS</h1>
+  <p>Booting up</p>
+  <div id="boot-track"><div id="boot-bar"></div></div>
+  <div id="boot-percent">0%</div>
+</div>
+
+<!-- DESKTOP -->
+<div id="desktop">
+  <div class="sun"></div>
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <div class="mountains">
+    <svg viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,160 L180,60 L320,150 L520,30 L720,140 L900,55 L1080,150 L1200,90 L1200,220 L0,220 Z" fill="#5b2a6e" opacity="0.75"/>
+      <path d="M0,200 L220,110 L420,190 L640,100 L860,185 L1040,120 L1200,180 L1200,220 L0,220 Z" fill="#2e1445"/>
+    </svg>
+  </div>
+  <div class="os-name">
+    <h1><b>Solara</b> OS</h1>
+    <p>Welcome to the sunset desktop</p>
+  </div>
+  <div id="desktop-icons">
+    <div class="desktop-icon" data-app="notepad"><span class="ico">📝</span>Notepad</div>
+    <div class="desktop-icon" data-app="calculator"><span class="ico">🧮</span>Calculator</div>
+    <div class="desktop-icon" data-app="files"><span class="ico">📁</span>Files</div>
+    <div class="desktop-icon" data-app="snake"><span class="ico">🐍</span>Snake</div>
+    <div class="desktop-icon" data-app="tictactoe"><span class="ico">❌</span>Tic-Tac-Toe</div>
+    <div class="desktop-icon" data-app="memory"><span class="ico">🃏</span>Memory Match</div>
+  </div>
+</div>
+
+<!-- START MENU -->
+<div id="start-menu" role="menu" aria-label="Start menu">
+  <h3>Solara OS</h3>
+  <button class="app-btn" data-app="notepad"><span class="ico">📝</span>Notepad</button>
+  <button class="app-btn" data-app="calculator"><span class="ico">🧮</span>Calculator</button>
+  <button class="app-btn" data-app="files"><span class="ico">📁</span>Files</button>
+  <button class="app-btn" data-app="snake"><span class="ico">🐍</span>Snake</button>
+  <button class="app-btn" data-app="tictactoe"><span class="ico">❌</span>Tic-Tac-Toe</button>
+  <button class="app-btn" data-app="memory"><span class="ico">🃏</span>Memory Match</button>
+</div>
+
+<!-- TASKBAR -->
+<div id="taskbar" style="display:none">
+  <button id="start-btn" aria-haspopup="true" aria-expanded="false">☀ Start</button>
+  <div id="taskbar-apps"></div>
+  <div id="clock">--:--:--</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+  /* ---------- Clock (real time, updates every second) ---------- */
+  function updateClock(){
+    var d = new Date();
+    var p = function(n){ return String(n).padStart(2, "0"); };
+    $("#clock").textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  /* ---------- Boot ---------- */
+  var progress = 0;
+  var bootTimer = setInterval(function(){
+    progress += 2;
+    if (progress >= 100) {
+      progress = 100;
+      clearInterval(bootTimer);
+      $("#boot-bar").style.width = "100%";
+      $("#boot-percent").textContent = "100%";
+      setTimeout(function(){
+        $("#boot").style.display = "none";
+        $("#desktop").style.display = "block";
+        $("#taskbar").style.display = "flex";
+      }, 250);
+    } else {
+      $("#boot-bar").style.width = progress + "%";
+      $("#boot-percent").textContent = progress + "%";
+    }
+  }, 30);
+
+  /* ---------- Window manager ---------- */
+  var zTop = 10;
+  var openWindows = {}; // id -> {el, taskBtn, minimized}
+
+  function focusWindow(id){
+    var w = openWindows[id]; if (!w) return;
+    zTop++;
+    w.el.style.zIndex = zTop;
+    $$(".task-btn").forEach(function(b){ b.classList.toggle("active", b.dataset.win === id); });
+  }
+
+  function closeWindow(id){
+    var w = openWindows[id]; if (!w) return;
+    if (id === "notepad") saveNotepad();
+    w.el.remove();
+    if (w.taskBtn) w.taskBtn.remove();
+    delete openWindows[id];
+  }
+
+  function minimizeWindow(id){
+    var w = openWindows[id]; if (!w) return;
+    w.el.style.display = "none";
+    w.minimized = true;
+    if (w.taskBtn) { w.taskBtn.classList.add("minimized"); w.taskBtn.classList.remove("active"); }
+  }
+
+  function restoreWindow(id){
+    var w = openWindows[id]; if (!w) return;
+    w.el.style.display = "flex";
+    w.minimized = false;
+    if (w.taskBtn) w.taskBtn.classList.remove("minimized");
+    focusWindow(id);
+  }
+
+  function makeDraggable(winEl, titlebar){
+    titlebar.addEventListener("pointerdown", function(e){
+      if (e.target.closest(".win-btn")) return;
+      var id = winEl.dataset.winId;
+      focusWindow(id);
+      var rect = winEl.getBoundingClientRect();
+      var dx = e.clientX - rect.left, dy = e.clientY - rect.top;
+      titlebar.setPointerCapture(e.pointerId);
+      function onMove(ev){
+        var x = Math.max(-rect.width + 80, Math.min(window.innerWidth - 60, ev.clientX - dx));
+        var y = Math.max(0, Math.min(window.innerHeight - 50, ev.clientY - dy));
+        winEl.style.left = x + "px"; winEl.style.top = y + "px";
+      }
+      function onUp(){
+        titlebar.removeEventListener("pointermove", onMove);
+        titlebar.removeEventListener("pointerup", onUp);
+        titlebar.removeEventListener("pointercancel", onUp);
+      }
+      titlebar.addEventListener("pointermove", onMove);
+      titlebar.addEventListener("pointerup", onUp);
+      titlebar.addEventListener("pointercancel", onUp);
+    });
+  }
+
+  function createWindow(id, title, bodyHTML, width, height){
+    if (openWindows[id]) {
+      if (openWindows[id].minimized) restoreWindow(id); else focusWindow(id);
+      return openWindows[id].el;
+    }
+    var el = document.createElement("div");
+    el.className = "window";
+    el.dataset.winId = id;
+    el.style.width = (width || 420) + "px";
+    if (height) el.style.height = height + "px";
+    // cascade position
+    var n = Object.keys(openWindows).length;
+    el.style.left = Math.max(20, 90 + n * 36) + "px";
+    el.style.top = Math.max(20, 70 + n * 30) + "px";
+    el.innerHTML =
+      '<div class="titlebar"><span class="title">' + title + '</span>' +
+      '<button class="win-btn minimize" title="Minimize" aria-label="Minimize">_</button>' +
+      '<button class="win-btn close" title="Close" aria-label="Close">✕</button></div>' +
+      '<div class="window-body">' + bodyHTML + '</div>';
+    $("#desktop").appendChild(el);
+
+    var taskBtn = document.createElement("button");
+    taskBtn.className = "task-btn";
+    taskBtn.textContent = title;
+    taskBtn.dataset.win = id;
+    taskBtn.addEventListener("click", function(){
+      if (openWindows[id].minimized) restoreWindow(id);
+      else if (parseInt(el.style.zIndex, 10) === zTop) minimizeWindow(id);
+      else focusWindow(id);
+    });
+    $("#taskbar-apps").appendChild(taskBtn);
+
+    openWindows[id] = { el: el, taskBtn: taskBtn, minimized: false };
+    $(".minimize", el).addEventListener("click", function(){ minimizeWindow(id); });
+    $(".close", el).addEventListener("click", function(){ closeWindow(id); });
+    el.addEventListener("pointerdown", function(){ focusWindow(id); });
+    makeDraggable(el, $(".titlebar", el));
+    focusWindow(id);
+    return el;
+  }
+
+  /* ---------- Notepad (persisted) ---------- */
+  var notepadMemory = "";
+  try { notepadMemory = localStorage.getItem("solara-notepad") || ""; } catch(e) {}
+  function saveNotepad(){
+    var ta = $("#notepad-area");
+    if (ta) notepadMemory = ta.value;
+    try { localStorage.setItem("solara-notepad", notepadMemory); } catch(e) {}
+  }
+  function openNotepad(){
+    var el = createWindow("notepad", "Notepad",
+      '<textarea id="notepad-area" placeholder="Type here... your text is saved when you close this window."></textarea>', 460, 440);
+    var ta = $("#notepad-area", el);
+    if (document.activeElement !== ta) ta.value = notepadMemory;
+    ta.addEventListener("input", function(){ notepadMemory = ta.value; try { localStorage.setItem("solara-notepad", ta.value); } catch(e){} });
+    ta.addEventListener("blur", saveNotepad);
+  }
+
+  /* ---------- Calculator + graph ---------- */
+  function openCalculator(){
+    var html =
+      '<div id="calc-display">0</div>' +
+      '<div class="calc-grid">' +
+        '<button class="calc-btn" data-key="7">7</button><button class="calc-btn" data-key="8">8</button><button class="calc-btn" data-key="9">9</button><button class="calc-btn op" data-key="*" aria-label="multiply">×</button>' +
+        '<button class="calc-btn" data-key="4">4</button><button class="calc-btn" data-key="5">5</button><button class="calc-btn" data-key="6">6</button><button class="calc-btn op" data-key="/" aria-label="divide">÷</button>' +
+        '<button class="calc-btn" data-key="1">1</button><button class="calc-btn" data-key="2">2</button><button class="calc-btn" data-key="3">3</button><button class="calc-btn op" data-key="-" aria-label="subtract">−</button>' +
+        '<button class="calc-btn" data-key="0">0</button><button class="calc-btn" data-key=".">.</button><button class="calc-btn clear" data-key="C">C</button><button class="calc-btn op" data-key="+" aria-label="add">+</button>' +
+        '<button class="calc-btn equals" data-key="=" style="grid-column: span 4">=</button>' +
+      '</div>' +
+      '<div class="graph-box"><h4>Function Graph</h4>' +
+        '<input id="graph-input" value="x^2" aria-label="Function to graph">' +
+        '<button id="graph-plot">Plot</button>' +
+        '<canvas id="graph-canvas" width="360" height="220"></canvas>' +
+        '<p style="font-size:12px;margin-top:5px">Try: x^2, sin(x), cos(x), 2*x, x^3</p></div>';
+    var el = createWindow("calculator", "Calculator", html, 420, 560);
+    var display = $("#calc-display", el);
+    var current = "0", previous = null, operator = null, waiting = false;
+
+    function applyOp(a, b, op){
+      switch(op){
+        case "+": return a + b;
+        case "-": return a - b;
+        case "*": return a * b;
+        case "/": return b === 0 ? NaN : a / b;
+      }
+      return b;
+    }
+    function fmt(n){
+      if (isNaN(n)) return "Error";
+      if (!isFinite(n)) return "Error";
+      return String(Math.round(n * 1e10) / 1e10);
+    }
+    function press(key){
+      if (key === "C") { current = "0"; previous = null; operator = null; waiting = false; }
+      else if (key === "=") {
+        if (operator !== null && previous !== null) {
+          current = fmt(applyOp(previous, parseFloat(current), operator));
+          previous = null; operator = null; waiting = true;
+        }
+      } else if ("+-*/".indexOf(key) !== -1) {
+        var val = parseFloat(current);
+        if (previous !== null && operator !== null && !waiting) {
+          previous = applyOp(previous, val, operator);
+        } else { previous = val; }
+        operator = key; waiting = true;
+      } else if (key === ".") {
+        if (waiting) { current = "0."; waiting = false; }
+        else if (current.indexOf(".") === -1) current += ".";
+      } else { // digit
+        if (waiting) { current = key; waiting = false; }
+        else current = (current === "0") ? key : current + key;
+      }
+      display.textContent = current;
+    }
+    $$(".calc-btn", el).forEach(function(btn){
+      btn.addEventListener("click", function(){ press(btn.dataset.key); });
+    });
+
+    /* Graph */
+    function drawGraph(){
+      var canvas = $("#graph-canvas", el);
+      if (!canvas) return;
+      var ctx = canvas.getContext("2d");
+      var W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+      var xMin = -10, xMax = 10, yMin = -10, yMax = 10;
+      function X(x){ return (x - xMin) / (xMax - xMin) * W; }
+      function Y(y){ return H - (y - yMin) / (yMax - yMin) * H; }
+      // grid
+      ctx.strokeStyle = "#e8e8e8"; ctx.lineWidth = 1;
+      for (var gx = -10; gx <= 10; gx += 2) { ctx.beginPath(); ctx.moveTo(X(gx), 0); ctx.lineTo(X(gx), H); ctx.stroke(); }
+      for (var gy = -10; gy <= 10; gy += 2) { ctx.beginPath(); ctx.moveTo(0, Y(gy)); ctx.lineTo(W, Y(gy)); ctx.stroke(); }
+      // axes (visible, bold)
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke(); // x-axis
+      ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), H); ctx.stroke(); // y-axis
+      // arrowheads
+      ctx.fillStyle = "#111";
+      ctx.beginPath(); ctx.moveTo(W, Y(0)); ctx.lineTo(W - 10, Y(0) - 5); ctx.lineTo(W - 10, Y(0) + 5); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0) - 5, 10); ctx.lineTo(X(0) + 5, 10); ctx.fill();
+      // tick labels
+      ctx.fillStyle = "#111"; ctx.font = "11px sans-serif"; ctx.lineWidth = 1;
+      for (var tx = -10; tx <= 10; tx += 2) { if (tx !== 0) ctx.fillText(String(tx), X(tx) - 4, Y(0) + 14); }
+      for (var ty = -10; ty <= 10; ty += 2) { if (ty !== 0) ctx.fillText(String(ty), X(0) + 5, Y(ty) + 4); }
+      ctx.fillText("x", W - 12, Y(0) - 6);
+      ctx.fillText("y", X(0) + 8, 14);
+      ctx.fillText("0", X(0) - 12, Y(0) + 14);
+      // plot function
+      var expr = ($("#graph-input", el).value || "x^2").trim();
+      var js = expr.replace(/\^/g, "**").replace(/(\d)(x)/g, "$1*$2").replace(/(x)(\d)/g, "$1*$2")
+                   .replace(/(\d)(sin|cos|tan|sqrt|abs|log)/g, "$1*$2")
+                   .replace(/(x)(sin|cos|tan|sqrt|abs|log)/g, "$1*$2");
+      ctx.strokeStyle = "#dd2476"; ctx.lineWidth = 2.5; ctx.beginPath();
+      var first = true;
+      for (var px = 0; px <= W; px++) {
+        var xv = xMin + (px / W) * (xMax - xMin);
+        var yv;
+        try { yv = Function("x", "return (" + js + ")")(xv); } catch(e) { yv = NaN; }
+        if (typeof yv !== "number" || !isFinite(yv) || yv < yMin - 2 || yv > yMax + 2) { first = true; continue; }
+        if (first) { ctx.moveTo(px, Y(yv)); first = false; } else ctx.lineTo(px, Y(yv));
+      }
+      ctx.stroke();
+    }
+    $("#graph-plot", el).addEventListener("click", drawGraph);
+    $("#graph-input", el).addEventListener("keydown", function(e){ if (e.key === "Enter") drawGraph(); });
+    drawGraph();
+  }
+
+  /* ---------- Files ---------- */
+  var files = [
+    { name: "readme", icon: "📄", type: "text" },
+    { name: "photo", icon: "🖼️", type: "image" },
+    { name: "song", icon: "🎵", type: "audio" }
+  ];
+  function openFiles(){
+    var el = createWindow("files", "Files",
+      '<p style="margin-bottom:10px">Your files:</p><div id="file-list"></div>', 400, 320);
+    function render(){
+      var list = $("#file-list", el);
+      list.innerHTML = "";
+      if (!files.length) list.innerHTML = '<p>No files left.</p>';
+      files.forEach(function(f){
+        var row = document.createElement("div");
+        row.className = "file-row";
+        row.innerHTML = '<span class="f-ico">' + f.icon + '</span><span class="f-name">' + f.name + '</span>';
+        var trash = document.createElement("button");
+        trash.className = "trash-btn";
+        trash.textContent = "🗑 Trash";
+        trash.setAttribute("aria-label", "Trash " + f.name);
+        trash.title = "Move " + f.name + " to trash";
+        trash.addEventListener("click", function(){
+          files = files.filter(function(x){ return x.name !== f.name; });
+          render();
+        });
+        row.appendChild(trash);
+        list.appendChild(row);
+      });
+    }
+    render();
+  }
+
+  /* ---------- Game 1: Snake ---------- */
+  function openSnake(){
+    var el = createWindow("snake", "Snake",
+      '<div class="game-controls"><button id="snake-start">▶ Start</button><button id="snake-reset" class="secondary">Reset</button><span>Score: <b id="snake-score">0</b></span></div>' +
+      '<canvas id="snake-canvas" width="300" height="300" tabindex="0"></canvas>' +
+      '<div class="dpad"><span></span><button data-dir="up">▲</button><span></span><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div>' +
+      '<p class="status" id="snake-status">Press Start, then use arrow keys or the pad.</p>', 380, 560);
+    var canvas = $("#snake-canvas", el), ctx = canvas.getContext("2d");
+    var CELL = 20, snake, dir, nextDir, food, score, timer = null;
+    function reset(){
+      snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+      dir = {x: 1, y: 0}; nextDir = dir; score = 0;
+      $("#snake-score", el).textContent = "0";
+      placeFood(); draw();
+    }
+    function placeFood(){
+      food = { x: Math.floor(Math.random() * 15), y: Math.floor(Math.random() * 15) };
+    }
+    function draw(){
+      ctx.fillStyle = "#10231a"; ctx.fillRect(0, 0, 300, 300);
+      ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(food.x * CELL + 10, food.y * CELL + 10, 8, 0, Math.PI * 2); ctx.fill();
+      snake.forEach(function(s, i){
+        ctx.fillStyle = i === 0 ? "#2ecc71" : "#27ae60";
+        ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
+      });
+    }
+    function step(){
+      dir = nextDir;
+      var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      if (head.x < 0 || head.y < 0 || head.x >= 15 || head.y >= 15 || snake.some(function(s){ return s.x === head.x && s.y === head.y; })) {
+        stop(); $("#snake-status", el).textContent = "Game over! Score: " + score + " — press Start to play again.";
+        return;
+      }
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) { score++; $("#snake-score", el).textContent = String(score); placeFood(); }
+      else snake.pop();
+      draw();
+    }
+    function start(){
+      if (timer) return;
+      $("#snake-status", el).textContent = "Playing…";
+      timer = setInterval(step, 140);
+    }
+    function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+    function setDir(d){
+      if (d === "up" && dir.y !== 1) nextDir = {x: 0, y: -1};
+      if (d === "down" && dir.y !== -1) nextDir = {x: 0, y: 1};
+      if (d === "left" && dir.x !== 1) nextDir = {x: -1, y: 0};
+      if (d === "right" && dir.x !== -1) nextDir = {x: 1, y: 0};
+    }
+    $("#snake-start", el).addEventListener("click", function(){ reset(); start(); });
+    $("#snake-reset", el).addEventListener("click", function(){ stop(); reset(); $("#snake-status", el).textContent = "Press Start to play."; });
+    $$(".dpad button", el).forEach(function(b){ b.addEventListener("click", function(){ setDir(b.dataset.dir); }); });
+    document.addEventListener("keydown", function(e){
+      if (!openWindows.snake || openWindows.snake.minimized) return;
+      var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+      if (map[e.key]) { setDir(map[e.key]); e.preventDefault(); }
+    });
+    reset();
+  }
+
+  /* ---------- Game 2: Tic-Tac-Toe ---------- */
+  function openTicTacToe(){
+    var el = createWindow("tictactoe", "Tic-Tac-Toe",
+      '<p style="text-align:center;margin-bottom:10px">You are <b>X</b> — the computer is <b>O</b>.</p>' +
+      '<div class="ttt-grid"></div>' +
+      '<div class="game-controls" style="justify-content:center;margin-top:12px"><button id="ttt-reset">New Game</button></div>' +
+      '<p class="status" id="ttt-status">Your turn — pick a square.</p>', 380, 480);
+    var grid = $(".ttt-grid", el), status = $("#ttt-status", el);
+    var board, over;
+    function winner(b){
+      var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      for (var i = 0; i < lines.length; i++) {
+        var a = lines[i][0], c = lines[i][1], d = lines[i][2];
+        if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+      }
+      return b.every(Boolean) ? "draw" : null;
+    }
+    function render(){
+      grid.innerHTML = "";
+      board.forEach(function(v, i){
+        var btn = document.createElement("button");
+        btn.className = "ttt-cell"; btn.textContent = v || ""; btn.disabled = !!v || over;
+        btn.addEventListener("click", function(){ humanMove(i); });
+        grid.appendChild(btn);
+      });
+    }
+    function endCheck(){
+      var w = winner(board);
+      if (w === "X") { over = true; status.textContent = "🎉 You win!"; render(); return true; }
+      if (w === "O") { over = true; status.textContent = "🤖 Computer wins. Try again!"; render(); return true; }
+      if (w === "draw") { over = true; status.textContent = "It's a draw!"; render(); return true; }
+      return false;
+    }
+    function humanMove(i){
+      if (over || board[i]) return;
+      board[i] = "X";
+      if (endCheck()) return;
+      status.textContent = "Computer is thinking…";
+      setTimeout(function(){
+        var empty = board.map(function(v, idx){ return v ? -1 : idx; }).filter(function(x){ return x >= 0; });
+        if (empty.length) board[empty[Math.floor(Math.random() * empty.length)]] = "O";
+        if (!endCheck()) status.textContent = "Your turn — pick a square.";
+        render();
+      }, 350);
+    }
+    function newGame(){ board = Array(9).fill(""); over = false; status.textContent = "Your turn — pick a square."; render(); }
+    $("#ttt-reset", el).addEventListener("click", newGame);
+    newGame();
+  }
+
+  /* ---------- Game 3: Memory Match ---------- */
+  function openMemory(){
+    var el = createWindow("memory", "Memory Match",
+      '<div class="game-controls"><button id="mem-reset">🔀 Shuffle / New Game</button><span>Moves: <b id="mem-moves">0</b> &nbsp; Pairs: <b id="mem-pairs">0</b>/6</span></div>' +
+      '<div class="memory-grid"></div>' +
+      '<p class="status" id="mem-status">Flip two cards to find a matching pair.</p>', 380, 480);
+    var grid = $(".memory-grid", el), moves = 0, pairs = 0, first = null, lock = false;
+    function newGame(){
+      var icons = ["🍎", "🚀", "🐱", "🌟", "🎸", "🍕"];
+      var deck = icons.concat(icons).sort(function(){ return Math.random() - 0.5; });
+      moves = 0; pairs = 0; first = null; lock = false;
+      $("#mem-moves", el).textContent = "0"; $("#mem-pairs", el).textContent = "0";
+      $("#mem-status", el).textContent = "Flip two cards to find a matching pair.";
+      grid.innerHTML = "";
+      deck.forEach(function(icon){
+        var btn = document.createElement("button");
+        btn.className = "mem-card"; btn.textContent = "?"; btn.dataset.icon = icon;
+        btn.addEventListener("click", function(){ flip(btn); });
+        grid.appendChild(btn);
+      });
+    }
+    function flip(card){
+      if (lock || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+      card.classList.add("flipped"); card.textContent = card.dataset.icon;
+      if (!first) { first = card; return; }
+      moves++; $("#mem-moves", el).textContent = String(moves);
+      if (first.dataset.icon === card.dataset.icon) {
+        first.classList.add("matched"); card.classList.add("matched");
+        pairs++; $("#mem-pairs", el).textContent = String(pairs);
+        first = null;
+        if (pairs === 6) $("#mem-status", el).textContent = "🎉 You matched all pairs in " + moves + " moves!";
+      } else {
+        lock = true;
+        var a = first, b = card; first = null;
+        setTimeout(function(){
+          a.classList.remove("flipped"); b.classList.remove("flipped");
+          a.textContent = "?"; b.textContent = "?"; lock = false;
+        }, 800);
+      }
+    }
+    $("#mem-reset", el).addEventListener("click", newGame);
+    newGame();
+  }
+
+  /* ---------- App launching ---------- */
+  var launchers = {
+    notepad: openNotepad,
+    calculator: openCalculator,
+    files: openFiles,
+    snake: openSnake,
+    tictactoe: openTicTacToe,
+    memory: openMemory
+  };
+  function launch(app){
+    if (openWindows[app]) {
+      if (openWindows[app].minimized) restoreWindow(app); else focusWindow(app);
+    } else if (launchers[app]) {
+      launchers[app]();
+    }
+    closeStartMenu();
+  }
+  $$("[data-app]").forEach(function(node){
+    node.addEventListener("click", function(){ launch(node.dataset.app); });
+  });
+
+  /* ---------- Start menu ---------- */
+  var startMenu = $("#start-menu"), startBtn = $("#start-btn");
+  function closeStartMenu(){
+    startMenu.classList.remove("open");
+    startBtn.setAttribute("aria-expanded", "false");
+  }
+  startBtn.addEventListener("click", function(e){
+    e.stopPropagation();
+    var open = startMenu.classList.toggle("open");
+    startBtn.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", function(e){
+    if (!startMenu.contains(e.target) && e.target !== startBtn) closeStartMenu();
+  });
+})();
+</script>
+</body>
+</html>

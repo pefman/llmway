@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solstice OS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,Segoe UI,Arial,sans-serif}
+body{overflow:hidden;background:#1a0f2e;color:#fff;height:100vh}
+/* Boot */
+#boot{position:fixed;inset:0;background:#0b0618;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:9999;transition:opacity .5s}
+#boot h1{font-size:52px;letter-spacing:4px;background:linear-gradient(90deg,#ff9a3d,#ff5e7a,#c86bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#boot p{opacity:.8;letter-spacing:3px}
+.barWrap{width:min(420px,80vw);height:14px;border:1px solid #ff9a3d;border-radius:20px;overflow:hidden;background:#221244}
+#bootBar{height:100%;width:0%;background:linear-gradient(90deg,#ff9a3d,#ff5e7a,#c86bff);transition:width .15s}
+#bootPct{font-size:14px}
+/* Desktop / sunset wallpaper */
+#desktop{display:none;height:100vh;position:relative;overflow:hidden;
+ background:linear-gradient(180deg,#2b1055 0%,#7597de 22%,#ff9a8b 45%,#ff6a5e 58%,#ff9a3d 72%,#ffd166 85%,#ff8c42 100%)}
+.sun{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:180px;height:180px;border-radius:50%;
+ background:radial-gradient(circle,#fff7ae 0%,#ffd166 35%,#ff9a3d 70%,rgba(255,120,60,0) 72%);box-shadow:0 0 90px 40px rgba(255,180,80,.55);z-index:1}
+.cloud{position:absolute;background:rgba(255,255,255,.75);border-radius:50px;filter:blur(2px);z-index:2;animation:drift 40s linear infinite}
+.cloud:before,.cloud:after{content:"";position:absolute;background:inherit;border-radius:50%}
+.cloud:before{width:55px;height:55px;top:-25px;left:20px}.cloud:after{width:40px;height:40px;top:-15px;right:20px}
+@keyframes drift{from{transform:translateX(-20vw)}to{transform:translateX(120vw)}}
+.mountains{position:absolute;left:0;right:0;bottom:0;height:38%;z-index:3;pointer-events:none}
+.mountains svg{width:100%;height:100%;display:block}
+#osName{position:absolute;top:28px;left:32px;z-index:5;font-size:42px;font-weight:800;letter-spacing:2px;text-shadow:0 3px 18px rgba(0,0,0,.5)}
+#osName small{display:block;font-size:14px;font-weight:400;letter-spacing:5px;opacity:.9}
+#clockBox{position:absolute;top:24px;right:28px;z-index:5;text-align:right;background:rgba(0,0,0,.35);padding:12px 18px;border-radius:14px;backdrop-filter:blur(6px)}
+#clock{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+#date{font-size:13px;opacity:.9}
+.desktopIcons{position:absolute;left:28px;top:130px;z-index:5;display:flex;flex-direction:column;gap:18px}
+.dicon{width:84px;text-align:center;cursor:pointer;color:#fff;text-shadow:0 2px 6px #000;font-size:13px}
+.dicon span{font-size:38px;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.dicon:hover{background:rgba(255,255,255,.2);border-radius:10px}
+/* Taskbar */
+#taskbar{position:absolute;left:0;right:0;bottom:0;height:56px;background:rgba(15,8,35,.88);backdrop-filter:blur(10px);display:flex;align-items:center;gap:8px;padding:0 12px;z-index:1000;border-top:1px solid rgba(255,255,255,.25)}
+#startBtn{background:linear-gradient(135deg,#ff9a3d,#ff5e7a);border:0;color:#fff;padding:10px 18px;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px}
+.taskBtn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;padding:8px 14px;border-radius:9px;cursor:pointer;display:none}
+.taskBtn.active{background:#ff5e7a}
+#taskClock{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+/* Start menu */
+#startMenu{position:absolute;left:12px;bottom:64px;width:300px;background:rgba(20,12,45,.96);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;z-index:1001;display:none;box-shadow:0 15px 40px rgba(0,0,0,.5)}
+#startMenu h3{margin-bottom:10px;color:#ffd166}
+#startMenu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:11px 10px;border-radius:9px;cursor:pointer;font-size:15px}
+#startMenu button:hover{background:#ff5e7a}
+#startMenu hr{border:0;border-top:1px solid rgba(255,255,255,.2);margin:8px 0}
+/* Windows */
+.window{position:absolute;min-width:320px;min-height:220px;background:#fff;color:#222;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;z-index:10;overflow:hidden}
+.titlebar{background:linear-gradient(90deg,#ff7a3d,#ff5e7a,#9b5cff);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px;cursor:grab;user-select:none;flex:0 0 auto}
+.titlebar:active{cursor:grabbing}
+.titlebar .t{flex:1;font-weight:700}
+.winBtn{width:28px;height:28px;border-radius:7px;border:0;cursor:pointer;font-weight:700}
+.winBtn.min{background:#ffd166}.winBtn.max{background:#7ee081}.winBtn.close{background:#ff5e5e;color:#fff}
+.body{padding:12px;flex:1;overflow:auto;background:#f7f5ff}
+.body textarea{width:100%;height:100%;min-height:260px;border:1px solid #ccc;border-radius:8px;padding:10px;font-size:15px;resize:vertical}
+button{cursor:pointer}
+/* Calculator */
+#calcDisplay{width:100%;font-size:30px;padding:12px;text-align:right;border:2px solid #ddd;border-radius:10px;margin-bottom:10px;background:#fff}
+.calcGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calcGrid button{padding:14px;font-size:18px;border:1px solid #ddd;border-radius:9px;background:#fff}
+.calcGrid button.op{background:#ffe1d6}.calcGrid button.eq{background:#ff5e7a;color:#fff;grid-row:span 2}
+#graphInput{width:100%;padding:9px;margin:12px 0 8px;border:1px solid #ccc;border-radius:8px}
+#graphCanvas{width:100%;height:220px;background:#fff;border:1px solid #ccc;border-radius:8px}
+/* Files */
+.fileRow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e2ddff;padding:11px;border-radius:10px;margin-bottom:8px}
+.fileRow .ic{font-size:26px}.fileRow b{flex:1}
+.trashBtn{background:#ff5e5e;color:#fff;border:0;padding:7px 11px;border-radius:8px}
+#filePreview{background:#fff;border:1px dashed #bbb;border-radius:10px;padding:12px;min-height:70px;margin-top:10px;white-space:pre-wrap}
+/* Games */
+.snakeCanvas{background:#111;border-radius:8px;display:block}
+.gameBtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.memGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.memCard{aspect-ratio:1;font-size:28px;border:0;border-radius:10px;background:#9b5cff;color:#fff;cursor:pointer}
+.memCard.flipped{background:#ffd166;color:#222}
+.tttGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px}
+.tttGrid button{aspect-ratio:1;font-size:36px;border:2px solid #9b5cff;border-radius:10px;background:#fff}
+</style></head>
+<body>
+
+<div id="boot"><h1>SOLSTICE</h1><p>SOLSTICE OS</p><div class="barWrap"><div id="bootBar"></div></div><div id="bootPct">0%</div></div>
+
+<div id="desktop">
+  <div class="sun"></div>
+  <div class="cloud" style="top:12%;width:130px;height:34px"></div>
+  <div class="cloud" style="top:22%;width:100px;height:28px;animation-delay:-18s"></div>
+  <div class="cloud" style="top:8%;width:160px;height:36px;animation-delay:-30s"></div>
+  <div class="mountains"><svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+    <polygon points="0,300 0,180 180,60 340,190 520,40 700,200 880,80 1050,190 1200,120 1200,300" fill="#4a2a6b" opacity=".85"/>
+    <polygon points="0,300 0,240 220,130 420,250 640,140 860,260 1080,150 1200,230 1200,300" fill="#2b1548"/>
+    <rect y="285" width="1200" height="15" fill="#1a0b30"/>
+  </svg></div>
+
+  <div id="osName">Solstice OS<small>DESKTOP &nbsp;•&nbsp; SUNSET EDITION</small></div>
+  <div id="clockBox"><div id="clock">--:--:--</div><div id="date"></div></div>
+
+  <div class="desktopIcons">
+    <div class="dicon" data-app="notepad"><span>📝</span>Notepad</div>
+    <div class="dicon" data-app="calculator"><span>🧮</span>Calculator</div>
+    <div class="dicon" data-app="files"><span>📁</span>Files</div>
+    <div class="dicon" data-app="snake"><span>🐍</span>Snake</div>
+    <div class="dicon" data-app="memory"><span>🃏</span>Memory</div>
+    <div class="dicon" data-app="ttt"><span>❌</span>Tic-Tac-Toe</div>
+  </div>
+
+  <div id="startMenu">
+    <h3>Solstice OS</h3>
+    <button data-app="notepad">📝 Notepad</button>
+    <button data-app="calculator">🧮 Calculator</button>
+    <button data-app="files">📁 Files</button>
+    <hr><h3>Games</h3>
+    <button data-app="snake">🐍 Snake</button>
+    <button data-app="memory">🃏 Memory Match</button>
+    <button data-app="ttt">❌ Tic-Tac-Toe</button>
+  </div>
+
+  <div id="taskbar">
+    <button id="startBtn">☀️ Start</button>
+    <span id="tasks"></span>
+    <span id="taskClock"></span>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let zTop=10, windows={};
+
+/* Boot */
+let pct=0; const bi=setInterval(()=>{pct+=Math.random()*14+6; if(pct>=100){pct=100;clearInterval(bi);
+  setTimeout(()=>{$('#boot').style.opacity=0; setTimeout(()=>{$('#boot').remove(); $('#desktop').style.display='block';},500);},250);}
+  $('#bootBar').style.width=pct+'%'; $('#bootPct').textContent=Math.floor(pct)+'%';},140);
+
+/* Clock */
+function tick(){const d=new Date(); const t=d.toLocaleTimeString(); $('#clock').textContent=t; $('#taskClock').textContent=t;
+  $('#date').textContent=d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});}
+setInterval(tick,1000); tick();
+
+/* Window manager */
+function createWindow(id,title,icon,html,w=420,h=380){
+  if(windows[id]){restore(id); return;}
+  const el=document.createElement('div'); el.className='window'; el.id='win-'+id;
+  el.style.width=w+'px'; el.style.height=h+'px';
+  el.style.left=(80+Object.keys(windows).length*36)+'px'; el.style.top=(70+Object.keys(windows).length*30)+'px';
+  el.innerHTML=`<div class="titlebar"><span>${icon}</span><span class="t">${title}</span>
+    <button class="winBtn min" title="Minimize">−</button><button class="winBtn max" title="Maximize">▢</button><button class="winBtn close" title="Close">✕</button></div>
+    <div class="body">${html}</div>`;
+  $('#desktop').appendChild(el); windows[id]={el,minimized:false,prev:null};
+  el.querySelector('.close').onclick=()=>closeWin(id);
+  el.querySelector('.min').onclick=()=>minimize(id);
+  el.querySelector('.max').onclick=()=>{ if(el.dataset.max){el.style.left=el.dataset.x;el.style.top=el.dataset.y;el.style.width=el.dataset.w;el.style.height=el.dataset.h;delete el.dataset.max;}
+    else{el.dataset.x=el.style.left;el.dataset.y=el.style.top;el.dataset.w=el.style.width;el.dataset.h=el.style.height;el.style.left='0';el.style.top='0';el.style.width='100%';el.style.height='calc(100% - 56px)';el.dataset.max=1;} };
+  el.addEventListener('mousedown',()=>{el.style.zIndex=++zTop;});
+  // drag by title bar
+  const bar=el.querySelector('.titlebar');
+  bar.addEventListener('mousedown',e=>{ if(e.target.closest('.winBtn'))return;
+    const r=el.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
+    const move=ev=>{el.style.left=Math.max(0,Math.min(innerWidth-80,ev.clientX-dx))+'px'; el.style.top=Math.max(0,Math.min(innerHeight-110,ev.clientY-dy))+'px';};
+    const up=()=>{removeEventListener('mousemove',move);removeEventListener('mouseup',up);};
+    addEventListener('mousemove',move); addEventListener('mouseup',up);});
+  // taskbar button
+  const tb=document.createElement('button'); tb.className='taskBtn'; tb.textContent=icon+' '+title; tb.id='task-'+id;
+  $('#tasks').appendChild(tb); tb.onclick=()=> windows[id].minimized?restore(id):minimize(id);
+  return el;
+}
+function minimize(id){windows[id].minimized=true; windows[id].el.style.display='none'; $('#task-'+id).classList.remove('active');}
+function restore(id){windows[id].minimized=false; windows[id].el.style.display='flex'; windows[id].el.style.zIndex=++zTop; $('#task-'+id).classList.add('active');}
+function closeWin(id){ if(id==='notepad') saveNote(); windows[id].el.remove(); $('#task-'+id).remove(); delete windows[id]; }
+
+/* Start menu */
+$('#startBtn').onclick=e=>{e.stopPropagation(); const m=$('#startMenu'); m.style.display=m.style.display==='block'?'none':'block';};
+document.addEventListener('click',e=>{ if(!e.target.closest('#startMenu')&&!e.target.closest('#startBtn')) $('#startMenu').style.display='none';});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-app]'); if(b){$('#startMenu').style.display='none'; openApp(b.dataset.app);}});
+
+/* Apps */
+function openApp(app){
+  if(app==='notepad'){
+    const el=createWindow('notepad','Notepad','📝','<textarea id="noteArea" placeholder="Type here..."></textarea><p style="margin-top:8px;font-size:13px;color:#666">Saved automatically — text survives closing the window.</p>',440,400);
+    const ta=el.querySelector('#noteArea'); ta.value=localStorage.getItem('solstice-note')||'';
+    ta.oninput=()=>localStorage.setItem('solstice-note',ta.value);
+  }
+  if(app==='calculator'){
+    const el=createWindow('calculator','Calculator','🧮',`
+      <input id="calcDisplay" readonly value="0">
+      <div class="calcGrid">
+        <button data-k="C">C</button><button data-k="(">(</button><button data-k=")">)</button><button class="op" data-k="/">÷</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="*">×</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="-">−</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
+        <button data-k="0">0</button><button data-k=".">.</button><button data-k="^">^</button><button class="eq" data-k="=">=</button>
+      </div>
+      <h4 style="margin-top:14px">📈 Graph a function</h4>
+      <input id="graphInput" value="x^2" placeholder="e.g. x^2, sin(x), 2*x">
+      <button id="plotBtn">Plot</button>
+      <canvas id="graphCanvas" width="380" height="220"></canvas>`,460,560);
+    let expr=''; const disp=el.querySelector('#calcDisplay');
+    el.querySelectorAll('.calcGrid button').forEach(b=>b.onclick=()=>{
+      const k=b.dataset.k;
+      if(k==='C'){expr=''; disp.value='0';}
+      else if(k==='='){ try{ let r=eval(expr.replace(/\^/g,'**')); disp.value=Number.isFinite(r)?String(Math.round(r*1e10)/1e10):'Error'; expr=String(disp.value);}catch{ disp.value='Error'; expr=''; } }
+      else { expr+=k; disp.value=expr; }
+    });
+    const plot=()=>{ const f=el.querySelector('#graphInput').value.trim()||'x^2'; const c=el.querySelector('#graphCanvas'),ctx=c.getContext('2d');
+      ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+      // grid + axes
+      ctx.strokeStyle='#e5e5e5'; for(let x=0;x<c.width;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}
+      for(let y=0;y<c.height;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
+      const ox=c.width/2, oy=c.height/2;
+      ctx.strokeStyle='#222'; ctx.lineWidth=2; ctx.beginPath();ctx.moveTo(ox,0);ctx.lineTo(ox,c.height);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,oy);ctx.lineTo(c.width,oy);ctx.stroke(); ctx.lineWidth=1;
+      ctx.fillStyle='#222'; ctx.font='12px sans-serif'; ctx.fillText('x',c.width-12,oy-6); ctx.fillText('y',ox+6,14);
+      ctx.strokeStyle='#ff5e7a'; ctx.lineWidth=2; ctx.beginPath(); let started=false;
+      for(let px=0;px<c.width;px++){ const x=(px-ox)/20; let y;
+        try{ y=eval(f.replace(/\^/g,'**').replace(/sin\(/g,'Math.sin(').replace(/cos\(/g,'Math.cos(').replace(/sqrt\(/g,'Math.sqrt(').replace(/\bx\b/g,'('+x+')')); }catch{y=NaN;}
+        if(!isFinite(y)){started=false;continue;}
+        const py=oy-y*20; if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py); }
+      ctx.stroke(); };
+    el.querySelector('#plotBtn').onclick=plot; plot();
+  }
+  if(app==='files'){
+    const el=createWindow('files','Files','📁',`<div id="fileList"></div><div id="filePreview">Select a file to preview it.</div>`,440,380);
+    const files=[{name:'readme.txt',icon:'📄',type:'text',content:'Welcome to Solstice OS!\n\nThis is readme.txt — your first file.\nTry the Calculator, Notepad and games.'},
+      {name:'photo.png',icon:'🖼️',type:'photo',content:'🌅 Sunset over the mountains'},
+      {name:'song.mp3',icon:'🎵',type:'song',content:'♪ Solstice Sunset — now playing ♪'}];
+    const render=()=>{ const list=el.querySelector('#fileList'); list.innerHTML='';
+      files.forEach((f,i)=>{ const row=document.createElement('div'); row.className='fileRow';
+        row.innerHTML=`<span class="ic">${f.icon}</span><b>${f.name}</b>`;
+        const open=document.createElement('button'); open.textContent='Open'; open.onclick=()=>{
+          const p=el.querySelector('#filePreview');
+          if(f.type==='photo') p.innerHTML='<div style="height:120px;border-radius:10px;background:linear-gradient(180deg,#ff9a3d,#ff5e7a,#7597de);display:flex;align-items:center;justify-content:center;font-size:48px">🌅</div><br>photo.png — Sunset photo';
+          else if(f.type==='song') p.textContent='🎵 '+f.name+'\n♪ Solstice Sunset ♪\n▶ Playing… (demo track)';
+          else p.textContent=f.content; };
+        row.appendChild(open);
+        if(f.name==='readme.txt'){ const tr=document.createElement('button'); tr.className='trashBtn'; tr.textContent='🗑️ Trash';
+          tr.onclick=()=>{ files.splice(i,1); render(); el.querySelector('#filePreview').textContent='readme.txt moved to trash.'; }; row.appendChild(tr); }
+        list.appendChild(row); }); };
+    render();
+  }
+  if(app==='snake') openSnake();
+  if(app==='memory') openMemory();
+  if(app==='ttt') openTTT();
+}
+function saveNote(){const t=$('#noteArea'); if(t) localStorage.setItem('solstice-note',t.value);}
+
+/* Snake */
+function openSnake(){
+  const el=createWindow('snake','Snake','🐍','<canvas class="snakeCanvas" width="360" height="360"></canvas><p style="margin-top:8px">Use arrow keys or buttons. Eat 🍎 to score.</p><div class="gameBtns"><button id="snUp">↑</button><button id="snLeft">←</button><button id="snDown">↓</button><button id="snRight">→</button><button id="snStart">▶ Start / Restart</button></div><p id="snScore">Score: 0</p>',420,520);
+  const ctx=el.querySelector('.snakeCanvas').getContext('2d'); let snake,dir,food,score,timer;
+  const reset=()=>{snake=[{x:9,y:9}];dir={x:1,y:0};score=0;placeFood();el.querySelector('#snScore').textContent='Score: 0';};
+  const placeFood=()=>{food={x:Math.floor(Math.random()*18),y:Math.floor(Math.random()*18)};};
+  const step=()=>{ const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+    if(h.x<0||h.y<0||h.x>=18||h.y>=18||snake.some(s=>s.x===h.x&&s.y===h.y)){clearInterval(timer);alert('Game over! Score: '+score);return;}
+    snake.unshift(h); if(h.x===food.x&&h.y===food.y){score++;el.querySelector('#snScore').textContent='Score: '+score;placeFood();} else snake.pop();
+    ctx.fillStyle='#111';ctx.fillRect(0,0,360,360); ctx.fillStyle='#7ee081'; snake.forEach(s=>ctx.fillRect(s.x*20+1,s.y*20+1,18,18));
+    ctx.font='18px sans-serif'; ctx.fillText('🍎',food.x*20+2,food.y*20+18); };
+  const setDir=(x,y)=>{if(dir.x!==-x||dir.y!==-y)dir={x,y};};
+  el.querySelector('#snStart').onclick=()=>{clearInterval(timer);reset();timer=setInterval(step,130);};
+  el.querySelector('#snUp').onclick=()=>setDir(0,-1); el.querySelector('#snDown').onclick=()=>setDir(0,1);
+  el.querySelector('#snLeft').onclick=()=>setDir(-1,0); el.querySelector('#snRight').onclick=()=>setDir(1,0);
+  const key=e=>{if(!windows.snake)return; if(e.key==='ArrowUp')setDir(0,-1); if(e.key==='ArrowDown')setDir(0,1); if(e.key==='ArrowLeft')setDir(-1,0); if(e.key==='ArrowRight')setDir(1,0);};
+  addEventListener('keydown',key); reset();
+}
+/* Memory */
+function openMemory(){
+  const el=createWindow('memory','Memory Match','🃏','<p>Flip two cards to find matching pairs.</p><p id="memMsg">Pairs found: 0 / 6</p><div class="memGrid" style="margin-top:10px"></div><div class="gameBtns"><button id="memReset">↻ New Game</button></div>',420,480);
+  const emojis=['🐶','🐱','🦊','🐼','🦁','🐸'];
+  const build=()=>{ let deck=[...emojis,...emojis].sort(()=>Math.random()-.5); let first=null,lock=false,found=0;
+    const grid=el.querySelector('.memGrid'); grid.innerHTML='';
+    deck.forEach(e=>{ const b=document.createElement('button'); b.className='memCard'; b.textContent='?';
+      b.onclick=()=>{ if(lock||b.classList.contains('flipped'))return; b.classList.add('flipped'); b.textContent=e;
+        if(!first) first={b,e}; else { lock=true; if(first.e===e){found++; el.querySelector('#memMsg').textContent='Pairs found: '+found+' / 6'; if(found===6)el.querySelector('#memMsg').textContent='🎉 You win!'; first=null; lock=false;} else setTimeout(()=>{first.b.classList.remove('flipped');first.b.textContent='?';b.classList.remove('flipped');b.textContent='?';first=null;lock=false;},700);} };
+      grid.appendChild(b); }); };
+  el.querySelector('#memReset').onclick=build; build();
+}
+/* Tic-Tac-Toe */
+function openTTT(){
+  const el=createWindow('ttt','Tic-Tac-Toe','❌','<p id="tttMsg">Player X\'s turn</p><div class="tttGrid" style="margin-top:10px"></div><div class="gameBtns"><button id="tttReset">↻ Reset</button></div>',380,440);
+  const build=()=>{ let board=Array(9).fill(''), turn='X', over=false;
+    const grid=el.querySelector('.tttGrid'); grid.innerHTML='';
+    const check=()=>{ const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      for(const l of lines) if(board[l[0]]&&board[l[0]]===board[l[1]]&&board[l[0]]===board[l[2]]){over=true;el.querySelector('#tttMsg').textContent=board[l[0]]+' wins! 🎉';return;}
+      if(!board.includes('')){over=true;el.querySelector('#tttMsg').textContent='Draw!';} };
+    board.forEach((_,i)=>{ const b=document.createElement('button'); b.onclick=()=>{ if(over||board[i])return; board[i]=turn; b.textContent=turn; check(); if(!over){turn=turn==='X'?'O':'X'; el.querySelector('#tttMsg').textContent='Player '+turn+'\'s turn';} }; grid.appendChild(b); }); };
+  el.querySelector('#tttReset').onclick=build; build();
+}
+</script></body></html>

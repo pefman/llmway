@@ -1,0 +1,249 @@
+{
+  "id": "04-character-creator",
+  "title": "Character creator",
+  "prompt": "Build a character creator in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild the person from meshes only. No GLB, no OBJ, and no image textures. You choose how they look. Make the creator feel playful. Include all of these:\n\n1. A person stands in the middle.\n2. A sex control with at least two choices. Switching it changes the body, not just a label.\n3. A height slider. The figure stays standing on the ground.\n4. A shoulder slider, from narrow to broad.\n5. Skin swatches that change the skin.\n6. At least six hairstyles. Each one is its own mesh, and a control swaps them.\n7. A shirt mesh and a pants mesh, each with its own color. Not a tint on the skin.\n8. A hat that turns on and off.\n9. Four poses: stand, wave, sit, and dance. The whole body changes for each one.\n10. A name field. The name is painted on a plaque in the scene and updates as you type.\n11. A randomize control that changes sex, hair, colors, hat, and pose together, and the character celebrates.\n12. An orbit camera so the figure can be looked at from any side.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nA sex control changes the body. Height and shoulder sliders work, and the figure stays on the ground.\nAt least six hairstyles, each its own mesh. Shirt and pants are separate meshes with their own colors.\nSkin swatches. A hat toggles. Poses include stand, wave, sit, and dance.\nA name field paints the name on a plaque. Randomize changes several parts at once and the character celebrates.\nAn orbit camera.\n",
+  "artifact": "work/04-character-creator/index.html",
+  "output": "Built `index.html` — a single self-contained character creator (all CSS/JS inline, Three.js via CDN import map, meshes only, no textures/models).\n\nFeatures included:\n- **Person** built entirely from Three.js meshes (head, torso, arms, legs, shoes, face) standing on a decorated ground\n- **Sex control** (Female/Male) — changes shoulder/hip width, chest, limb thickness, and head size\n- **Height slider** (1.40–2.00 m) — scales the figure from the ground so feet stay planted\n- **Shoulder slider** — narrow to broad, moving shoulder pivots and torso width\n- **Skin swatches** (6 tones), plus hair-colour swatches\n- **7 hairstyles** (Short, Bob, Long, Spiky, Ponytail, Bun, Afro) — each its own mesh group, swapped via buttons\n- **Separate shirt and pants meshes** with independent colour swatches\n- **Hat toggle** (brim, crown, and band meshes)\n- **4 poses** — Stand, Wave (animated waving arm), Sit (bent legs, lowered hips), Dance (animated bobbing/swaying)\n- **Name field** — painted live onto a canvas-textured plaque in the scene as you type\n- **Randomize** — randomizes sex, hair, colours, height, shoulders, hat, and pose together, then triggers a jumping, arms-up celebration\n- **Orbit camera** — drag to orbit, scroll to zoom, right-drag to pan\n\nJS syntax verified with `node --check`.",
+  "reasoning": "Build character creator single HTML, Three.js CDN.\n\nNeed inspect folder.\n\nDesign character:\n\nUse Three.js r160 via CDN importmap? Simpler: use non-module build? Three removed non-module after r160? Use https://unpkg.com/three@0.160.0/build/three.min.js - deprecated but still? Safer use module importmap.\n\nUse <script type=\"importmap\"> {\"imports\":{\"three\":\"https://unpkg.com/three@0.160.0/build/three.module.js\",\"three/addons/\":\"https://unpkg.com/three@0.160.0/examples/jsm/\"}} </script> then module script import OrbitControls.\n\nBuild person from groups pivots:\n\nRoot group character at ground y=0.\n- hips group at height proportional.\n- legs: left/right thigh+shin pivots at hip.\n- torso group\n- arms: shoulder pivots, upper+forearm\n- head group at neck\n\nParameters: height slider 1.4-2.0 m scale overall? But keep feet on ground: scale root Y? Better compute proportions based on height value: legLength etc. Simpler: build at base height 1.7, then set character.scale.y = height/1.7, scale.x/z maybe? But shoulder slider affects torso width, arm x offset, head? Need rebuild / update function.\n\nSex: female vs male: differences: hips wider, shoulders narrower for female, chest (breasts spheres), hair length default? Body proportions: torso width, hip width, shoulder width multiplier, leg thickness, head? Also maybe waist.\n\nImplement buildCharacter() disposing? Easier: create meshes once, update function adjusts scales/positions/visibility.\n\nStructure:\n\nMaterials: skinMat, shirtMat, pantsMat, hairMat, shoeMat, hatMat.\n\nMeshes:\n- pelvis: box/capsule? Use BoxGeometry rounded? Use Capsule? Use sphere scaled.\nSimplify use cylinders/boxes/spheres.\n\nLegs: thigh cylinder, shin cylinder, shoe box.\nArms: upper cylinder, forearm cylinder, hand sphere.\nTorso: shirt mesh: cylinder tapered (CylinderGeometry top radius, bottom radius) or box. Use cylinder.\nChest for female: two spheres attached to torso front.\nHead: sphere, nose small sphere, eyes? Add eyes spheres black, smile? Keep simple: eyes, nose.\nHair styles: 6 groups each own mesh(es):\n1 Short buzz: sphere cap slightly larger top half\n2 Bob: sphere + back box\n3 Long flowing: sphere cap + two side planes/boxes down back\n4 Spiky: cone cluster\n5 Ponytail: cap + cone/cylinder back\n6 Bun: cap + sphere top\n7 Afro: big sphere\nNeed at least 6, do 7.\n\nHat: group: cylinder brim + top, toggle visible.\n\nPlaque: plane in front? Or standing sign in scene: post + board with CanvasTexture text name. Update on input. Place at front z=1.2, y=0.6. Canvas 512x256, draw name, background.\n\nGround: circle plane, grid? Playful colors, background gradient via scene background color, fog, lights: ambient + directional with shadows.\n\nPoses: functions set rotations for joints, animate wave/dance with time in render loop. Stand, wave (right arm up waving forearm oscillation), sit (legs bent 90, hips lowered? Need sit on ground? Character sits: hips y lower, thighs forward horizontal, shins down. Implement by adjusting hipsGroup.position.y and leg rotations, torso slight lean), dance (arms up alternating, body bob, hips sway, legs slight bend alternating).\n\nHeight: scale root: character.scale.setScalar? If scale y only, feet stay ground because root at 0. But width also? Use scale.y = height/1.7, scale.x/z = 1 + (height-1.7)*0.1 maybe. Keep feet.\n\nShoulder slider 0.7-1.4: adjust shoulder pivot x positions, torso top radius, arm thickness? Update torso scale x, shoulder pivots.\n\nSex switching: update hip width, torso waist, chest visibility, shoulder base multiplier, leg thickness, hair? Keep hair selection but maybe default? Requirement changes body not just label: do proportions.\n\nRandomize: pick random sex, hair, skin, shirt, pants, hat bool, pose, name? Keep name? Randomize listed: sex, hair, colors, hat, pose together, and character celebrates. Celebrate: set pose dance temporarily? Or celebration animation flag 2.5 sec: jump + arms up, then return to chosen pose? Simpler: set pose to dance and trigger celebrate timer where character jumps. Also update UI controls to reflect.\n\nUI: playful panel left, title, controls: sex segmented buttons, height slider with value, shoulder slider, skin swatches (6 colors), hair select buttons grid (7), shirt color swatches, pants swatches, hat toggle checkbox/button, pose buttons 4, name input, randomize big button. Also hint orbit.\n\nNeed ensure all controls work.\n\nImplementation details joints:\n\nDefine:\nroot = Group\nhips = Group at y=0.95 (base)\n pelvis mesh at hips\n legL pivot at (-0.11, -0.05, 0) relative hips; thigh mesh offset y -0.22 (length 0.45), knee pivot at y -0.45, shin mesh offset -0.22, shoe at -0.45\n similarly legR\n torsoGroup at hips y+0.05? Actually torso pivot at hips top: torsoGroup position y=0.05 relative hips. Shirt mesh center y 0.35 (height 0.7). Neck/head group at y 0.75 relative torso.\n shoulderL pivot at (-shoulderX, 0.62, 0) relative torso; upper arm mesh y -0.18, elbow pivot y -0.36, forearm y -0.16, hand y -0.34\n headGroup: head sphere y 0.12, etc. Hair groups attached to headGroup.\n\nTotal height: hips 0.95 + torso 0.75 + head 0.25 ~1.95? Adjust: hips y 0.92, torso height 0.65, head center +0.85 => top ~1.05 => total 1.97 too tall. Let's set hips 0.85, leg total 0.85, torsoGroup at hips, shirt center 0.32 height 0.64 (0 to 0.64), headGroup at 0.68, head sphere radius 0.13 center 0.12 => top 0.93 relative hips => 1.78 total. Good base 1.75.\n\nSit pose: hips.position.y = 0.45, thigh rotation.x = -1.5 (forward), shin rotation.x = 1.5 (down), torso lean -0.1, arms down forward.\n\nWave: right shoulder rotation.z = -2.6? Need arm up. Left arm down. Right elbow oscillation in animate.\n\nDance: in animate, if pose dance, set rotations based on sin(t*4), hips bob.\n\nCelebrate: flag celebrateUntil, during: hips y = base + abs(sin(t*8))*0.15, arms up both, etc override.\n\nStand: all zero except slight.\n\nUpdate function applyBody(): based on sex & shoulder.\n- shoulderBase = sex female ? 0.19 : 0.23 ; shoulderX = shoulderBase * shoulderSlider (0.7-1.4 normalized? slider value 0.7-1.4 directly)\n- torso mesh scale.x = (sex female?0.9:1.0)* (0.7+ shoulderSlider*0.25) ??? Simpler torso.scale.x = 0.85 + shoulderSlider*0.2 ; female *0.92\n- pelvis scale.x = female 1.25 : 0.95\n- chest visible female\n- leg thickness: thigh/shin scale.x/z = female 0.9 male 1.05\n- head scale? female 0.95\n- arm thickness similar\n\nHair color? Add hair color swatches? Not required but randomize colors includes hair color maybe. Add hair color picker small swatches? Could reuse: add hair color swatches row. Good playful.\n\nSkin swatches: 6 tones.\n\nShirt/pants swatches: 6 each.\n\nPlaque canvas update.\n\nCamera OrbitControls target y=0.9, enableDamping.\n\nShadows.\n\nWrite file.\n\nCheck syntax: hat.add(...).children weird line: `hat.add(mesh(...)).children;` add returns group, .children harmless. But torus rotation after.\n\nPotential issue: chestR clone shares? fine.\n\nValidate JS syntax by extracting? Use node check? Module imports three - can't run. Use python extract script and node --check? Node check for module syntax: save temp? But instruction only file write is index.html - temp files for validation maybe okay but better not leave. Use bash with python to extract and node --check via stdin? node --check requires file. Use `node --input-type=module --check`? Not.\n\nUse python to parse? Simpler grep, maybe use node with vm? Could extract to /tmp file - not in folder.\n\nClean weird hat line maybe fix.\n\nDone",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 42239,
+    "completion_tokens": 10841,
+    "total_tokens": 53080
+  },
+  "latency_ms": 30671,
+  "started_at": "2026-12-26T22:35:55Z",
+  "ended_at": "2026-12-26T22:36:26Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 353.46,
+  "decode_tokens_per_second": 374.4,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.783,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2162,
+        "completion_tokens": 92,
+        "total_tokens": 2254,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2162,
+        "prompt_ms": 510.9,
+        "prompt_per_token_ms": 0.236,
+        "prompt_per_second": 4231.7,
+        "predicted_n": 92,
+        "predicted_ms": 218.7,
+        "predicted_per_token_ms": 2.377,
+        "predicted_per_second": 420.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 12,
+        "decode_window_tokens": 92,
+        "draft_n": 150,
+        "draft_n_accepted": 79
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 25.239,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2326,
+        "completion_tokens": 9859,
+        "total_tokens": 12185,
+        "prompt_tokens_details": {
+          "cached_tokens": 2253
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1797
+        }
+      },
+      "timings": {
+        "cache_n": 2253,
+        "prompt_n": 73,
+        "prompt_ms": 24.0,
+        "prompt_per_token_ms": 0.329,
+        "prompt_per_second": 3041.7,
+        "predicted_n": 9859,
+        "predicted_ms": 25161.0,
+        "predicted_per_token_ms": 2.552,
+        "predicted_per_second": 391.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1281,
+        "decode_window_tokens": 9859,
+        "draft_n": 19145,
+        "draft_n_accepted": 8580
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.825,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 12209,
+        "completion_tokens": 331,
+        "total_tokens": 12540,
+        "prompt_tokens_details": {
+          "cached_tokens": 12184
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 158
+        }
+      },
+      "timings": {
+        "cache_n": 12184,
+        "prompt_n": 25,
+        "prompt_ms": 32.2,
+        "prompt_per_token_ms": 1.288,
+        "prompt_per_second": 776.4,
+        "predicted_n": 331,
+        "predicted_ms": 1653.9,
+        "predicted_per_token_ms": 4.997,
+        "predicted_per_second": 200.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 81,
+        "decode_window_tokens": 331,
+        "draft_n": 1182,
+        "draft_n_accepted": 248
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.529,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 12648,
+        "completion_tokens": 217,
+        "total_tokens": 12865,
+        "prompt_tokens_details": {
+          "cached_tokens": 12539
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8
+        }
+      },
+      "timings": {
+        "cache_n": 12539,
+        "prompt_n": 109,
+        "prompt_ms": 27.2,
+        "prompt_per_token_ms": 0.25,
+        "prompt_per_second": 4007.4,
+        "predicted_n": 217,
+        "predicted_ms": 426.1,
+        "predicted_per_token_ms": 1.964,
+        "predicted_per_second": 509.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 22,
+        "decode_window_tokens": 217,
+        "draft_n": 294,
+        "draft_n_accepted": 194
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.649,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 12894,
+        "completion_tokens": 342,
+        "total_tokens": 13236,
+        "prompt_tokens_details": {
+          "cached_tokens": 12864
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2
+        }
+      },
+      "timings": {
+        "cache_n": 12864,
+        "prompt_n": 30,
+        "prompt_ms": 69.5,
+        "prompt_per_token_ms": 2.317,
+        "prompt_per_second": 431.7,
+        "predicted_n": 342,
+        "predicted_ms": 1495.8,
+        "predicted_per_token_ms": 4.374,
+        "predicted_per_second": 228.6,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 72,
+        "decode_window_tokens": 342,
+        "draft_n": 1054,
+        "draft_n_accepted": 269
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

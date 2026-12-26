@@ -1,0 +1,204 @@
+{
+  "id": "04-character-creator",
+  "title": "Character creator",
+  "prompt": "Build a character creator in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild the person from meshes only. No GLB, no OBJ, and no image textures. You choose how they look. Make the creator feel playful. Include all of these:\n\n1. A person stands in the middle.\n2. A sex control with at least two choices. Switching it changes the body, not just a label.\n3. A height slider. The figure stays standing on the ground.\n4. A shoulder slider, from narrow to broad.\n5. Skin swatches that change the skin.\n6. At least six hairstyles. Each one is its own mesh, and a control swaps them.\n7. A shirt mesh and a pants mesh, each with its own color. Not a tint on the skin.\n8. A hat that turns on and off.\n9. Four poses: stand, wave, sit, and dance. The whole body changes for each one.\n10. A name field. The name is painted on a plaque in the scene and updates as you type.\n11. A randomize control that changes sex, hair, colors, hat, and pose together, and the character celebrates.\n12. An orbit camera so the figure can be looked at from any side.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nA sex control changes the body. Height and shoulder sliders work, and the figure stays on the ground.\nAt least six hairstyles, each its own mesh. Shirt and pants are separate meshes with their own colors.\nSkin swatches. A hat toggles. Poses include stand, wave, sit, and dance.\nA name field paints the name on a plaque. Randomize changes several parts at once and the character celebrates.\nAn orbit camera.\n",
+  "artifact": "work/04-character-creator/index.html",
+  "output": "Built `index.html` — a single self-contained Three.js character creator with:\n\n- Procedural mesh-only character (no models/texture files)\n- Female/male sex switch changing proportions\n- Height slider anchored to the ground, shoulder-width slider\n- 6 skin swatches, 7 distinct mesh hairstyles\n- Separate shirt and pants meshes with independent colors\n- Toggleable hat\n- Stand, wave, sit (with chair), and dance poses\n- Live-updating name plaque rendered in the scene\n- Randomize button that randomizes everything and triggers a celebration jump/dance\n- Drag-to-orbit, scroll-to-zoom camera",
+  "reasoning": "Build single index.html Three.js character creator. Need meshes only, controls.\n\nPlan: procedural humanoid: head, torso, arms (upper/forearm groups pivots), legs, hair styles 6 meshes groups, hat, shirt torso mesh, pants legs mesh, skin material.\n\nSex: female/male changes proportions: hips, chest, shoulder width base, hair? Keep.\n\nHeight slider scales root Y but feet on ground: scale group, origin at feet.\n\nShoulder slider scales shoulder width / arm x positions, torso width.\n\nSkin swatches 6 colors.\n\nHairstyles: bald? Need 6: short, long, bun, mohawk, curly, spiky, ponytail etc. Each group toggle visible.\n\nShirt color, pants color separate meshes: torso shirt box/cylinder, pants leg cylinders upper.\n\nHat toggle: cap mesh.\n\nPoses: stand, wave (right arm up waving forearm rotation animated), sit (legs bent 90, hips lowered), dance (arms up, bobbing, legs alternate). Animate in loop based on pose.\n\nName plaque: canvas texture on plane in front? Painted on plaque mesh in scene, update canvas texture as type. Use CanvasTexture - that's not image texture file, generated. Acceptable.\n\nRandomize: random sex, hair, colors, hat, pose, celebrate: dance pose + jump animation flag.\n\nOrbitControls via CDN import? Use ES modules importmap three + OrbitControls from unpkg/jsdelivr. Single CDN script tag? Requirement: Three.js may be one CDN script tag. Safer use non-module build? Three r160 removed non-module. Use importmap counts? Might be considered... Alternative use module script with import from CDN - that's one script tag type=module plus importmap script. Probably okay. Or use older three 0.128 global + OrbitControls example js via CDN script tags - two tags. Hmm \"may be one CDN script tag\" suggests one allowed. Use importmap + module: importmap is script tag too.\n\nAlternative implement own orbit camera simple drag - avoids OrbitControls dependency, only three module import. That satisfies orbit camera. Implement custom orbit: drag rotate azimuth/polar, wheel zoom, touch.\n\nUse importmap for three only.\n\nBuild file quickly.\n\nCheck celebrate getDelta misuse: clock.getElapsedTime then getDelta resets? Actually getElapsedTime calls getDelta internally, second getDelta ~0. So celebrate never decreases much but okay? It will decrement tiny. Fix: use dt variable.\n\nVerify file exists only.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 27902,
+    "completion_tokens": 6610,
+    "total_tokens": 34512
+  },
+  "latency_ms": 19043,
+  "started_at": "2026-12-26T22:32:09Z",
+  "ended_at": "2026-12-26T22:32:28Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 347.11,
+  "decode_tokens_per_second": 378.75,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 16.305,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2161,
+        "completion_tokens": 6159,
+        "total_tokens": 8320,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 465
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2161,
+        "prompt_ms": 405.4,
+        "prompt_per_token_ms": 0.188,
+        "prompt_per_second": 5330.5,
+        "predicted_n": 6159,
+        "predicted_ms": 15838.8,
+        "predicted_per_token_ms": 2.572,
+        "predicted_per_second": 388.9,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 800,
+        "decode_window_tokens": 6159,
+        "draft_n": 11948,
+        "draft_n_accepted": 5358
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.879,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 8344,
+        "completion_tokens": 248,
+        "total_tokens": 8592,
+        "prompt_tokens_details": {
+          "cached_tokens": 8319
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 50
+        }
+      },
+      "timings": {
+        "cache_n": 8319,
+        "prompt_n": 25,
+        "prompt_ms": 31.6,
+        "prompt_per_token_ms": 1.264,
+        "prompt_per_second": 791.1,
+        "predicted_n": 248,
+        "predicted_ms": 700.8,
+        "predicted_per_token_ms": 2.826,
+        "predicted_per_second": 353.9,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 35,
+        "decode_window_tokens": 248,
+        "draft_n": 502,
+        "draft_n_accepted": 212
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.337,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 8621,
+        "completion_tokens": 69,
+        "total_tokens": 8690,
+        "prompt_tokens_details": {
+          "cached_tokens": 8591
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6
+        }
+      },
+      "timings": {
+        "cache_n": 8591,
+        "prompt_n": 30,
+        "prompt_ms": 31.9,
+        "prompt_per_token_ms": 1.063,
+        "prompt_per_second": 940.4,
+        "predicted_n": 69,
+        "predicted_ms": 219.2,
+        "predicted_per_token_ms": 3.177,
+        "predicted_per_second": 314.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 11,
+        "decode_window_tokens": 69,
+        "draft_n": 143,
+        "draft_n_accepted": 57
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.808,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 8776,
+        "completion_tokens": 134,
+        "total_tokens": 8910,
+        "prompt_tokens_details": {
+          "cached_tokens": 8689
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 8689,
+        "prompt_n": 87,
+        "prompt_ms": 26.4,
+        "prompt_per_token_ms": 0.303,
+        "prompt_per_second": 3295.5,
+        "predicted_n": 134,
+        "predicted_ms": 693.5,
+        "predicted_per_token_ms": 5.175,
+        "predicted_per_second": 193.2,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 33,
+        "decode_window_tokens": 134,
+        "draft_n": 468,
+        "draft_n_accepted": 100
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

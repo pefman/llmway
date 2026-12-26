@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Character Creator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#ffeef7;color:#3a2340;overflow:hidden}
+#app{position:fixed;inset:0}#scene{width:100%;height:100%;display:block;cursor:grab}#scene:active{cursor:grabbing}
+.panel{position:absolute;left:16px;top:16px;width:300px;max-height:calc(100vh - 32px);overflow:auto;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(120,30,90,.25);border:3px solid #ffb3d9}
+h1{margin:0 0 4px;font-size:26px}.sub{margin:0 0 14px;color:#9a5a86;font-size:13px}
+section{margin:14px 0;padding-top:12px;border-top:2px dashed #ffd0e6}section:first-of-type{border:0;padding-top:0}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px;color:#c2187a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,input[type=color],input[type=text]{font:inherit}
+button{border:2px solid #ff7eb6;background:#fff;color:#a4136b;border-radius:999px;padding:7px 12px;cursor:pointer;font-weight:700}
+button:hover{background:#ffe0ef}button.active{background:#ff4fa3;color:#fff;border-color:#ff4fa3}
+input[type=range]{width:100%;accent-color:#ff4fa3}input[type=text]{width:100%;padding:9px 12px;border:2px solid #ffb3d9;border-radius:12px}
+label{font-size:13px;font-weight:700;display:block;margin:6px 0 4px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}.sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #d9a;cursor:pointer;padding:0}.sw.active{box-shadow:0 0 0 3px #ff4fa3;transform:scale(1.12)}
+#random{width:100%;background:linear-gradient(90deg,#ff4fa3,#ff9a3d);color:#fff;border:0;font-size:17px;padding:12px;margin-top:6px}
+.hint{position:absolute;right:16px;bottom:14px;background:rgba(255,255,255,.85);padding:8px 12px;border-radius:999px;font-size:13px;font-weight:600}
+@media(max-width:640px){.panel{width:calc(100vw - 24px);left:12px;top:12px;max-height:52vh}.hint{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="app"><canvas id="scene"></canvas></div>
+<aside class="panel">
+<h1>✨ Character Creator</h1><p class="sub">Drag to orbit • Scroll to zoom • Make someone fabulous!</p>
+<section><h2>Sex</h2><div class="row" id="sexRow"><button data-sex="female" class="active">👩 Female</button><button data-sex="male">👨 Male</button></div></section>
+<section><h2>Height</h2><label>Height: <span id="heightVal">170</span> cm</label><input id="height" type="range" min="140" max="205" value="170"></section>
+<section><h2>Shoulders</h2><label>Shoulders: <span id="shoulderVal">Medium</span></label><input id="shoulders" type="range" min="0" max="100" value="50"></section>
+<section><h2>Skin</h2><div class="swatches" id="skinRow"></div></section>
+<section><h2>Hairstyle</h2><div class="row" id="hairRow"></div></section>
+<section><h2>Outfit</h2><label>Shirt</label><input id="shirtColor" type="color" value="#ff4fa3" style="width:100%;height:42px"><label>Pants</label><input id="pantsColor" type="color" value="#3b6fd4" style="width:100%;height:42px"></section>
+<section><h2>Hat</h2><div class="row"><button id="hatBtn">🎩 Hat: Off</button></div></section>
+<section><h2>Pose</h2><div class="row" id="poseRow"><button data-pose="stand" class="active">🧍 Stand</button><button data-pose="wave">👋 Wave</button><button data-pose="sit">🪑 Sit</button><button data-pose="dance">💃 Dance</button></div></section>
+<section><h2>Name</h2><input id="name" type="text" value="Alex" maxlength="20" placeholder="Character name"></section>
+<button id="random">🎲 Randomize &amp; Celebrate!</button>
+</aside><div class="hint">🖱️ Drag to orbit &nbsp;•&nbsp; Scroll to zoom</div>
+
+<script type="module">
+import * as THREE from 'three';
+const canvas=document.getElementById('scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(devicePixelRatio);renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xffeef7);scene.fog=new THREE.Fog(0xffeef7,12,26);
+const camera=new THREE.PerspectiveCamera(45,1,.1,100);camera.position.set(3.2,2.2,4.5);
+scene.add(new THREE.HemisphereLight(0xffffff,0xffc2dd,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(4,7,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshStandardMaterial({color:0x9be08a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const rug=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),new THREE.MeshStandardMaterial({color:0xffd1e8,roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.y=.01;rug.receiveShadow=true;scene.add(rug);
+// chair for sit pose
+const chair=new THREE.Group();const wood=new THREE.MeshStandardMaterial({color:0xb5651d,roughness:.8});
+[[0,0],[.45,0],[-.45,0]].forEach(()=>{});const seat=new THREE.Mesh(new THREE.BoxGeometry(1,.08,1),wood);seat.position.y=.55;chair.add(seat);
+[[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.08,.55,.08),wood);l.position.set(x,.27,z);chair.add(l)});
+const back=new THREE.Mesh(new THREE.BoxGeometry(1,.9,.08),wood);back.position.set(0,1.05,-.46);chair.add(back);chair.position.set(0,0,-.55);chair.visible=false;scene.add(chair);
+
+const skinMat=new THREE.MeshStandardMaterial({color:0xf2c29b,roughness:.65});
+const hairMat=new THREE.MeshStandardMaterial({color:0x4a2c14,roughness:.85});
+const shirtMat=new THREE.MeshStandardMaterial({color:0xff4fa3,roughness:.8});
+const pantsMat=new THREE.MeshStandardMaterial({color:0x3b6fd4,roughness:.85});
+const hatMat=new THREE.MeshStandardMaterial({color:0xffd23f,roughness:.6});
+function mesh(geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;return m}
+function limb(r,len,mat){const g=new THREE.Group();const m=mesh(new THREE.CapsuleGeometry(r,len,6,14),mat,0,-len/2-r,0);g.add(m);return g}
+
+// Root at feet
+const root=new THREE.Group();scene.add(root);
+const hips=new THREE.Group();hips.position.y=1.02;root.add(hips);
+const torso=new THREE.Group();hips.add(torso); // shirt mesh
+const shirt=mesh(new THREE.CapsuleGeometry(.34,.55,8,20),shirtMat,0,.55,0);shirt.scale.set(1,1,.72);torso.add(shirt);
+const chest=mesh(new THREE.SphereGeometry(.34,20,16),shirtMat,0,.92,0);chest.scale.set(1.15,1,.75);torso.add(chest);
+const neck=mesh(new THREE.CylinderGeometry(.09,.1,.22,14),skinMat,0,1.18,0);torso.add(neck);
+const headG=new THREE.Group();headG.position.y=1.42;torso.add(headG);
+const head=mesh(new THREE.SphereGeometry(.27,24,20),skinMat,0,.12,0);head.scale.set(.92,1.08,.98);headG.add(head);
+const nose=mesh(new THREE.SphereGeometry(.045,10,10),skinMat,0,.1,.27);headG.add(nose);
+const eyeMat=new THREE.MeshStandardMaterial({color:0x222222});[-.1,.1].forEach(x=>headG.add(mesh(new THREE.SphereGeometry(.028,10,10),eyeMat,x,.18,.25)));
+const smile=mesh(new THREE.TorusGeometry(.09,.012,8,20,Math.PI),new THREE.MeshStandardMaterial({color:0x8a3b2e}),0,.02,.25);smile.rotation.z=Math.PI;headG.add(smile);
+// arms: shoulder pivots
+function makeArm(side){const sh=new THREE.Group();sh.position.set(side*.42,1.02,0);torso.add(sh);
+ const upper=limb(.075,.32,skinMat);sh.add(upper);
+ const elbow=new THREE.Group();elbow.position.y=-.42;sh.add(elbow);
+ const fore=limb(.065,.3,skinMat);elbow.add(fore);
+ const hand=mesh(new THREE.SphereGeometry(.09,14,12),skinMat,0,-.42,0);elbow.add(hand);
+ return {sh,elbow};}
+const armL=makeArm(-1),armR=makeArm(1);
+// legs: hip pivots, pants upper + skin lower
+function makeLeg(side){const hip=new THREE.Group();hip.position.set(side*.17,0,0);hips.add(hip);
+ const thigh=limb(.11,.42,pantsMat);hip.add(thigh);
+ const knee=new THREE.Group();knee.position.y=-.52;hip.add(knee);
+ const shin=limb(.085,.4,skinMat);knee.add(shin);
+ const shoe=mesh(new THREE.BoxGeometry(.16,.1,.3),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),0,-.5,.05);knee.add(shoe);
+ return {hip,knee};}
+const legL=makeLeg(-1),legR=makeLeg(1);
+
+// HAIRSTYLES - each its own mesh group
+const hairStyles={};
+function hairGroup(name){const g=new THREE.Group();g.position.y=.12;headG.add(g);hairStyles[name]=g;return g}
+{const g=hairGroup('Short');g.add(mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI*.55),hairMat,0,.03,-.01));}
+{const g=hairGroup('Long');g.add(mesh(new THREE.SphereGeometry(.29,20,14,0,Math.PI*2,0,Math.PI*.6),hairMat,0,.03,-.01));
+ [-.24,.24].forEach(x=>g.add(mesh(new THREE.CapsuleGeometry(.09,.55,6,12),hairMat,x,-.35,-.05)));}
+{const g=hairGroup('Bun');g.add(mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI*.55),hairMat,0,.03,-.01));g.add(mesh(new THREE.SphereGeometry(.13,16,12),hairMat,0,.38,-.12));}
+{const g=hairGroup('Mohawk');const s=mesh(new THREE.BoxGeometry(.09,.32,.5),hairMat,0,.32,0);s.rotation.x=.05;g.add(s);}
+{const g=hairGroup('Curly');for(let i=0;i<14;i++){const a=i/14*Math.PI*2;g.add(mesh(new THREE.SphereGeometry(.09,10,10),hairMat,Math.cos(a)*.22,.22+((i%3)*.05),Math.sin(a)*.22))}g.add(mesh(new THREE.SphereGeometry(.27,16,12,0,Math.PI*2,0,Math.PI*.4),hairMat,0,.05,0));}
+{const g=hairGroup('Ponytail');g.add(mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI*.55),hairMat,0,.03,-.01));const p=mesh(new THREE.CapsuleGeometry(.08,.5,6,12),hairMat,0,-.15,-.32);p.rotation.x=.25;g.add(p);}
+{const g=hairGroup('Spiky');g.add(mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI*.5),hairMat,0,.03,-.01));for(let i=0;i<7;i++){const a=i/7*Math.PI*2;const s=mesh(new THREE.ConeGeometry(.07,.22,8),hairMat,Math.cos(a)*.15,.32,Math.sin(a)*.15);s.rotation.set(Math.sin(a)*.4,0,-Math.cos(a)*.4);g.add(s)}}
+// Hat
+const hat=new THREE.Group();hat.position.y=.42;headG.add(hat);
+hat.add(mesh(new THREE.CylinderGeometry(.34,.36,.05,24),hatMat,0,0,0));
+hat.add(mesh(new THREE.CylinderGeometry(.22,.24,.22,24),hatMat,0,.13,0));
+hat.add(mesh(new THREE.BoxGeometry(.3,.04,.28),new THREE.MeshStandardMaterial({color:0xff4fa3}),0,.05,-.28));
+hat.visible=false;
+
+// Plaque with canvas texture
+const pc=document.createElement('canvas');pc.width=512;pc.height=128;const pctx=pc.getContext('2d');
+const ptex=new THREE.CanvasTexture(pc);
+function drawPlaque(name){pctx.fillStyle='#8b5a2b';pctx.fillRect(0,0,512,128);pctx.fillStyle='#ffd98a';pctx.fillRect(10,10,492,108);pctx.fillStyle='#5a3410';pctx.font='bold 52px system-ui';pctx.textAlign='center';pctx.textBaseline='middle';pctx.fillText(name||'???',256,64);ptex.needsUpdate=true}
+drawPlaque('Alex');
+const plaque=new THREE.Mesh(new THREE.BoxGeometry(1.3,.32,.06),new THREE.MeshStandardMaterial({map:ptex,roughness:.6}));
+plaque.position.set(0,.35,1.35);plaque.castShadow=true;scene.add(plaque);
+const stand=mesh(new THREE.CylinderGeometry(.04,.04,.35,10),new THREE.MeshStandardMaterial({color:0x8b5a2b}),0,.17,1.35);scene.add(stand);
+
+// State & UI
+const state={sex:'female',height:170,shoulder:50,hair:'Short',pose:'stand',hat:false,celebrate:0};
+const skins=['#f6d7b8','#f2c29b','#e0a878','#b97a4e','#8d5524','#5c3a21'];
+const skinRow=document.getElementById('skinRow');
+skins.forEach((c,i)=>{const b=document.createElement('button');b.className='sw'+(i===1?' active':'');b.style.background=c;b.title=c;b.onclick=()=>{skinMat.color.set(c);skinRow.querySelectorAll('.sw').forEach(x=>x.classList.remove('active'));b.classList.add('active')};skinRow.appendChild(b)});
+const hairRow=document.getElementById('hairRow');
+Object.keys(hairStyles).forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;if(i===0)b.classList.add('active');b.onclick=()=>{state.hair=n;Object.entries(hairStyles).forEach(([k,g])=>g.visible=k===n);hairRow.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active')};hairRow.appendChild(b)});
+function bindRow(id,key,fn){document.getElementById(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{state[key]=b.dataset[key]||b.dataset.pose||b.dataset.sex;document.getElementById(id).querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');fn&&fn()})}
+bindRow('sexRow','sex');bindRow('poseRow','pose',()=>{chair.visible=state.pose==='sit'});
+const hEl=document.getElementById('height');hEl.oninput=()=>{state.height=+hEl.value;document.getElementById('heightVal').textContent=hEl.value;applyBody()};
+const sEl=document.getElementById('shoulders');sEl.oninput=()=>{state.shoulder=+sEl.value;document.getElementById('shoulderVal').textContent=state.shoulder<33?'Narrow':state.shoulder>66?'Broad':'Medium';applyBody()};
+document.getElementById('shirtColor').oninput=e=>shirtMat.color.set(e.target.value);
+document.getElementById('pantsColor').oninput=e=>pantsMat.color.set(e.target.value);
+const hatBtn=document.getElementById('hatBtn');hatBtn.onclick=()=>{state.hat=!state.hat;hat.visible=state.hat;hatBtn.textContent=state.hat?'🎩 Hat: On':'🎩 Hat: Off';hatBtn.classList.toggle('active',state.hat)};
+document.getElementById('name').oninput=e=>drawPlaque(e.target.value);
+document.getElementById('random').onclick=()=>{
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ state.sex=pick(['female','male']);state.hair=pick(Object.keys(hairStyles));state.pose=pick(['stand','wave','sit','dance']);
+ state.hat=Math.random()<.5;state.height=145+Math.floor(Math.random()*55);state.shoulder=Math.floor(Math.random()*101);
+ skinMat.color.set(pick(skins));shirtMat.color.set('#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'));pantsMat.color.set('#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'));
+ // sync UI
+ document.querySelectorAll('#sexRow button').forEach(b=>b.classList.toggle('active',b.dataset.sex===state.sex));
+ document.querySelectorAll('#poseRow button').forEach(b=>b.classList.toggle('active',b.dataset.pose===state.pose));
+ document.querySelectorAll('#hairRow button').forEach(b=>b.classList.toggle('active',b.textContent===state.hair));
+ Object.entries(hairStyles).forEach(([k,g])=>g.visible=k===state.hair);
+ hat.visible=state.hat;hatBtn.textContent=state.hat?'🎩 Hat: On':'🎩 Hat: Off';hatBtn.classList.toggle('active',state.hat);
+ hEl.value=state.height;document.getElementById('heightVal').textContent=state.height;
+ sEl.value=state.shoulder;document.getElementById('shoulderVal').textContent=state.shoulder<33?'Narrow':state.shoulder>66?'Broad':'Medium';
+ document.getElementById('shirtColor').value='#'+shirtMat.color.getHexString();document.getElementById('pantsColor').value='#'+pantsMat.color.getHexString();
+ chair.visible=state.pose==='sit';state.celebrate=2.5;applyBody();
+};
+function applyBody(){
+ const f=state.sex==='female';
+ root.scale.y=state.height/170; // feet stay at y=0
+ const sh=.75+state.shoulder/100*.6; // .75 - 1.35
+ armL.sh.position.x=-.42*sh;armR.sh.position.x=.42*sh;
+ torso.scale.set(f?1.05*sh:1.1*sh,1,f?.85:.8);
+ hips.scale.set(f?1.25:1.05,1,f?1.05:1);
+ head.scale.set(.92,1.08,.98); // keep
+ chest.scale.set(f?1.35:1.05,1,.75);
+}
+applyBody();
+
+// Custom orbit camera
+let az=.7,pol=1.05,dist=5.5,drag=false,lx=0,ly=0;
+canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;az-=(e.clientX-lx)*.008;pol=Math.max(.25,Math.min(1.45,pol-(e.clientY-ly)*.006));lx=e.clientX;ly=e.clientY});
+canvas.addEventListener('pointerup',()=>drag=false);
+canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(3,Math.min(10,dist+e.deltaY*.005))},{passive:false});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const dt=clock.getDelta();const t=clock.elapsedTime;
+ camera.position.set(Math.sin(az)*Math.sin(pol)*dist,Math.cos(pol)*dist+ .4,Math.cos(az)*Math.sin(pol)*dist);camera.lookAt(0,1.1,0);
+ // reset pose
+ armL.sh.rotation.set(0,0,.12);armR.sh.rotation.set(0,0,-.12);armL.elbow.rotation.x=0;armR.elbow.rotation.x=0;
+ legL.hip.rotation.x=0;legR.hip.rotation.x=0;legL.knee.rotation.x=0;legR.knee.rotation.x=0;hips.position.y=1.02;root.position.y=0;root.rotation.y=0;headG.rotation.set(0,0,0);
+ if(state.pose==='wave'){armR.sh.rotation.z=-2.6;armR.elbow.rotation.x=Math.sin(t*8)*.35;headG.rotation.z=.08}
+ if(state.pose==='sit'){hips.position.y=.62;legL.hip.rotation.x=-1.5;legR.hip.rotation.x=-1.5;legL.knee.rotation.x=1.5;legR.knee.rotation.x=1.5;armL.sh.rotation.x=-.4;armR.sh.rotation.x=-.4}
+ if(state.pose==='dance'||state.celebrate>0){const b=Math.abs(Math.sin(t*5))*.12;hips.position.y=1.02+b;armL.sh.rotation.z=.9+Math.sin(t*5)*.4;armR.sh.rotation.z=-.9-Math.sin(t*5)*.4;legL.hip.rotation.x=Math.sin(t*5)*.35;legR.hip.rotation.x=-Math.sin(t*5)*.35;root.rotation.y=Math.sin(t*2.5)*.3;headG.rotation.z=Math.sin(t*5)*.1}
+ if(state.celebrate>0){state.celebrate-=dt;root.position.y=Math.abs(Math.sin(t*10))*.15}
+ plaque.lookAt(camera.position.x,plaque.position.y,camera.position.z);
+ renderer.render(scene,camera);
+}
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();animate();
+</script></body></html>

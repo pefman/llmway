@@ -1,0 +1,204 @@
+{
+  "id": "05-drum-machine",
+  "title": "Drum machine",
+  "prompt": "Build a drum machine in one self-contained HTML file. Go wild. Make it feel like an instrument you want to keep playing.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, a library, or any other file. Synthesize every sound in the browser. Do not download samples.\n\nInclude all of these:\n\n1. Eight rows. Six are named KICK, SNARE, HAT, CLAP, TOM, and COWBELL. Invent two more and name them on screen.\n2. Sixteen steps, numbered.\n3. Click a cell to toggle it.\n4. Play and stop.\n5. The current step is lit while the beat plays.\n6. A tempo slider from 80 to 160. The number is shown.\n7. A STRAIGHT button. It puts the kick on steps 1, 5, 9, and 13, and the snare on steps 5 and 13.\n8. A volume slider on every row.\n9. A swing toggle you can hear.\n10. A count of how many cells are on.\n11. Pads on screen, and keys on the keyboard, that play the same sounds as the rows.\n12. Something in the picture reacts to the hits. The kick moves it the most.\n13. A filter or a delay. Turning it up changes the sound.\n14. Four pattern slots, named A, B, C, and D. A control plays them in order as one longer loop.\n15. Add three surprise features of your own. Each one is labeled on screen, does something you can see or hear, and works while the beat plays.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. No libraries.\nSounds are synthesized. No downloaded samples.\nRows include KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus two the model invents.\nSixteen numbered steps. Click toggles a cell. Play and stop. The current step is lit.\nTempo is shown, from 80 to 160. STRAIGHT fills kick on 1, 5, 9, 13 and snare on 5 and 13.\nA volume slider per row, a swing toggle, and a count of active cells.\nOn-screen pads and keyboard keys play the same sounds.\nThe picture reacts to the hits. A filter or a delay can be heard.\nFour pattern slots can be chained. Three surprise features, chosen by the model, are labeled and work while the beat plays.\n",
+  "artifact": "work/05-drum-machine/index.html",
+  "output": "Built `index.html` — a single self-contained drum machine with no external files or samples.\n\nIncludes:\n- 8 synthesized rows: KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus invented SHAKER and GLASS\n- 16 numbered steps, click-to-toggle, play/stop, lit current step\n- Tempo slider (80–160 BPM), STRAIGHT preset, per-row volume, audible swing, on-cell count\n- On-screen pads and keyboard keys (Q–I, Space, 1–4, S, F)\n- Impact reactor drum + live waveform that reacts most to kicks\n- Lowpass filter and delay controls\n- Pattern slots A–D with chain playback\n- Surprises: Humanize, Fill, Vinyl Crackle, Randomize, and Double-Time Hats",
+  "reasoning": "Build drum machine single HTML. Need explore folder.\n\nWrite comprehensive index.html. Features:\n\nRows: KICK, SNARE, HAT, CLAP, TOM, COWBELL, + RIMSHOT? Invent: \"SHAKER\" and \"SPLASH\" / \"VIBES\"? Use SHAKER, CRASH? Invent: \"WOBBLE\" and \"ZIP\"? Better: SHAKER and \"BONG\" ? Choose: SHAKER, and \"GLASS\" (ping). Keys: Q W E R T Y U I etc.\n\n16 steps, play/stop, current lit, tempo 80-160, STRAIGHT, volume per row, swing toggle, count, pads + keyboard, visual reactor: big drum / orb that scales, kick most, filter/delay: master filter + delay knob? Include both: FILTER slider and DELAY slider.\n\nPattern slots A-D, chain play in order toggle.\n\nSurprises labeled: 1) HUMANIZE toggle (random velocity/timing), 2) FILL button / AUTO-FILL (adds fill on last bar), 3) RAIN / ??? Or \"DOUBLE-TIME HAT\" ??? Need works while beat plays, visible/hearable. Ideas:\n- HUMANIZE\n- FILL! button triggers drum fill next bar\n- KAOS / GLITCH knob? Or \"ECHO PADS\"? \n- \"VINYL CRACKLE\" toggle adds noise\n- \"RANDOMIZE\" button\n- \"REVERSE HAT\"? \nPick 3: HUMANIZE, AUTO-FILL, CRACKLE, plus RANDOMIZE as extra. Label SURPRISE.\n\nSynthesize all via WebAudio: kick osc pitch drop, snare noise+ tone, hat highpass noise short, clap multiple bursts, tom sine, cowbell square two freqs, shaker noise bandpass short, glass sine ping high with delay.\n\nSequencer lookahead scheduler.\n\nChain: patterns array 4x8x16, active slot, chain mode cycles.\n\nVisual reactor: central drum circle / waveform canvas? Use div #reactor with scale based on hit velocity, kick biggest, color hue. Also canvas visualizer analyser.\n\nPads: clickable, keyboard mapping displayed.\n\nWrite file.\n\nCheck syntax quickly node? Extract script? Use python check?\n\nDone",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 22272,
+    "completion_tokens": 6785,
+    "total_tokens": 29057
+  },
+  "latency_ms": 21294,
+  "started_at": "2026-12-26T22:32:36Z",
+  "ended_at": "2026-12-26T22:32:58Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 318.63,
+  "decode_tokens_per_second": 349.27,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.848,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2215,
+        "completion_tokens": 98,
+        "total_tokens": 2313,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2215,
+        "prompt_ms": 515.6,
+        "prompt_per_token_ms": 0.233,
+        "prompt_per_second": 4296.0,
+        "predicted_n": 98,
+        "predicted_ms": 261.4,
+        "predicted_per_token_ms": 2.667,
+        "predicted_per_second": 374.9,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 14,
+        "decode_window_tokens": 98,
+        "draft_n": 180,
+        "draft_n_accepted": 82
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 17.878,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2384,
+        "completion_tokens": 6321,
+        "total_tokens": 8705,
+        "prompt_tokens_details": {
+          "cached_tokens": 2312
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 452
+        }
+      },
+      "timings": {
+        "cache_n": 2312,
+        "prompt_n": 72,
+        "prompt_ms": 24.6,
+        "prompt_per_token_ms": 0.342,
+        "prompt_per_second": 2926.8,
+        "predicted_n": 6321,
+        "predicted_ms": 17783.8,
+        "predicted_per_token_ms": 2.813,
+        "predicted_per_second": 355.4,
+        "read_ms": 0.1,
+        "read_per_second": 10000.0,
+        "decode_windows": 891,
+        "decode_window_tokens": 6321,
+        "draft_n": 13335,
+        "draft_n_accepted": 5429
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.802,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 8728,
+        "completion_tokens": 183,
+        "total_tokens": 8911,
+        "prompt_tokens_details": {
+          "cached_tokens": 8704
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13
+        }
+      },
+      "timings": {
+        "cache_n": 8704,
+        "prompt_n": 24,
+        "prompt_ms": 32.3,
+        "prompt_per_token_ms": 1.346,
+        "prompt_per_second": 743.0,
+        "predicted_n": 183,
+        "predicted_ms": 607.9,
+        "predicted_per_token_ms": 3.322,
+        "predicted_per_second": 301.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 30,
+        "decode_window_tokens": 183,
+        "draft_n": 425,
+        "draft_n_accepted": 152
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.889,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 8945,
+        "completion_tokens": 183,
+        "total_tokens": 9128,
+        "prompt_tokens_details": {
+          "cached_tokens": 8911
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2
+        }
+      },
+      "timings": {
+        "cache_n": 8911,
+        "prompt_n": 34,
+        "prompt_ms": 32.1,
+        "prompt_per_token_ms": 0.944,
+        "prompt_per_second": 1059.2,
+        "predicted_n": 183,
+        "predicted_ms": 772.9,
+        "predicted_per_token_ms": 4.223,
+        "predicted_per_second": 236.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 38,
+        "decode_window_tokens": 183,
+        "draft_n": 543,
+        "draft_n_accepted": 144
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Floating Voxel Island</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:Arial,sans-serif}
+canvas{display:block}
+#hud{position:fixed;left:14px;top:12px;color:#fff;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.35);padding:10px 14px;border-radius:10px;pointer-events:none;z-index:10}
+#hud h1{margin:0;font-size:20px;letter-spacing:2px}
+#hud p{margin:4px 0 0;font-size:13px}
+#legend{position:fixed;right:14px;bottom:12px;color:#fff;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.35);padding:8px 12px;border-radius:8px;font-size:12px;pointer-events:none}
+</style></head>
+<body>
+<div id="hud"><h1>🏝️ VOXEL ISLAND</h1><p>Airport • Bank • Hotels • Marina • Villa • Bridge • Hollywood</p></div>
+<div id="legend">Drag to orbit • Scroll to zoom • Camera auto-orbits</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,180,320);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.75));
+const sun=new THREE.DirectionalLight(0xfff2cc,1.6);sun.position.set(60,90,40);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.far=250;
+scene.add(sun);
+const hemi=new THREE.HemisphereLight(0xbfeaff,0x3a7d44,0.5);scene.add(hemi);
+
+// helpers
+const M=(c)=>new THREE.MeshLambertMaterial({color:c});
+function box(w,h,d,c,x=0,y=0,z=0,parent=scene,shadow=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);
+  m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
+}
+function textTexture(text,bg,fg,font='bold 64px Arial'){
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=256;const g=cv.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,1024,256);g.fillStyle=fg;g.font=font;g.textAlign='center';g.textBaseline='middle';
+  g.fillText(text,512,132);const t=new THREE.CanvasTexture(cv);return t;
+}
+function sign(text,w,h,bg,fg){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.4),new THREE.MeshLambertMaterial({map:textTexture(text,bg,fg)}));
+  m.castShadow=true;return m;
+}
+// clouds
+for(let i=0;i<10;i++){const g=new THREE.Group();const x=(Math.random()-.5)*220,y=55+Math.random()*25,z=(Math.random()-.5)*220;
+  for(let j=0;j<4;j++) box(8+Math.random()*6,2.5,5,0xffffff,j*6-9,Math.random()*1.5,z,g,false);
+  g.position.set(x,y,z);scene.add(g);}
+
+// ===== FLOATING ISLAND (voxel) =====
+const island=new THREE.Group();scene.add(island);
+// stepped top layers
+box(72,3,72,0x8a5a2b,0,-1.5,0,island);
+box(66,3,66,0x6db33f,0,1.5,0,island);
+box(58,2,58,0x7ec850,0,4,0,island);
+// underside tapering voxels
+for(let layer=0;layer<7;layer++){
+  const s=58-layer*7, y=3-layer*3.2;
+  for(let x=-s/2;x<s/2;x+=4) for(let z=-s/2;z<s/2;z+=4){
+    if(Math.random()<0.85) box(3.6,3,3.6, layer%2?0x7a4e26:0x8a5a2b, x+(Math.random()-.5), y, z+(Math.random()-.5), island);
+  }
+}
+// beach ring (sand) - perimeter voxels on top
+for(let i=-28;i<=28;i+=2){
+  box(2,1,2,0xf2d98c,i,5.2,-28,island); box(2,1,2,0xf2d98c,i,5.2,28,island);
+  box(2,1,2,0xf2d98c,-28,5.2,i,island); box(2,1,2,0xf2d98c,28,5.2,i,island);
+}
+// water ring around island (floating sea disc)
+const water=new THREE.Mesh(new THREE.CylinderGeometry(52,52,1.2,48),new THREE.MeshLambertMaterial({color:0x1e90ff,transparent:true,opacity:0.9}));
+water.position.y=4.2;scene.add(water);
+// inner water channel for marina on south side
+box(20,0.6,10,0x1e90ff,0,5.1,24,island,false);
+
+// roads (dark strips on top y=5.1)
+function road(w,d,x,z){box(w,0.25,d,0x333333,x,5.15,z,island,false);}
+road(56,4,0,-12); road(4,56,12,0); road(4,56,-14,0); road(56,4,0,14); road(4,20,22,0);
+// pavements
+function pave(w,d,x,z){box(w,0.3,d,0xcccccc,x,5.2,z,island,false);}
+pave(58,1.2,0,-9.5);pave(58,1.2,0,-14.5);pave(1.2,58,9.5,0);pave(1.2,58,14.5,0);pave(58,1.2,0,11.5);pave(58,1.2,0,16.5);
+
+// palms on beach
+function palm(x,z){
+  const g=new THREE.Group();g.position.set(x,5.5,z);island.add(g);
+  for(let i=0;i<4;i++) box(0.7,1.6,0.7,0x8a5a2b,0,i*1.4,0,g);
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const leaf=box(3.2,0.25,0.8,0x2e9e3a,Math.cos(a)*1.6,5.8,Math.sin(a)*1.6,g);leaf.rotation.y=-a;}
+  box(1,0.8,1,0x8b4513,0,5.9,0,g);
+}
+[[-24,-24],[24,-24],[-24,24],[24,24],[-20,-26],[20,-26],[-26,0],[26,0],[0,-26],[0,26]].forEach(p=>palm(p[0],p[1]));
+// trees
+function tree(x,z){box(0.8,2.5,0.8,0x6b4226,x,6.7,z,island);box(3.5,3,3.5,0x228b22,x,9,z,island);box(2.4,2,2.4,0x2e9e3a,x,10.6,z,island);}
+[[-20,-20],[20,-20],[-20,20],[20,20],[-8,-20],[8,-20],[-8,20],[8,20]].forEach(p=>tree(p[0],p[1]));
+
+// ===== 1 BEACH extras: umbrellas + towels =====
+[[-18,-25],[18,-25],[-18,25],[18,25]].forEach((p,i)=>{
+  const g=new THREE.Group();g.position.set(p[0],5.5,p[1]);island.add(g);
+  box(0.2,2,0.2,0xffffff,0,1,0,g);const u=box(3,0.3,3,i%2?0xff4444:0x4488ff,0,2.1,0,g);u.rotation.y=0.4;
+  box(1.6,0.15,1,0xffffff,1.8,0.1,1.2,g,false);
+});
+
+// ===== 2 AIRPORT =====
+const airport=new THREE.Group();airport.position.set(-18,5.3,-18);island.add(airport);
+box(26,0.4,7,0x222222,0,0.2,0,airport,false); // runway
+for(let i=-11;i<=11;i+=2.2) box(1.2,0.45,0.5,0xffffff,i,0.25,0,airport,false);
+box(8,4,6,0xdddddd,-8,2,-8,airport); box(9,1,6.5,0x3366cc,-8,4.6,-8,airport);
+box(3,3,3,0xffffff,6,1.5,-8,airport); // tower base
+box(1,6,1,0x888888,6,5,-8,airport); box(3,1.5,3,0x88ccff,6,8.5,-8,airport);
+// plane
+const plane=new THREE.Group();plane.position.set(0,1.2,0);airport.add(plane);
+const fus=box(7,1.6,1.6,0xffffff,0,0,0,plane); fus.rotation.z=Math.PI/2;
+box(2.2,0.25,5,0xcc2222,0.5,0.2,0,plane); // wings
+box(1.2,1.2,1.4,0xcc2222,-3.4,0.4,0,plane); box(0.3,1.4,3,0xcc2222,-3.8,0.6,0,plane);
+box(1.4,1,1.7,0x88ccff,3.2,0.1,0,plane);
+const prop=box(0.2,2.6,0.3,0x333333,4.1,0,0,plane); // spinning prop
+plane.rotation.y=0.3;
+
+// ===== 3 BANK =====
+const bank=new THREE.Group();bank.position.set(18,5.3,-18);island.add(bank);
+box(12,7,8,0xf5f0dc,0,3.5,0,bank); box(13,1,9,0x8b4513,0,7.5,0,bank);
+const bankSign=sign('BANK',11,2.2,'#8b4513','#ffffff');bankSign.position.set(0,6.2,4.2);bank.add(bankSign);
+const bankSign2=sign('BANK',11,2.2,'#8b4513','#ffffff');bankSign2.position.set(0,6.2,-4.2);bankSign2.rotation.y=Math.PI;bank.add(bankSign2);
+box(3,3,0.3,0x332211,0,1.5,4.1,bank); box(2,2,0.3,0x88ccff,-3.5,4,4.1,bank); box(2,2,0.3,0x88ccff,3.5,4,4.1,bank);
+for(let i=-4;i<=4;i+=2) box(0.6,2.5,0.6,0x8b4513,i,1.25,4.6,bank); // columns
+
+// ===== 4 HOTEL STRIP along water (south edge) =====
+const hotelColors=[0xff8c42,0x42a5f5,0xab47bc,0x26a69a,0xffca28,0xef5350];
+hotelColors.forEach((c,i)=>{
+  const x=-22+i*8.8, h=9+((i*3)%4)*2;
+  const g=new THREE.Group();g.position.set(x,5.3,22);island.add(g);
+  box(7,h,6,c,0,h/2,0,g);
+  box(7.6,1,6.6,0xffffff,0,h+0.5,0,g);
+  const s=sign('HOTEL',6.5,1.4,'#222222','#ffeb3b');s.position.set(0,h-1.2,3.2);g.add(s);
+  for(let r=0;r<Math.floor(h/2.4);r++) for(let col=-2;col<=2;col+=2) box(1.1,1.1,0.2,0xfff9c4,col,2+r*2.4,3.05,g,false);
+});
+
+// ===== 5 MARINA with boats =====
+const marina=new THREE.Group();marina.position.set(0,5.3,24);island.add(marina);
+box(24,1,2,0x8a5a2b,0,0.5,-4,marina); // dock
+function boat(x,z,color,parent){
+  const g=new THREE.Group();g.position.set(x,0.4,z);parent.add(g);
+  box(4,1,1.6,color,0,0.5,0,g); box(1.2,1.2,1.2,0xffffff,-0.5,1.4,0,g);
+  box(0.15,2.2,0.15,0x888888,0.8,1.8,0,g); box(2,0.15,1.4,0xffffff,0.8,2.8,0,g);
+  return g;
+}
+const boats=[boat(-8,2,0xff4444,marina),boat(-4,3,0x4488ff,marina),boat(0,2,0x44cc44,marina),boat(4,3,0xffaa00,marina),boat(8,2,0xcc44cc,marina)];
+
+// ===== 6 VILLA with pool =====
+const villa=new THREE.Group();villa.position.set(-18,5.3,18);island.add(villa);
+box(10,3.5,7,0xfff8e1,0,1.75,0,villa); box(11,0.6,8,0xd84315,0,3.8,0,villa);
+box(3,2.5,3,0xfff8e1,6,1.25,0,villa); box(3.6,0.5,3.6,0xd84315,6,2.75,0,villa);
+box(6,0.5,4,0x29b6f6,-2,0.3,6.5,villa,false); // pool
+box(6.6,0.4,4.6,0xffffff,-2,0.15,6.5,villa,false);
+box(2,1.2,0.3,0x88ccff,-3,1.2,3.6,villa); box(2,1.2,0.3,0x88ccff,1,1.2,3.6,villa);
+box(2,2.4,0.3,0x5d4037,0,1.2,3.6,villa);
+
+// ===== 7 BRIDGE (to a small floating rock) =====
+const bridge=new THREE.Group();bridge.position.set(28,5.3,0);island.add(bridge);
+for(let i=0;i<6;i++){box(3,0.6,2.5,0x8a5a2b,2+i*3,0.3,0,bridge); box(0.4,2,0.4,0x666666,2+i*3,1.2,1.1,bridge); box(0.4,2,0.4,0x666666,2+i*3,1.2,-1.1,bridge);}
+box(4,2,4,0x6db33f,20,1,0,bridge); box(4,3,4,0x8a5a2b,20,-2.5,0,bridge);
+box(2,2,2,0xffcc00,20,3,0,bridge); // lighthouse-ish hut
+
+// ===== 8 HOLLYWOOD sign on hill =====
+const hill=new THREE.Group();hill.position.set(-22,5.3,22);island.add(hill);
+box(16,3,12,0x6db33f,0,1.5,0,hill); box(12,3,9,0x7ec850,0,4.5,0,hill); box(8,2.5,6,0x8fd65f,0,7.2,0,hill);
+const letters='HOLLYWOOD';
+letters.split('').forEach((ch,i)=>{
+  const s=sign(ch,2.2,2.6,'#ffffff','#000000'); // white board, black letter
+  // use canvas with transparent-ish: redraw as solid letter block instead
+  s.position.set(-9.5+i*2.15,9.6,3.2); s.rotation.y=0.15; hill.add(s);
+});
+
+
+// ===== 9/10/11 Cars & people =====
+function makeCar(color){
+  const g=new THREE.Group();
+  box(3.4,0.8,1.7,color,0,0.6,0,g); box(1.8,0.7,1.5,0x88ccff,-0.2,1.3,0,g);
+  [[-1.2,0.85],[1.2,0.85],[-1.2,-0.85],[1.2,-0.85]].forEach(p=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.3,12),M(0x111111));w.rotation.x=Math.PI/2;w.position.set(p[0],0.4,p[1]);g.add(w);});
+  return g;
+}
+const traffic=[];
+function addTraffic(color,path,speed,offset){
+  const c=makeCar(color);scene.add(c);traffic.push({c,path,speed,offset});return c;
+}
+// rectangular loop paths (x,z) on roads
+const loop=[[-26,-12],[26,-12],[26,12],[-26,12]];
+addTraffic(0xff3333,loop,0.012,0); addTraffic(0x3366ff,loop,0.009,0.4);
+addTraffic(0x33cc33,loop,0.011,0.7); addTraffic(0xffcc00,loop,0.008,0.2);
+addTraffic(0xcc33cc,loop,0.01,0.55);
+// chase: two cars on same loop, pursuer faster, always moving
+const chaseTarget=makeCar(0xeeeeee);scene.add(chaseTarget);
+const chasePursuer=makeCar(0x111111);scene.add(chasePursuer);
+// headlights for pursuer
+box(0.2,0.2,0.2,0xffff00,1.75,0.7,0.6,chasePursuer,false);box(0.2,0.2,0.2,0xffff00,1.75,0.7,-0.6,chasePursuer,false);
+// people on pavements
+const people=[];
+const personColors=[0xff5555,0x55ff55,0x5555ff,0xffff55,0xff55ff,0x55ffff,0xff8800,0x88ff00];
+for(let i=0;i<14;i++){
+  const g=new THREE.Group();
+  box(0.6,1.1,0.6,personColors[i%personColors.length],0,0.9,0,g);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.35,10,10),M(0xffcc99));head.position.y=1.8;head.castShadow=true;g.add(head);
+  scene.add(g);
+  people.push({g,axis:i%2? 'x':'z', speed:0.02+Math.random()*0.02, offset:Math.random()*50, side:(i%4-1.5)*8});
+}
+// ===== 12 HELICOPTER =====
+const heli=new THREE.Group();scene.add(heli);
+box(4,1.4,1.6,0xff3333,0,0,0,heli); box(1.8,1,1.2,0x88ccff,2.2,0.1,0,heli);
+box(0.3,1.2,0.3,0x888888,-2.2,0.6,0,heli); box(2.4,0.3,0.3,0xff3333,-2.2,1.3,0,heli);
+const rotor=box(7,0.12,0.5,0x222222,0,1.1,0,heli); const rotor2=box(0.5,0.12,7,0x222222,0,1.15,0,heli);
+const tailRotor=box(0.1,1.2,0.1,0x222222,-2.2,0.6,0.3,heli);
+
+// animation
+const clock=new THREE.Clock();
+function posOnLoop(t,path){
+  const segs=[];let total=0;
+  for(let i=0;i<path.length;i++){const a=path[i],b=path[(i+1)%path.length];const l=Math.hypot(b[0]-a[0],b[1]-a[1]);segs.push({a,b,l});total+=l;}
+  let d=((t%1)+1)%1*total;
+  for(const s of segs){if(d<=s.l){const f=d/s.l;return {x:s.a[0]+(s.b[0]-s.a[0])*f, z:s.a[1]+(s.b[1]-s.a[1])*f, ang:Math.atan2(s.b[0]-s.a[0],s.b[1]-s.a[1])};} d-=s.l;}
+  return {x:path[0][0],z:path[0][1],ang:0};
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  // camera slow orbit, island stays in frame
+  const a=t*0.08;
+  camera.position.set(Math.sin(a)*95, 48+Math.sin(t*0.15)*6, Math.cos(a)*95);
+  camera.lookAt(0,6,0);
+  // traffic
+  traffic.forEach(o=>{const p=posOnLoop(t*o.speed+o.offset,o.path);o.c.position.set(p.x,5.6,p.z);o.c.rotation.y=p.ang+Math.PI/2;});
+  // chase: pursuer slightly behind, faster, both always moving
+  const ct=(t*0.018)%1, cp=(t*0.0195-0.045)%1;
+  const pt=posOnLoop(ct,loop), pp=posOnLoop(cp,loop);
+  chaseTarget.position.set(pt.x,5.6,pt.z);chaseTarget.rotation.y=pt.ang+Math.PI/2;
+  chasePursuer.position.set(pp.x,5.6,pp.z);chasePursuer.rotation.y=pp.ang+Math.PI/2;
+  // people walk along pavements
+  people.forEach(p=>{
+    const d=((t*p.speed+p.offset)%1)*52-26;
+    if(p.axis==='x'){p.g.position.set(d,5.5,p.side-12);p.g.rotation.y=Math.sin(t*2+p.offset*10)>0?Math.PI/2:-Math.PI/2;}
+    else{p.g.position.set(p.side,5.5,d);p.g.rotation.y=Math.sin(t*2+p.offset*10)>0?0:Math.PI;}
+    p.g.position.y=5.5+Math.abs(Math.sin(t*6+p.offset*20))*0.08;
+  });
+  // helicopter circles
+  heli.position.set(Math.cos(t*0.25)*38, 28+Math.sin(t*0.7)*3, Math.sin(t*0.25)*38);
+  heli.rotation.y=-t*0.25+Math.PI/2;
+  rotor.rotation.y=t*30; rotor2.rotation.y=t*30; tailRotor.rotation.x=t*25;
+  // plane prop + gentle bob
+  prop.rotation.x=t*20; plane.position.y=1.2+Math.sin(t*2)*0.15;
+  // boats bob
+  boats.forEach((b,i)=>{b.position.y=0.4+Math.sin(t*1.5+i)*0.15;b.rotation.z=Math.sin(t+i)*0.05;});
+  water.position.y=4.2+Math.sin(t*0.8)*0.15;
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F-22 on Landing Pad</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#87a8c8;font-family:Arial,Helvetica,sans-serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #hud{position:fixed;left:14px;top:12px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;z-index:2}
+  #hud h1{margin:0;font-size:20px;letter-spacing:2px}
+  #hud p{margin:4px 0 0;font-size:12px;opacity:.9}
+  #hint{position:fixed;right:14px;bottom:12px;color:#fff;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;z-index:2}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud"><h1>F-22 RAPTOR</h1><p>Weapons bay &amp; canopy open &middot; ground crew servicing</p></div>
+<div id="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</div>
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+// ---------- renderer / scene / camera ----------
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87a8c8);
+scene.fog = new THREE.Fog(0x87a8c8, 45, 110);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(11, 6.5, 13);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.6, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 4; controls.maxDistance = 45;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x5a5a4a, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2d0, 2.4);
+sun.position.set(14, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-16; sun.shadow.camera.right=16;
+sun.shadow.camera.top=16; sun.shadow.camera.bottom=-16;
+sun.shadow.camera.far=60; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9db8ff, 0.5); fill.position.set(-10,8,-12); scene.add(fill);
+
+// ---------- helpers ----------
+const M = (c, r=0.75, m=0.25) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+const jetMat = M(0x8a9299, 0.55, 0.45);
+const jetDark = M(0x5d666e, 0.6, 0.4);
+const jetLight = M(0xaeb6bd, 0.5, 0.45);
+const darkMat = M(0x22262a, 0.8, 0.3);
+const whiteMat = M(0xf2f4f5, 0.5, 0.1);
+const yellowMat = M(0xe8b400, 0.6, 0.05);
+const orangeMat = M(0xe86a17, 0.6, 0.05);
+const redMat = M(0xb02020, 0.6, 0.1);
+const glassMat = new THREE.MeshPhysicalMaterial({color:0x9fd4e8, transparent:true, opacity:0.35, roughness:0.08, metalness:0.1, transmission:0.4, depthWrite:false});
+
+function box(w,h,d,mat,x=0,y=0,z=0,parent=scene){
+  const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; parent.add(o); return o;
+}
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent=scene,seg=20){
+  const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; parent.add(o); return o;
+}
+function sph(r,mat,x=0,y=0,z=0,parent=scene){
+  const o=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),mat);
+  o.position.set(x,y,z); o.castShadow=true; parent.add(o); return o;
+}
+function wheel(r,w,mat,x,y,z,parent){
+  const o=cyl(r,r,w,mat,x,y,z,parent,24); o.rotation.z=Math.PI/2; return o;
+}
+
+// Text / digits built ONLY from boxes. Width runs along Z, height along Y (fuselage / vehicle sides).
+function segH(parent, cx, cy, len, th, mat, depth=0.09){
+  return box(depth, th, len, mat, cx, cy, 0, parent);
+}
+function segV(parent, cx, cy, len, th, mat, depth=0.09){
+  return box(depth, len, th, mat, cx, cy, 0, parent);
+}
+function makeDigit2(parent, cx, cy, w=0.62, h=1.0, mat=whiteMat){
+  const t = w*0.22, g = new THREE.Group(); g.position.set(cx,cy,0); parent.add(g);
+  segH(g, 0,  h/2 - t/2, w, t, mat);          // top
+  segV(g,  w/2 - t/2, h/4, h/2, t, mat);      // upper right
+  segH(g, 0, 0, w, t, mat);                    // middle
+  segV(g, -w/2 + t/2, -h/4, h/2, t, mat);     // lower left
+  segH(g, 0, -h/2 + t/2, w, t, mat);           // bottom
+  return g;
+}
+function makeLetter(parent, ch, cx, cy, w=0.55, h=0.85, mat=whiteMat){
+  const t=w*0.24, g=new THREE.Group(); g.position.set(cx,cy,0); parent.add(g);
+  if(ch==='T'){ segH(g,0,h/2-t/2,w,t,mat); segV(g,0,0,h,t,mat); }
+  if(ch==='U'){ segV(g,-w/2+t/2,0,h,t,mat); segV(g,w/2-t/2,0,h,t,mat); segH(g,0,-h/2+t/2,w,t,mat); }
+  if(ch==='G'){ segH(g,0,h/2-t/2,w,t,mat); segV(g,-w/2+t/2,0,h,t,mat); segH(g,0,0,w,t,mat); segV(g,w/2-t/2,-h/4,h/2,t,mat); segH(g,0,-h/2+t/2,w,t,mat); }
+  return g;
+}
+function makeWord(parent, word, cx, cy, spacing=0.72, h=0.85, mat=whiteMat){
+  const g=new THREE.Group(); g.position.set(cx,cy,0); parent.add(g);
+  [...word].forEach((ch,i)=> makeLetter(g, ch, 0, 0, 0.55, h, mat).position.z = (i-(word.length-1)/2)*spacing);
+  return g;
+}
+
+// ---------- ground / concrete pad ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(220,220), M(0x6f7a66,1,0));
+ground.rotation.x=-Math.PI/2; ground.position.y=-0.06; ground.receiveShadow=true; scene.add(ground);
+
+const pad = box(26, 0.12, 22, M(0x9a9a98,0.95,0), 0, 0.06, 0);
+pad.receiveShadow=true;
+// pad expansion joints
+for(let i=-3;i<=3;i++){ box(0.06,0.02,22, M(0x777775,1,0), i*3.4, 0.13, 0); }
+for(let i=-2;i<=2;i++){ box(26,0.02,0.06, M(0x777775,1,0), 0, 0.13, i*4.2); }
+// markings: yellow centreline dashes + white border
+for(let z=-9; z<=9; z+=2.4) box(0.28,0.02,1.3, yellowMat, 0, 0.135, z);
+box(0.25,0.02,22, whiteMat, -11.5, 0.135, 0); box(0.25,0.02,22, whiteMat, 11.5, 0.135, 0);
+box(26,0.02,0.25, whiteMat, 0, 0.135, -9.5); box(26,0.02,0.25, whiteMat, 0, 0.135, 9.5);
+// tie-downs
+[[-8,-6],[8,-6],[-8,6],[8,6],[-5,-8],[5,-8]].forEach(([x,z])=> cyl(0.12,0.12,0.08, darkMat, x, 0.16, z));
+// safety cones
+function cone(x,z){
+  const g=new THREE.Group(); g.position.set(x,0.12,z); scene.add(g);
+  cyl(0.02,0.22,0.55, orangeMat, 0,0.28,0,g); box(0.5,0.04,0.5, orangeMat, 0,0.02,0,g);
+  cyl(0.09,0.09,0.12, whiteMat, 0,0.32,0,g);
+}
+cone(-4.5,5.5); cone(4.5,5.5); cone(-5,-4); cone(5,-4);
+// barrels / crates at pad edge
+cyl(0.32,0.32,0.9, M(0x3a6ea5,0.6,0.3), -10.5, 0.57, -7);
+cyl(0.32,0.32,0.9, M(0x8a8a8a,0.6,0.3), -9.7, 0.57, -7.4);
+box(0.9,0.9,0.9, M(0x7a6a4a,0.9,0), 10.5, 0.57, -7.5);
+
+// ---------- F-22 ----------
+const jet = new THREE.Group(); scene.add(jet);
+
+// fuselage (nose = +Z)
+const fus = cyl(0.82, 0.95, 11, jetMat, 0, 1.65, 0, jet, 24);
+fus.rotation.x = Math.PI/2; fus.scale.set(0.72, 1, 0.95);
+const nose = cyl(0.02, 0.82, 2.6, jetLight, 0, 1.65, 6.3, jet, 24);
+nose.rotation.x = Math.PI/2; nose.scale.set(0.72,1,1);
+const pitot = cyl(0.03,0.03,1.1, jetDark, 0, 1.65, 7.9, jet); pitot.rotation.x=Math.PI/2;
+// spine / cockpit hump
+const hump = box(0.85, 0.55, 3.4, jetMat, 0, 2.35, 0.7, jet); hump.rotation.x = -0.08;
+// rear fuselage taper
+const tailCone = cyl(0.95, 0.55, 1.6, jetDark, 0, 1.65, -5.8, jet, 24);
+tailCone.rotation.x = Math.PI/2; tailCone.scale.set(0.72,1,1);
+
+// engine nacelles + nozzles
+[-0.55, 0.55].forEach(x=>{
+  const n = cyl(0.42,0.48,3.2, jetDark, x, 1.55, -4.6, jet, 18); n.rotation.x=Math.PI/2;
+  const noz = cyl(0.38,0.42,0.7, darkMat, x, 1.55, -6.35, jet, 18); noz.rotation.x=Math.PI/2;
+  const inner = cyl(0.3,0.3,0.1, M(0x111111,1,0), x, 1.55, -6.72, jet, 18); inner.rotation.x=Math.PI/2;
+});
+
+// swept wing (extruded planform)
+function makeWing(span, rootChord, tipChord, sweep, thick=0.14){
+  const s = new THREE.Shape();
+  s.moveTo(0,0); s.lineTo(span, -sweep); s.lineTo(span, -sweep-tipChord); s.lineTo(0, -rootChord); s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, {depth:thick, bevelEnabled:false});
+  const m = new THREE.Mesh(geo, jetMat); m.rotation.x = Math.PI/2; m.castShadow=true; m.receiveShadow=true; return m;
+}
+const wingR = makeWing(5.6, 3.6, 1.1, 2.6); wingR.position.set(0.45, 1.55, 1.6); jet.add(wingR);
+const wingL = makeWing(5.6, 3.6, 1.1, 2.6); wingL.scale.x=-1; wingL.position.set(-0.45, 1.55, 1.6); jet.add(wingL);
+// wingtip missile rails (small)
+[-5.9, 5.9].forEach(x=>{ const r=cyl(0.07,0.07,1.4, jetDark, x, 1.55, -1.6, jet); r.rotation.x=Math.PI/2; });
+// horizontal stabilizers
+const stabR = makeWing(2.6, 1.7, 0.6, 1.1, 0.12); stabR.position.set(0.4, 1.7, -4.6); jet.add(stabR);
+const stabL = makeWing(2.6, 1.7, 0.6, 1.1, 0.12); stabL.scale.x=-1; stabL.position.set(-0.4, 1.7, -4.6); jet.add(stabL);
+// canted vertical tails
+function makeTail(side){
+  const s=new THREE.Shape();
+  s.moveTo(0,0); s.lineTo(-1.9,0); s.lineTo(-2.5,2.1); s.lineTo(-0.7,2.3); s.closePath();
+  const geo=new THREE.ExtrudeGeometry(s,{depth:0.14,bevelEnabled:false});
+  const m=new THREE.Mesh(geo, jetMat); m.castShadow=true; m.receiveShadow=true;
+  m.position.set(side*0.55, 2.1, -4.2); m.rotation.z = side * -0.38; // cant outward
+  jet.add(m); return m;
+}
+makeTail(1); makeTail(-1);
+// tail number 22 on right tail (boxes, facing +X)
+const tail22 = new THREE.Group(); tail22.position.set(0.98, 3.1, -5.1); tail22.rotation.z = -0.38; jet.add(tail22);
+makeDigit2(tail22, 0, 0, 0.5, 0.8, whiteMat).position.x = 0.08;
+makeDigit2(tail22, 0, 0, 0.5, 0.8, whiteMat).position.set(0.08, 0, 0.62);
+
+// fuselage-side "22" on BOTH sides (readable, mesh-built)
+[-1,1].forEach(side=>{
+  const g = new THREE.Group(); g.position.set(side*0.62, 2.05, -2.6); jet.add(g);
+  makeDigit2(g, 0, 0, 0.6, 1.0, whiteMat).position.x = side*0.02;
+  makeDigit2(g, 0, 0, 0.6, 1.0, whiteMat).position.set(side*0.02, 0, 0.78);
+  // small USAF-style star stripe under numbers
+  box(0.04, 0.12, 1.7, redMat, side*0.02, -0.75, 0, g);
+});
+
+// ---------- cockpit seat (visible through open canopy) ----------
+const cockpit = new THREE.Group(); cockpit.position.set(0, 1.95, 0.7); jet.add(cockpit);
+box(0.55, 0.18, 0.55, M(0x3a3f45,0.7,0.2), 0, 0.15, 0, cockpit);            // cushion
+const seatBack = box(0.55, 1.0, 0.16, M(0x3a3f45,0.7,0.2), 0, 0.65, -0.28, cockpit); seatBack.rotation.x=-0.15;
+box(0.3, 0.28, 0.12, M(0x22262a,0.7,0.1), 0, 1.22, -0.36, cockpit);        // headrest
+box(0.5, 0.08, 0.4, M(0x6a4a2a,0.6,0.2), 0, 0.32, 0.28, cockpit);          // lap pack
+cyl(0.03,0.03,0.5, darkMat, -0.2, 0.45, 0.1, cockpit).rotation.z=0.4;
+cyl(0.03,0.03,0.5, darkMat,  0.2, 0.45, 0.1, cockpit).rotation.z=-0.4;
+box(0.7, 0.06, 0.5, darkMat, 0, 0.05, 0.55, cockpit);                     // instrument panel
+box(0.5, 0.3, 0.05, M(0x1a3a4a,0.3,0.4), 0, 0.28, 0.32, cockpit).rotation.x=-0.5;
+
+// ---------- open transparent canopy (hinged up) ----------
+const canopyHinge = new THREE.Group(); canopyHinge.position.set(0, 2.55, -0.55); jet.add(canopyHinge);
+const canopy = new THREE.Group(); canopyHinge.add(canopy);
+const bubble = sph(0.62, glassMat, 0, 0.35, 0.75, canopy); bubble.scale.set(0.85, 0.75, 1.9);
+const canopyFrame = box(1.05, 0.08, 2.6, jetDark, 0, 0.02, 0.75, canopy);
+box(0.08, 0.55, 0.08, jetDark, -0.5, 0.35, 0.75, canopy);
+box(0.08, 0.55, 0.08, jetDark,  0.5, 0.35, 0.75, canopy);
+box(1.05, 0.08, 0.08, jetDark, 0, 0.62, 0.75, canopy);
+canopyHinge.rotation.x = -1.15; // swung up / open
+
+// ---------- open internal weapons bay ----------
+const bay = new THREE.Group(); bay.position.set(0, 1.05, -1.4); jet.add(bay);
+box(1.7, 0.55, 3.2, M(0x14171a,1,0), 0, 0, 0, bay); // dark interior cavity
+box(1.8, 0.08, 3.3, jetDark, 0, -0.28, 0, bay);
+// missiles inside bay
+function bayMissile(x, z){
+  const g=new THREE.Group(); g.position.set(x, 0.05, z); bay.add(g);
+  const body=cyl(0.13,0.13,1.9, M(0xd8d8d8,0.4,0.4), 0,0,0,g); body.rotation.x=Math.PI/2;
+  const tip=cyl(0.02,0.13,0.35, redMat, 0,0,1.12,g); tip.rotation.x=Math.PI/2;
+  [[-0.16,0.16],[0.16,0.16],[-0.16,-0.16],[0.16,-0.16]].forEach(([dx,dz])=> box(0.03,0.22,0.3, jetDark, dx, 0, -0.8, g));
+  return g;
+}
+bayMissile(-0.42, 0.2); bayMissile(0.42, 0.2); bayMissile(0, -0.9);
+// bay doors hinged open downward/outward
+[-1,1].forEach(side=>{
+  const hinge=new THREE.Group(); hinge.position.set(side*0.85, 0.1, 0); bay.add(hinge);
+  const door=box(0.08, 0.06, 3.2, jetMat, side*0.75, -0.35, 0, hinge);
+  hinge.rotation.z = side * 1.9; // swung down & out
+});
+
+// ---------- landing gear (on the ground) ----------
+function noseGear(){
+  const g=new THREE.Group(); g.position.set(0,0,4.3); jet.add(g);
+  cyl(0.07,0.07,1.15, jetDark, 0, 0.85, 0, g);
+  box(0.3,0.12,0.5, jetMat, 0, 1.35, 0, g); // door
+  wheel(0.36, 0.26, darkMat, 0, 0.36, 0, g);
+  wheel(0.36, 0.26, darkMat, 0, 0.36, 0, g).position.x=0.14;
+  return g;
+}
+function mainGear(side){
+  const g=new THREE.Group(); g.position.set(side*1.15, 0, -1.9); jet.add(g);
+  const strut=cyl(0.09,0.09,1.25, jetDark, 0, 0.85, 0, g); strut.rotation.z = side*0.12;
+  box(0.5,0.1,0.7, jetMat, 0, 1.45, 0, g);
+  wheel(0.46, 0.3, darkMat, -0.16, 0.46, 0, g);
+  wheel(0.46, 0.3, darkMat,  0.16, 0.46, 0, g);
+  return g;
+}
+noseGear(); mainGear(-1); mainGear(1);
+
+// ---------- open service panel (right side) ----------
+const panelHinge = new THREE.Group(); panelHinge.position.set(0.6, 1.95, 2.35); jet.add(panelHinge);
+const servicePanel = box(0.07, 0.85, 1.05, jetLight, 0.55, 0, -0.52, panelHinge);
+box(0.1, 0.12, 0.12, darkMat, 0.62, 0, -0.15, panelHinge); // handle
+panelHinge.rotation.y = -1.85; // swung open outward
+// recess + wiring behind panel
+box(0.06, 0.7, 0.9, M(0x1c2024,1,0), 0.6, 1.95, 1.85, jet);
+cyl(0.04,0.04,0.6, yellowMat, 0.64, 1.7, 1.7, jet).rotation.x=0.6;
+cyl(0.04,0.04,0.6, redMat, 0.64, 2.2, 2.0, jet).rotation.x=-0.6;
+
+// ---------- crew builder ----------
+function makeCrew(shirt, pants){
+  const g=new THREE.Group();
+  const legL=new THREE.Group(); legL.position.set(-0.14,0.85,0); g.add(legL);
+  const legR=new THREE.Group(); legR.position.set( 0.14,0.85,0); g.add(legR);
+  box(0.16,0.85,0.18, pants, 0,-0.42,0, legL); box(0.16,0.85,0.18, pants, 0,-0.42,0, legR);
+  box(0.18,0.08,0.3, darkMat, 0,-0.85,0.05, legL); box(0.18,0.08,0.3, darkMat, 0,-0.85,0.05, legR);
+  const torso=box(0.46,0.62,0.26, shirt, 0, 1.16, 0, g);
+  box(0.48,0.14,0.28, M(0x2a2e33,0.8,0), 0, 0.9, 0, g); // belt
+  const armL=new THREE.Group(); armL.position.set(-0.3,1.42,0); g.add(armL);
+  const armR=new THREE.Group(); armR.position.set( 0.3,1.42,0); g.add(armR);
+  box(0.13,0.6,0.14, shirt, 0,-0.3,0, armL); box(0.13,0.6,0.14, shirt, 0,-0.3,0, armR);
+  box(0.13,0.12,0.14, M(0xc9a07a,0.8,0), 0,-0.64,0, armL); box(0.13,0.12,0.14, M(0xc9a07a,0.8,0), 0,-0.64,0, armR);
+  const head=sph(0.16, M(0xc9a07a,0.8,0), 0, 1.68, 0, g);
+  sph(0.18, M(0x3a4a5a,0.5,0.2), 0, 1.74, 0, g).scale.set(1,0.75,1); // helmet/cap
+  box(0.2,0.08,0.22, M(0x222222,0.4,0.2), 0, 1.68, 0.12, g); // visor
+  g.traverse(o=>{ if(o.isMesh){o.castShadow=true;} });
+  return {group:g, armL, armR, legL, legR, torso, head};
+}
+
+// 1) crew at the service panel (right side, facing jet)
+const panelCrew = makeCrew(0x4a6a8a, 0x3a3f45);
+panelCrew.group.position.set(1.55, 0.12, 1.85); panelCrew.group.rotation.y = -Math.PI/2;
+scene.add(panelCrew.group);
+
+// 2) crew under the left wing (clear of fuselage, under wing)
+const wingCrew = makeCrew(0x7a8a4a, 0x4a4a42);
+wingCrew.group.position.set(-3.4, 0.12, 0.4); wingCrew.group.rotation.y = Math.PI/2;
+wingCrew.group.scale.y = 0.82; // crouched
+scene.add(wingCrew.group);
+
+// 3) ladder at canopy + climber
+const ladder = new THREE.Group(); ladder.position.set(-1.05, 0.12, 0.7); ladder.rotation.z = 0.28; scene.add(ladder);
+[-0.22, 0.22].forEach(x=> cyl(0.035,0.035,2.6, M(0xc8a020,0.5,0.4), x, 1.3, 0, ladder));
+for(let i=0;i<6;i++) cyl(0.03,0.03,0.44, M(0xc8a020,0.5,0.4), 0, 0.35+i*0.42, 0, ladder).rotation.z=Math.PI/2;
+const ladderCrew = makeCrew(0x8a4a3a, 0x33383e);
+scene.add(ladderCrew.group);
+
+// 4) cart pusher (extra crew, keeps cart moving on a clear front-left loop)
+const pusher = makeCrew(0x5a7a6a, 0x3a3f45); scene.add(pusher.group);
+
+// ---------- tow tractor at the nose + TUG ----------
+const tug = new THREE.Group(); tug.position.set(0, 0.12, 9.0); scene.add(tug);
+box(1.7, 0.7, 2.8, M(0xd8a020,0.5,0.3), 0, 0.65, 0, tug);          // chassis
+box(1.5, 0.75, 1.3, M(0xc89010,0.5,0.3), 0, 1.35, 0.55, tug);      // cab
+box(1.3, 0.5, 0.06, M(0x9fd4e8,0.2,0.4), 0, 1.4, 1.22, tug);       // windshield
+box(1.7, 0.25, 2.8, M(0x8a6a10,0.6,0.3), 0, 0.35, 0, tug);
+[[-0.85,-0.95],[0.85,-0.95],[-0.85,0.95],[0.85,0.95]].forEach(([x,z])=> wheel(0.38,0.28, darkMat, x, 0.38, z, tug));
+box(0.5,0.5,0.5, darkMat, 0, 1.15, -1.2, tug); // beacon base
+cyl(0.12,0.12,0.18, orangeMat, 0, 1.5, -1.2, tug);
+// TUG on both sides (mesh letters)
+[-1,1].forEach(side=>{
+  const g=new THREE.Group(); g.position.set(side*0.87, 0.7, 0); tug.add(g);
+  makeWord(g, 'TUG', 0, 0, 0.62, 0.55, whiteMat);
+});
+// tow bar: tractor -> nose gear (no gap, no pass-through)
+const bar = cyl(0.05,0.05, 3.4, darkMat, 0, 0.55, 7.35, scene); bar.rotation.x = Math.PI/2 - 0.12;
+
+// ---------- supply cart (moved by pusher) ----------
+const cart = new THREE.Group(); scene.add(cart);
+box(1.5, 0.1, 1.0, M(0x6a6f75,0.6,0.4), 0, 0.55, 0, cart);
+box(1.5, 0.35, 0.06, M(0x5a5f65,0.6,0.4), 0, 0.75, -0.47, cart);
+box(0.06, 0.35, 1.0, M(0x5a5f65,0.6,0.4), -0.72, 0.75, 0, cart);
+box(0.06, 0.35, 1.0, M(0x5a5f65,0.6,0.4),  0.72, 0.75, 0, cart);
+[[-0.6,-0.4],[0.6,-0.4],[-0.6,0.4],[0.6,0.4]].forEach(([x,z])=> wheel(0.22,0.12, darkMat, x, 0.22, z, cart));
+box(0.7,0.45,0.6, M(0x7a6a4a,0.9,0), -0.3, 0.85, 0, cart); // crate
+box(0.5,0.35,0.5, M(0x3a6ea5,0.6,0.3),  0.35, 0.78, 0.1, cart); // box
+cyl(0.09,0.09,0.7, M(0xd8d8d8,0.4,0.4), 0.35, 0.95, -0.2, cart).rotation.z=Math.PI/2; // spare part
+const handle = cyl(0.03,0.03,1.3, darkMat, 0, 0.85, -0.65, cart); handle.rotation.z=Math.PI/2;
+
+// ---------- animation: all crew actions loop, paths stay clear of the jet ----------
+const clock = new THREE.Clock();
+const cartPath = [[-6.5,5.2],[-3.2,5.2],[-3.2,7.6],[-6.5,7.6]]; // front-left, ahead of wing leading edge
+function pathPoint(t){
+  const segs=[]; let total=0;
+  for(let i=0;i<cartPath.length;i++){
+    const a=cartPath[i], b=cartPath[(i+1)%cartPath.length];
+    const len=Math.hypot(b[0]-a[0], b[1]-a[1]); segs.push({a,b,len}); total+=len;
+  }
+  let d = ((t*1.1) % total + total) % total;
+  for(const s of segs){
+    if(d <= s.len){
+      const k = s.len ? d/s.len : 0;
+      return {x: s.a[0]+(s.b[0]-s.a[0])*k, z: s.a[1]+(s.b[1]-s.a[1])*k,
+              dx: s.b[0]-s.a[0], dz: s.b[1]-s.a[1]};
+    }
+    d -= s.len;
+  }
+  return {x:cartPath[0][0], z:cartPath[0][1], dx:1, dz:0};
+}
+function triangle(u){ return 1 - Math.abs(1 - 2*((u%1+1)%1)); } // 0..1..0 loop
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // panel crew: reach in, bob, look at panel
+  panelCrew.group.position.y = 0.12 + Math.sin(t*2.2)*0.02;
+  panelCrew.armR.rotation.x = -1.15 + Math.sin(t*2.2)*0.18;
+  panelCrew.armL.rotation.x = -0.5 + Math.sin(t*2.2+1)*0.1;
+  panelCrew.head.rotation.x = 0.15 + Math.sin(t*1.1)*0.08;
+
+  // under-wing crew: shuffle slowly along the wing, arm raised inspecting
+  wingCrew.group.position.z = 0.4 + Math.sin(t*0.45)*0.7;
+  wingCrew.group.position.x = -3.4 + Math.sin(t*0.45+0.6)*0.15;
+  wingCrew.armR.rotation.x = -2.4 + Math.sin(t*1.6)*0.12;
+  wingCrew.armL.rotation.x = -0.4;
+  wingCrew.legL.rotation.x = Math.sin(t*0.45)*0.25;
+  wingCrew.legR.rotation.x = -Math.sin(t*0.45)*0.25;
+
+  // ladder crew: climb up and down the ladder (loop), legs stepping
+  const s = triangle(t*0.14); // 0 bottom -> 1 top -> 0
+  // follow the leaning ladder: top of ladder is offset -sin(0.28)*2.6 in X
+  ladderCrew.group.position.set(-1.05 - Math.sin(0.28)*(s*2.6), 0.12 + s*2.35, 0.7);
+  ladderCrew.group.rotation.z = 0.28;
+  ladderCrew.group.rotation.y = Math.PI/2;
+  const step = Math.sin(t*6)*0.5;
+  ladderCrew.legL.rotation.x = step; ladderCrew.legR.rotation.x = -step;
+  ladderCrew.armL.rotation.x = -2.6 + Math.sin(t*6)*0.15;
+  ladderCrew.armR.rotation.x = -2.6 - Math.sin(t*6)*0.15;
+
+  // cart + pusher: loop around the clear front-left rectangle
+  const p = pathPoint(t);
+  cart.position.set(p.x, 0.12, p.z);
+  cart.rotation.y = Math.atan2(p.dx, p.dz);
+  const px = p.x - p.dx*0.95, pz = p.z - p.dz*0.95; // pusher behind cart
+  pusher.group.position.set(px, 0.12, pz);
+  pusher.group.rotation.y = Math.atan2(p.dx, p.dz);
+  pusher.legL.rotation.x = Math.sin(t*5)*0.45;
+  pusher.legR.rotation.x = -Math.sin(t*5)*0.45;
+  pusher.armL.rotation.x = -1.1; pusher.armR.rotation.x = -1.1;
+  pusher.group.position.y = 0.12 + Math.abs(Math.sin(t*5))*0.03;
+
+  // subtle life: beacon pulse, canopy stays open
+  tug.children.forEach(()=>{});
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+{
+  "id": "05-drum-machine",
+  "title": "Drum machine",
+  "prompt": "Build a drum machine in one self-contained HTML file. Go wild. Make it feel like an instrument you want to keep playing.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, a library, or any other file. Synthesize every sound in the browser. Do not download samples.\n\nInclude all of these:\n\n1. Eight rows. Six are named KICK, SNARE, HAT, CLAP, TOM, and COWBELL. Invent two more and name them on screen.\n2. Sixteen steps, numbered.\n3. Click a cell to toggle it.\n4. Play and stop.\n5. The current step is lit while the beat plays.\n6. A tempo slider from 80 to 160. The number is shown.\n7. A STRAIGHT button. It puts the kick on steps 1, 5, 9, and 13, and the snare on steps 5 and 13.\n8. A volume slider on every row.\n9. A swing toggle you can hear.\n10. A count of how many cells are on.\n11. Pads on screen, and keys on the keyboard, that play the same sounds as the rows.\n12. Something in the picture reacts to the hits. The kick moves it the most.\n13. A filter or a delay. Turning it up changes the sound.\n14. Four pattern slots, named A, B, C, and D. A control plays them in order as one longer loop.\n15. Add three surprise features of your own. Each one is labeled on screen, does something you can see or hear, and works while the beat plays.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. No libraries.\nSounds are synthesized. No downloaded samples.\nRows include KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus two the model invents.\nSixteen numbered steps. Click toggles a cell. Play and stop. The current step is lit.\nTempo is shown, from 80 to 160. STRAIGHT fills kick on 1, 5, 9, 13 and snare on 5 and 13.\nA volume slider per row, a swing toggle, and a count of active cells.\nOn-screen pads and keyboard keys play the same sounds.\nThe picture reacts to the hits. A filter or a delay can be heard.\nFour pattern slots can be chained. Three surprise features, chosen by the model, are labeled and work while the beat plays.\n",
+  "artifact": "work/05-drum-machine/index.html",
+  "output": "Built `index.html` — a single self-contained drum machine (no external files, libraries, or samples; all sounds synthesized with Web Audio).\n\n**Included:**\n- 8 rows: KICK, SNARE, HAT, CLAP, TOM, COWBELL, plus invented **SHAKER** and **GONG** — 16 numbered steps, click-to-toggle cells\n- Play/stop, lit current step, tempo slider (80–160 BPM, number shown), STRAIGHT button (kick 1·5·9·13, snare 5·13)\n- Per-row volume sliders, audible SWING toggle, live cells-on count\n- 8 on-screen pads + keyboard keys (A S D F G H J K, Space = play/stop, 1–4 = slots)\n- Canvas drum head that reacts to every hit — kick moves it most, with expanding rings and per-voice energy meters\n- Lowpass FILTER and feedback DELAY sliders that audibly change the sound\n- Pattern slots A–D with a CHAIN control that plays them in order as one longer loop\n\n**Three surprise features** (labeled, work while playing): **HUMANIZE** (random velocity/timing), **AUTO-FILL** (tom/snare fill every 4th bar), and **VINYL CRACKLE** (live record pops). Plus RANDOMIZE and CLEAR.\n\nVerified JS syntax with `node --check`.",
+  "reasoning": "Build drum machine single HTML. Need explore folder.\n\nNeed design rich instrument.\n\nRequirements checklist:\n- 8 rows: KICK, SNARE, HAT, CLAP, TOM, COWBELL + 2 invented: e.g., RIMSHOT? SHAKER? Let's do \"PERC\"?? Better: \"SIZZLE\" (noise burst high) and \"BASS\" ??? Invent: \"WOBBLE\" (sine wobble) and \"CRASH\" (cymbal). Or \"RICKET\" and \"GONG\". Choose: RIM and GONG? Let's do \"SHAKER\" and \"GONG\" - distinct synth.\nActually rows: KICK, SNARE, HAT, CLAP, TOM, COWBELL, SHAKER, GONG\n\n- 16 steps numbered\n- click toggle\n- play/stop\n- current step lit\n- tempo 80-160 shown\n- STRAIGHT button kick 1,5,9,13 snare 5,13 (1-indexed => indices 0,4,8,12 and 4,12)\n- volume slider every row\n- swing toggle audible\n- count cells on\n- pads on screen + keyboard keys play same sounds\n- something in picture reacts to hits, kick moves most. Visualizer: big drum / orb / bars? Implement canvas visualizer + a \"drum head\" that scales, plus per-row flash, plus spectrum? Use analyser? Simpler: visual impact system: central orb scales/rotates based on hit velocity, kick biggest. Also background pulse.\n- filter or delay. Turning up changes sound. Do both? Filter cutoff slider + Delay mix. Provide FILTER slider and DELAY slider.\n- Four pattern slots A B C D. Control plays them in order as one longer loop. So chain mode toggle: when CHAIN ON, playback goes A->B->C->D sequentially (each 16 steps). Need save/load? Slots: click slot to save current pattern to it, double? Need intuitive: Click slot letter to load it; SHIFT+click or SAVE button? Better: Each slot button: click loads, and there's SAVE button? Simpler: Click slot loads; long? Provide \"SAVE\" mode? Design: Slot buttons: click = load, right-click / shift-click = save. Also add small save icon? Alternative: Two rows: slots A-D, and a \"STORE\" toggle? Easiest discoverable: Click slot to recall, press SAVE then click slot to store. Implement STORE ARM button. Also auto? Let's implement: Click slot loads. Shift+click saves. And a dedicated \"💾 SAVE TO SLOT\" ??? Hmm need visible.\n\nBetter: Each slot is button; below it small \"save\" mini button? That clutters but clear. Do: Slot buttons A-D large; clicking loads. Holding? Let's do: Click loads, and there's a \"STORE\" button that when active, next slot click stores current pattern there (button flashes). Also double-click stores. Document on screen hint.\n\nChain control: CHAIN toggle (CHAIN: OFF/ON). When ON, sequence cycles A B C D. When OFF, plays currently selected slot (active slot). Need patterns storage: patterns[4] each 8x16 bool. Current editing pattern is separate? When loading slot, copy into editor. When storing, copy editor into slot. When chain playing, playback reads from patterns array directly, not editor? But editing while playing? Simpler: playback always reads from patterns[activeSlot] if chain off, or patterns[chainIndex] if chain on. Editor edits patterns[activeSlot] directly (live). That makes store unnecessary? But then slots are just patterns, editing edits slot. That is clean: selecting slot switches editor to that pattern. Chain plays through all. That satisfies \"Four pattern slots\" and \"control plays them in order\". Add also COPY? But then SAVE concept redundant. However requirement 14 just says four slots named, control plays them in order as longer loop. So direct editing per slot is acceptable and intuitive. Add also \"CLEAR\" and \"RANDOMIZE\" maybe surprise.\n\nBut to be safe, also add STORE? If editing directly, no need. I'll implement direct: click slot = select/edit that pattern. Chain toggle plays A→B→C→D. Show chain progress.\n\n- Three surprise features labeled, visible/audible, work while beat plays:\n  1. HUMANIZE toggle - random velocity/timing jitter per hit.\n  2. FILL button / AUTO-FILL toggle - every 4th bar adds fill (snare roll / tom fill) ??? Implement \"FILL\" toggle: on last bar of chain / every 4 bars, steps 13-16 get extra hits. Or a FILL button triggers one-shot fill immediately.\n  3. RAIN / ??? \"ECHO RAIN\" ??? Better: \"VINYL CRACKLE\" toggle - adds crackle noise while playing.\n  4. \"KICK PUNCH\" ??? \n  5. \"DOUBLE-TIME HATS\" toggle - subdivides hats?\n  6. \"MORPH\" ???\n\nPick three clear:\n - HUMANIZE (toggle)\n - AUTO-FILL (toggle) - every 4th loop, last 4 steps play fill pattern overriding? Implement: when enabled and barCount %4==3, steps 12-15 (13-16) trigger fill sounds (tom/snare roll) regardless.\n - CRACKLE (toggle) - vinyl crackle loop noise.\n - Also maybe \"PAN SWEEP\" ??? Need only 3, but add extra: \"RANDOMIZE\" button and \"CLEAR\" button as utilities, plus \"TAP TEMPO\"? Keep 3 surprises labeled SURPRISE section.\n\nAlso add: velocity? Pad hit flashes.\n\nAudio synthesis: WebAudio. Master chain: masterGain -> filter (lowpass) -> delay send? Structure: drumBus -> filter -> master -> destination. Delay: delayNode feedback, wet gain controlled by DELAY slider, send from drumBus.\n\nSynth functions:\n kick: sine pitch drop 150->40, gain env, click.\n snare: noise burst bandpass 1800 + tone 180\n hat: highpass noise short 0.05\n clap: noise bursts 3 + tail bandpass 1200\n tom: sine 180->90\n cowbell: square 540+800? Use two squares 587, 830 with bandpass, decay 0.3\n shaker: highpass noise short 0.08 softer, maybe bandpass 6000\n gong: inharmonic partials sine 120, 210, 340, 520 decay 1.2\n\nNoise buffer precomputed.\n\nScheduler: lookahead 25ms, interval 25ms, schedule 16th notes. Swing: delay odd steps (index 1,3,5...) by swingAmount * stepDuration *0.5? Swing toggle: when on, swing 0.35? Add swing amount? Toggle only required. Use 0.18 offset? Make audible: odd 16ths delayed by 0.22 * duration.\n\nVisual: Canvas visualizer: central drum head circle that scales on hits (kick biggest), rings, bars per row? Also step playhead. Plus pads flash, row label flash.\n\nKeyboard: map keys: Q W E R T Y U I ? Or A S D F G H J K ? Use: KICK: A / 1? Let's map: \nKICK: A (also Space? no)\nSNARE: S\nHAT: D\nCLAP: F\nTOM: G\nCOWBELL: H\nSHAKER: J\nGONG: K\nAlso show key on pad and row.\nPrevent when typing? No inputs text.\n\nPads: 8 big pads grid, click/touch triggers, flash, also visual impact.\n\nCount: \"CELLS ON: X / 128\" update.\n\nTempo slider 80-160 display BPM.\n\nVolume per row: range 0-100.\n\nFilter slider: cutoff 200-18000 log? Use range 200-16000, display Hz. Delay slider 0-100 wet.\n\nPlay/stop button toggles, also Spacebar? Space toggles play (prevent scroll). Good.\n\nSTRAIGHT button: sets kick/snare as specified, preserving others? Spec: puts kick... and snare... So set those rows exactly, leave others? Safer set those rows exactly to pattern, others untouched. Show toast.\n\nExtra: Randomize, Clear, Copy? Add RANDOMIZE and CLEAR buttons.\n\nDesign: dark, neon, chunky. Use CSS grid for sequencer: label column, volume, 16 cells. Cells grouped in 4s (visual separator every 4). Step numbers header 1-16.\n\nCurrent step lit: column highlight + cell active class .playing.\n\nChain indicator: show A B C D progress, current slot highlighted during chain.\n\nHumanize: velocity random 0.7-1.0, timing jitter +-8ms (except swing?).\n\nAuto-fill: when bar %4 ==3 (4th bar), steps 12-15 (indices) trigger fill: tom on 12,13,14, snare 15 etc plus extra hats. Implement in scheduler: if autoFill && bar%4==3 && step>=12, trigger fill sounds regardless of pattern (in addition). Visual flash.\n\nCrackle: when enabled, schedule crackle pops randomly via interval? Use noise buffer loop through lowpass with random gain? Simpler: setInterval 80ms random pop if playing and crackle on. Or continuous crackle node: bufferSource loop noise through gain 0.02 with random? Use interval pops.\n\nAlso visual reaction: impact variable decays, canvas draws orb scale = 1+impact, kick impact 1.0, snare 0.6, etc. Also background hue shift, drum head ripple rings array.\n\nNeed ensure audio context resume on first interaction.\n\nWrite file.\n\nCheck syntax quickly with node? Extract script? Use python parse? Quick check file exists, maybe run node --check on extracted script.\n\nPotential bug: toggleBtn logic: fn toggles variable, then class toggle, text based on class. Works.\n\nBut playSound called before ctx? In cell click ensureAudio then playSound uses ctx.currentTime ok. In scheduleStep, playSound uses impact etc defined later? impact declared with let in visualizer section after scheduler definition but schedule only runs after start, by then initialized. However playSound references rings/energies defined later - also only called after init. But `let impact` TDZ if playSound called before draw section executes? Script runs top to bottom synchronously, no calls before end except renderAll. So fine.\n\nOne issue: In scheduleStep, highlight uses setTimeout capturing step/slot - ok.\n\nChain barCount: when chain, slot = barCount %4, but barCount increments when step wraps, scheduler while loop increments after scheduling last step. Good.\n\nDelay initial: set on tempo input only; initial delayTime 0.375 corresponds 120bpm dotted? fine.\n\nCheck grid: first two divs empty, then step numbers, then rows each label+vol+16 cells = grid columns 18 correct.\n\nDeliver concise.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 33963,
+    "completion_tokens": 12983,
+    "total_tokens": 46946
+  },
+  "latency_ms": 41113,
+  "started_at": "2026-12-26T22:36:34Z",
+  "ended_at": "2026-12-26T22:37:16Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 315.79,
+  "decode_tokens_per_second": 329.32,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.822,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2216,
+        "completion_tokens": 91,
+        "total_tokens": 2307,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2216,
+        "prompt_ms": 526.8,
+        "prompt_per_token_ms": 0.238,
+        "prompt_per_second": 4206.5,
+        "predicted_n": 91,
+        "predicted_ms": 238.1,
+        "predicted_per_token_ms": 2.616,
+        "predicted_per_second": 382.2,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 13,
+        "decode_window_tokens": 91,
+        "draft_n": 165,
+        "draft_n_accepted": 77
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 35.495,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2379,
+        "completion_tokens": 12122,
+        "total_tokens": 14501,
+        "prompt_tokens_details": {
+          "cached_tokens": 2306
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2094
+        }
+      },
+      "timings": {
+        "cache_n": 2306,
+        "prompt_n": 73,
+        "prompt_ms": 24.0,
+        "prompt_per_token_ms": 0.329,
+        "prompt_per_second": 3041.7,
+        "predicted_n": 12122,
+        "predicted_ms": 35410.0,
+        "predicted_per_token_ms": 2.921,
+        "predicted_per_second": 342.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1783,
+        "decode_window_tokens": 12122,
+        "draft_n": 26608,
+        "draft_n_accepted": 10337
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.964,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 14525,
+        "completion_tokens": 225,
+        "total_tokens": 14750,
+        "prompt_tokens_details": {
+          "cached_tokens": 14500
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28
+        }
+      },
+      "timings": {
+        "cache_n": 14500,
+        "prompt_n": 25,
+        "prompt_ms": 33.5,
+        "prompt_per_token_ms": 1.34,
+        "prompt_per_second": 746.3,
+        "predicted_n": 225,
+        "predicted_ms": 775.5,
+        "predicted_per_token_ms": 3.447,
+        "predicted_per_second": 290.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 38,
+        "decode_window_tokens": 225,
+        "draft_n": 540,
+        "draft_n_accepted": 186
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 3.119,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "medium",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 14843,
+        "completion_tokens": 545,
+        "total_tokens": 15388,
+        "prompt_tokens_details": {
+          "cached_tokens": 14749
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 238
+        }
+      },
+      "timings": {
+        "cache_n": 14749,
+        "prompt_n": 94,
+        "prompt_ms": 27.8,
+        "prompt_per_token_ms": 0.296,
+        "prompt_per_second": 3381.3,
+        "predicted_n": 545,
+        "predicted_ms": 3000.2,
+        "predicted_per_token_ms": 5.505,
+        "predicted_per_second": 181.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 142,
+        "decode_window_tokens": 545,
+        "draft_n": 2088,
+        "draft_n_accepted": 401
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

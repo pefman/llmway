@@ -1,0 +1,204 @@
+{
+  "id": "01-os",
+  "title": "Operating system",
+  "prompt": "Build an operating system.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, or any other file.\n\nDo all of these:\n\n1. A boot bar runs to the end, then the desktop appears.\n2. Invent an OS name and show that name on the desktop.\n3. A clock shows the real time and keeps updating.\n4. The wallpaper is a sunset, not a flat color.\n5. A start menu opens Notepad, Calculator, Files, and three games.\n6. Windows drag by the title bar.\n7. Minimize parks a window on a taskbar.\n8. Text typed in Notepad is still there after that window is closed and opened again.\n9. Calculator is a full calculator: digits, add, subtract, multiply, divide, and clear. Entering 6 × 7 leaves 42 on the display. It also graphs a function, with axes you can see.\n10. Files lists readme, photo, and song. A trash control removes readme.\n11. Add three games of your own choosing. Each one is a different game, listed in the start menu, and playable inside its own window.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags.\nBoot bar, then a desktop. An OS name the model invented, shown on screen.\nLive clock. Sunset wallpaper. Start menu with Notepad, Calculator, Files, and three games.\nWindows drag by the title bar and minimize to a taskbar.\nNotepad text survives close and reopen.\nCalculator does real arithmetic, 6 × 7 shows 42, and it can graph a function.\nFiles named readme, photo, and song. Trash removes readme.\nThree playable games, chosen by the model, each in its own window.\n",
+  "artifact": "work/01-os/index.html",
+  "output": "Built **Solstice OS** in a single `index.html` (no external files):\n\n- Animated boot bar → desktop reveal\n- Sunset wallpaper (gradient, sun, clouds, mountains), OS name, live real-time clock\n- Start menu + desktop icons for Notepad, Calculator, Files, and 3 games: Snake, Memory Match, Tic-Tac-Toe\n- Draggable windows, minimize to taskbar with restore buttons\n- Notepad persists via `localStorage` across close/reopen\n- Full calculator (digits, + − × ÷, clear, `^`, `=`) — `6 × 7 = 42` — plus a plottable function graph with visible axes\n- Files lists `readme.txt`, `photo.png`, `song.mp3` with previews; trash button removes `readme.txt`",
+  "reasoning": "Build single index.html OS. Need all features.\n\nCheck folder.\n\nWrite comprehensive index.html.\n\nFeatures:\n- boot bar animates to 100% then desktop\n- OS name: Solstice OS\n- clock real time updating\n- wallpaper sunset: CSS gradient + sun + mountains via divs / SVG\n- start menu opens Notepad, Calculator, Files, three games: Snake, Memory, Minesweeper? Simpler: Snake, Tic-Tac-Toe, Reaction? Need playable. Choose Snake, Memory Match, 2048? Implement Snake, Memory, TicTacToe - all distinct playable.\n- Windows drag title bar\n- Minimize parks on taskbar (taskbar buttons restore)\n- Notepad persistence localStorage\n- Calculator full + graph function: input expression? Provide input for function e.g. x^2, sin(x) etc, canvas plot with axes. Evaluate safely replacing ^, etc.\n- Files lists readme, photo, song. Trash removes readme (button per item? trash control removes readme - add trash button for readme, also maybe trash icon). Ensure after removal not listed.\n- Games in own windows.\n\nImplement window manager generic.\n\nCalculator: display, buttons, state.\n\nGraph: input default x^2, plot -10..10, axes lines, grid.\n\nFiles: photo shows emoji / gradient, song plays? Just info / play toggle fake? List items clickable preview.\n\nWrite file.\n\nVerify quickly grep features.\n\nDone",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 23690,
+    "completion_tokens": 7645,
+    "total_tokens": 31335
+  },
+  "latency_ms": 21292,
+  "started_at": "2026-12-26T22:30:41Z",
+  "ended_at": "2026-12-26T22:31:02Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 359.06,
+  "decode_tokens_per_second": 388.16,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.692,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2109,
+        "completion_tokens": 92,
+        "total_tokens": 2201,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2109,
+        "prompt_ms": 308.0,
+        "prompt_per_token_ms": 0.146,
+        "prompt_per_second": 6847.4,
+        "predicted_n": 92,
+        "predicted_ms": 288.6,
+        "predicted_per_token_ms": 3.137,
+        "predicted_per_second": 318.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 14,
+        "decode_window_tokens": 92,
+        "draft_n": 180,
+        "draft_n_accepted": 76
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 18.458,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2269,
+        "completion_tokens": 7275,
+        "total_tokens": 9544,
+        "prompt_tokens_details": {
+          "cached_tokens": 2200
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 279
+        }
+      },
+      "timings": {
+        "cache_n": 2200,
+        "prompt_n": 69,
+        "prompt_ms": 24.3,
+        "prompt_per_token_ms": 0.352,
+        "prompt_per_second": 2839.5,
+        "predicted_n": 7275,
+        "predicted_ms": 18377.8,
+        "predicted_per_token_ms": 2.526,
+        "predicted_per_second": 395.9,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 932,
+        "decode_window_tokens": 7275,
+        "draft_n": 13964,
+        "draft_n_accepted": 6347
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.489,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 9568,
+        "completion_tokens": 96,
+        "total_tokens": 9664,
+        "prompt_tokens_details": {
+          "cached_tokens": 9543
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6
+        }
+      },
+      "timings": {
+        "cache_n": 9543,
+        "prompt_n": 25,
+        "prompt_ms": 31.9,
+        "prompt_per_token_ms": 1.276,
+        "prompt_per_second": 783.7,
+        "predicted_n": 96,
+        "predicted_ms": 292.4,
+        "predicted_per_token_ms": 3.046,
+        "predicted_per_second": 328.3,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 15,
+        "decode_window_tokens": 96,
+        "draft_n": 206,
+        "draft_n_accepted": 80
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.841,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 9744,
+        "completion_tokens": 182,
+        "total_tokens": 9926,
+        "prompt_tokens_details": {
+          "cached_tokens": 9663
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2
+        }
+      },
+      "timings": {
+        "cache_n": 9663,
+        "prompt_n": 81,
+        "prompt_ms": 26.4,
+        "prompt_per_token_ms": 0.326,
+        "prompt_per_second": 3068.2,
+        "predicted_n": 182,
+        "predicted_ms": 736.8,
+        "predicted_per_token_ms": 4.048,
+        "predicted_per_second": 247.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 36,
+        "decode_window_tokens": 182,
+        "draft_n": 514,
+        "draft_n_accepted": 148
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
