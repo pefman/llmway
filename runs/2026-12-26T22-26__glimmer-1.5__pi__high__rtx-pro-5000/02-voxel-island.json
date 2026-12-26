@@ -1,0 +1,339 @@
+{
+  "id": "02-voxel-island",
+  "title": "Voxel flying island",
+  "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+  "artifact": "work/02-voxel-island/index.html",
+  "output": "Done — only `index.html` was created (31.9 KB, all CSS/JS inline, one Three.js CDN tag). JS syntax verified with `node --check`.\n\nWhat's in it:\n\n1. **Beach** — sand voxel rim, umbrellas, loungers, palms along the water\n2. **Airport** — marked runway, hangar, control tower, and a plane on the runway\n3. **Bank** — columned building with a large, readable **BANK** sign (front and back)\n4. **Hotel strip** — five named hotels (PALMS, SUNSET, AZURE, CORAL, OASIS) following the south coastline, with lit-window facades\n5. **Marina** — floating docks, a pier stepping down to the water, and 8 bobbing boats\n6. **Villa with pool** — two-storey villa, blue pool, deck, umbrella, palms\n7. **Bridge** — arched, railed bridge to a satellite island with a lighthouse, with a car shuttling across\n8. **HOLLYWOOD** — 9 large readable letters on posts up the NE hill (readable from both sides)\n9. **Cars** — 6 cars circulating the main road loop\n10. **People** — 20 pedestrians with swinging legs walking the pavements and hotel promenade\n11. **Car chase** — black getaway car and flashing red/blue police car on a dedicated inner circuit, both moving continuously, police closing in\n12. **Helicopter** — circling overhead with spinning main rotor\n13. **Camera** — slow continuous orbit (radius 62, height 36) keeping the whole floating island in frame\n\nThe island itself is voxel-built with a tapered rock underside floating above the sea, with drifting clouds below.",
+  "reasoning": "Build floating voxel island in one self-contained HTML file using Three.js.\n\nOnly file write is index.html. Put all CSS in <style> and all JS in <script> inside that file. Three.js may be one CDN script tag.\n\nInclude:\n1 beach along water\n2 airport runway and plane\n3 bank word BANK readable\n4 hotel strip along water\n5 marina with boats\n6 villa with pool\n7 bridge\n8 HOLLYWOOD sign readable on hill\n9 Cars moving on roads\n10 People moving on pavements\n11 Car chase: two cars, one pursuing other, both moving whole time\n12 Helicopter in air\n13 Camera already moving on slow orbit, whole island stays in frame\n\nDo not ask questions. Work in folder.\n\nCheck folder.\n\nEmpty. Need create index.html impressive voxel island.\n\nDesign plan:\n\n- Three.js CDN: use unpkg or cdnjs. Use https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js - reliable non-module. Or use module importmap? Simpler r128 global THREE.\n\n- Scene: sky gradient? Use scene background color, fog. Lighting: hemisphere + directional with shadows.\n\n- Voxel island: base shape. Use BoxGeometry voxels? Performance: many boxes merged? Simpler: create island as extruded shape? But voxel aesthetic: build island from cubes: top layer grass/sand, dirt sides, rock bottom tapering.\n\nApproach: Define island grid: e.g., radius ~ 28, shape ellipse / irregular. For each x,z in grid, compute height based on noise / zones. Use InstancedMesh? Or individual meshes grouped but maybe ~ 2000 cubes okay. Better use InstancedMesh per material color? Voxel cubes with per-instance color.\n\nSimpler: Build island base using a few large boxes stepped: top platform 56x56? But voxel look: use cubes 2 units.\n\nPlan layout coordinates: Island centered origin, size approx 60 x 60 (x east-west, z north-south). Water plane below? Floating island: bottom tapers to point like floating rock. Water is a ring / plane around? Actually floating island above water? Requirement: beach along water, hotel strip along water, marina. So island floats above sea, water plane at y=0, island top at y=2-3, bottom cone down to y=-12 floating above? But then beach along water - if floating, water plane below island, beach edge... Could have island top at y=2, water at y=0 surrounding, island sides go down into water then taper below water as floating rock visible? Hmm floating island typically above clouds. But beach needs water adjacent.\n\nCompromise: Island is floating rock whose top is just above water plane, sides go down through water and taper below - visible through? Water opaque would hide. Make water semi-transparent? Or island floats above water with gap, beach is sand ring at top edge, water plane below at y=-6, so beach overlooks water. That reads as floating island with beach.\n\nBetter: Water plane at y=-4, island top y=0, bottom tip y=-14. Beach sand at edges of top. Marina boats on water below, bridge connects? Bridge from island to ... maybe bridge across a bay / to small satellite island? Or bridge over water channel cutting island? Simpler: bridge spanning from main island to a small floating islet / pier across water gap at south-east.\n\nAlternatively island top at y=2, water at y=0, island sides steep but bottom tapers below water hidden - still looks like island in water, not floating. To emphasize floating, add clouds below, and bottom tip visible through transparent water? Make water opacity 0.85, tip below water partially visible? Might be messy.\n\nDecision: Floating island above sea: water plane y=-5, island top y=0, underside tapers to point y=-13, clouds floating around below. Beach is sand rim on top edge, with palm trees, umbrellas. Marina: boats on water below, plus a pier / dock extending from island edge down? Boats floating on water plane below island edge, with a dock structure connecting island to water (planks descending). That works visually from orbit.\n\nBut hotel strip along water: hotels along south edge (z positive) facing water.\n\nAirport: north-west quadrant: runway strip diagonal or straight along x, plane on runway, control tower.\n\nBank: central / north-east: building with BANK text. Need readable text: Use CanvasTexture for sign. Create canvas, draw BANK white on blue/red, apply to plane/box front. Also maybe 3D letters? Canvas texture is readable. Ensure facing outward (south). Also add columns.\n\nHotel strip: 4-5 tall buildings along south coast, with names? Use canvas textures for signs: HOTEL, PALMS, etc. Windows via texture or voxel windows: use canvas texture with window grid for hotel facades. That gives readability and detail cheaply.\n\nVilla with pool: west / southwest area: white villa, blue pool box with water plane, palm trees.\n\nBridge: east side: bridge from main island to small satellite island (floating mini island) across water gap. Bridge deck with arches / pillars, road on it, maybe a car crossing? Main bridge static, cars on main roads.\n\nHOLLYWOOD sign: hill in north-east / north: raised terrain hill (stacked voxels), sign letters: each letter as 3D box with canvas texture? Or create letters using extruded? Simpler: create each letter as a plane with canvas texture transparent background, white letters with outline, mounted on posts on hill, facing south (toward camera orbit). Need readable: Use large letters, double-sided. Build function makeTextSprite? Use canvas per letter, plane 3x4. Place along hill slope.\n\nRoads: dark gray strips on top of island: main loop road around center, plus roads to airport, hotel strip, bridge. Cars moving: define road paths as loops / lines. Cars: voxel cars: body box + cabin box + 4 wheel cylinders. Move along rectangular loop path, and chase pair along a separate loop / straight circuit with faster speed, one behind other, maybe weaving? Chase: two cars on same loop, pursuer slightly faster, distance oscillates? Requirement both moving whole time. Make chase loop distinct: e.g., oval around central park, red police car chasing black getaway car, police has flashing lights (red/blue emissive boxes alternating). Getaway car maybe with ... Keep both on same path offset.\n\nPeople moving on pavements: pavements = light gray sidewalks along roads. People: simple voxel people: body capsule/box, head sphere/box, legs animated? Move along sidewalk paths back and forth, bobbing, different colors. Create ~20 people walking along perimeter sidewalk loop and hotel promenade.\n\nHelicopter: body, cockpit, tail, main rotor spinning, tail rotor, moving in circular orbit above island, bobbing.\n\nCars moving on roads: several cars on main loop, different colors, speeds.\n\nExtra details: palm trees (trunk cylinder + leaf planes/boxes), houses, lighthouse? Trees, rocks, clouds (white voxel clusters), sun.\n\nVoxel island construction: Use InstancedMesh for grass/dirt cubes? Let's design heightmap function:\n\nGrid step 2 units, x from -28 to 28, z from -28 to 28. Shape: superellipse / irregular radius: r = 1 - 0.15*sin... Compute normalized distance d = sqrt((x/30)^2 + (z/28)^2) with wobble. If d>1 skip. Height: base top y=0 for most, hill in NE: hillHeight = gaussian centered (18, -18) radius 12 => up to 6. Also small hill west? Airport flat.\n\nBut buildings sit on top y=0 (or hill). Need flatten zones: airport area flatten, hotel strip flatten, etc. Height function: if in airport rect, height 0; if hill zone, height based on distance; else 0 with slight variation 0 or 1 for grass bumps away from roads/buildings? Simpler: top layer y=0 everywhere except hill where steps up.\n\nUnderside: for each column, stack dirt cubes below top down to depth based on (1-d)*8 + 2, tapering. That creates floating rock cone. Use InstancedMesh with vertex colors? Use one InstancedMesh for all island cubes with instanceColor. Cube size 2. Count: top ~ (30*28) ~ 800 columns * avg depth 5 = 4000 instances - fine for InstancedMesh.\n\nColors: top: grass green variations, sand near edge (d>0.85), dirt brown for sides, rock gray-brown for deeper. Hill top grass.\n\nNeed roads/buildings sit on top y=1 (cube top at y=1 if cube centered 0? Let's define cube size 2, top layer center y=0, top surface y=1. Buildings base y=1. Roads: thin boxes y=1.05 height 0.1.\n\nWater: large plane y=-5, color blue, opacity 0.9, maybe animated? Add second plane? Use MeshPhongMaterial transparent. Add waves: small white boxes floating? Or animate water plane position slightly? Keep simple: add foam ring? Add animated small wave boxes around.\n\nClouds: groups of white boxes at y=-8 to -12 around, drifting slowly.\n\nCamera orbit: slow orbit radius 55, height 32, lookAt (0,-1,0). Whole island stays in frame: FOV 50, radius 55 should fit 60-wide island + satellite. Use angle += dt*0.08 (slow). Allow drag? Not required; keep auto orbit only, maybe pointer drag offsets? Keep auto orbit, but add mouse drag to pause? Simpler: auto orbit always, plus wheel zoom limited? Requirement camera already moving on slow orbit. Keep pure orbit.\n\nUI overlay: title \"FLOATING VOXEL ISLAND\" etc, legend list? Small HUD bottom. CSS in style.\n\nText textures: function makeTextTexture(text, opts) returns CanvasTexture. For BANK: big sign plane on top of bank building, also front. Use canvas 512x128, background dark blue, gold border, white bold BANK. Place facing south (+z) and also maybe north? Place two sides.\n\nHotel signs: vertical? Use canvas textures for hotel facades: draw building color, windows grid lit, sign text at top. Apply as material map on box. Need BoxGeometry with materials array: front face texture, sides plain. Simpler: building box plain color + separate sign plane on front with text + window planes? Window texture approach: create facade texture function makeHotelFacade(name, baseColor). Apply to all faces? Box with single material map will stretch on sides but okay if windows all around. Better materials array: [side, side, top, bottom, front, back] front/back facade, sides plain color.\n\nSimilarly bank facade plain + sign.\n\nPlane: voxel plane: fuselage cylinder/box, wings boxes, tail, cockpit, engines, on runway, maybe prop spinning? Static parked but prop? Put plane on runway, nose... Add second plane? One enough. Add control tower.\n\nMarina: dock piers extending from south-east edge down to water? Actually boats on water plane y=-5 around island south/east. Piers: wooden planks from island edge (y=1) descending diagonally to water? Simpler: floating docks on water: rectangular platforms at y=-4.6, boats moored alongside. Plus a pier structure from island: steps down. Boats: hull box tapered? Use box + cabin + mast. Several colors, bobbing animation (sin).\n\nBridge: from east edge (x=28, z=6) to satellite island at (42, 6) - small floating island (few cubes + grass top at y=1, tip below). Bridge deck: series of boxes spanning gap, arches below (torus? boxes), pillars down to water. Road on bridge, maybe one car crossing back and forth on bridge? That adds life. But main cars loop... Add bridge car moving back/forth.\n\nRoad network: Define main loop: rectangle path around center: x=±14, z=±12 etc. Cars follow perimeter. Also straight road east-west at z=0? And north-south at x=0? Intersections okay visually if roads drawn as thin boxes crossing.\n\nDraw roads as: loop rectangle using 4 thin boxes, plus spokes: to airport (west-north), to hotel strip (south), to bridge (east), to villa (west). Pavements: slightly wider light gray boxes under roads (offset y 1.02, road y 1.06). People walk on pavement loop offset from road loop.\n\nChase path: inner oval/rectangle: x=±9, z=±7 loop, faster. Police car red/white with light bar flashing, getaway black car with... Both move whole time. Make police slightly faster so it gains, then getaway speeds? Keep constant speeds police 14, getaway 12.5, police will lap eventually - that's okay, still pursuing. Or make police speed oscillate to maintain gap: police speed = getaway speed + sin... Simpler constant, gap shrinks then laps - still chase. Better: police speed modulated: if gap > ... compute? Keep simple: both same base but police 13.2 vs 12.8, slow gain.\n\nPeople: walk along outer pavement rectangle (offset 1.5 from road) and along hotel promenade (z=18, x -20..20 back/forth). Animate legs? Simple bob + slight rotation. Use group per person: legs two small boxes pivoting? Keep bobbing and moving, arms? Minimal: body box, head box, legs boxes that swing via rotation.x sin.\n\nTrees: palm: trunk curved? Straight cylinder brown, 5 leaf planes (boxes thin green rotated). Regular trees: trunk + green cube foliage voxel.\n\nHouses: small colorful houses scattered.\n\nLighthouse on satellite island? Nice.\n\nPerformance: many meshes but okay (<1000). Use shared geometries/materials where possible.\n\nShadows: directional light shadow camera covering 80. Enable castShadow for buildings/cars etc, receive for island? InstancedMesh receiveShadow true.\n\nAnimation loop: clock, update cars along paths, people, helicopter rotor, boats bob, clouds drift, water slight, police lights flash, plane prop? etc.\n\nPath following helper: define rectangular loop path as array of Vector3 points, function positionOnLoop(points, distance) returns pos + heading angle. Compute cumulative lengths. Cars move distance += speed*dt, wrap.\n\nFor back-and-forth paths (promenade, bridge), use ping-pong param.\n\nCar factory: makeCar(color, isPolice). Body: box 2.2 x 0.6 x 1.1? Orientation: forward along +x? Define car group forward = +x axis (length along x). Then heading rotation.y = -atan2(dz, dx) ??? Need check: If forward +x, rotation.y = -atan2(dz,dx) ??? In three, rotating y by theta maps +x to (cos theta, 0, -sin theta). So want direction (dx,dz) normalized: cos theta = dx, -sin theta = dz => theta = atan2(-dz, dx). Use that.\n\nWheels: cylinders rotated z 90deg? Cylinder axis y by default; rotate x? Wheel axis should be z (width). Rotate cylinder x by PI/2 => axis z. Position corners.\n\nHelicopter: forward +x as well, orbit circle radius 22, height 14, angle increasing, rotor spin.\n\nHOLLYWOOD sign: hill at NE (18,-18). Hill height up to 6 via voxel columns. Sign letters placed along arc following hill top, facing south (+z) and slightly... Place letters at y = hillTop+3, z = -14 (front face of hill), x from 8 to 28 step 2.8. Each letter plane 2.6 wide, 3.6 tall, canvas texture transparent, white fill, black outline, bold. DoubleSide. Posts: two thin cylinders per letter down to hill. Ensure readable from south orbit - camera orbits all around, from north it will be backside but DoubleSide still readable (mirrored? Plane double side viewed from back will appear mirrored). Hmm. To keep readable from all angles, could make letters as 3D extruded boxes with texture on both front/back correctly? Alternative: use two planes back-to-back offset 0.1, one rotated PI. That gives readable both sides. Do that: group per letter with front plane and back plane rotated Y PI.\n\nSimilarly BANK sign: two sides.\n\nHotel strip along water: south edge z=20-24, x -22 to 22, 5 hotels heights 10-16, facing south (+z) toward water. Signs on front.\n\nAirport: NW: x -24..-6, z -24..-10. Runway: dark strip along x from -26 to -4 at z=-18, width 4, with white dashed center line (small boxes), threshold markings. Plane parked on runway at x=-15. Control tower at (-6,-12) tall with cab. Hangar building.\n\nBank: center-north-east? Place at (10, -6) facing south, building 10 wide, 6 tall, columns, sign on roof.\n\nVilla: west-south: (-20, 10) white villa 2 stories, pool rectangle blue at (-16, 14) with deck, palm trees, umbrella.\n\nMarina: south-east water: docks at (18, 30) etc on water y=-5, boats. Also pier from island south-east edge descending? Add floating docks + boats bobbing. Also add a dock structure attached to island edge at (24, 22) going south to water level steps.\n\nBridge: east: main island edge x~28, z=4 to satellite island center (40,4) radius 6. Deck y=1.2 spanning, pillars to water, arches. Satellite island: voxel mini island top y=1, tip down, lighthouse + trees.\n\nRoads layout ensure not overlapping buildings too much: main loop rectangle x ±16, z ±13. Bank at (10,-6) inside loop? Bank inside loop north-east interior, road to it? Fine. Villa west outside? Villa at (-20,10) outside loop west-south, road spoke west at z=10 from x=-16 to -20. Airport spoke north-west diagonal? Use straight road north at x=-14 from z=-13 to -18 (runway). Hotel spoke south at x=0 from z=13 to 20.\n\nPeople pavement loop: rectangle offset outward from main loop by 1.8: x ±17.8, z ±14.8, walkers distributed.\n\nAlso add central park: trees, fountain? Center (0,0) park grass with trees, fountain blue box.\n\nClouds below and around.\n\nSky: background gradient via scene.background color #87CEEB and fog. Add sun sphere? Add voxel sun? Keep directional.\n\nAdd labels? HUD overlay listing features.\n\nNow write code carefully. Single file, CDN r128.\n\nNeed ensure no syntax errors. Write file then test with node? Can't run browser easily, but can check syntax by extracting script? Use python to parse? We can run `node --check` on extracted JS? Script uses browser globals but syntax check only. Do that after writing.\n\nAlso maybe use headless? Check if python / node available.\n\nWrite index.html. Be thorough, careful.\n\nStructure:\n\n<!DOCTYPE html>\n<html><head><meta charset><meta viewport><title>...</title><style>...</style>\n<script src cdnjs r128></script>\n</head><body>\n<div id=\"hud\">...</div>\n<div id=\"legend\">...</div>\n<script> ... </script>\n</body></html>\n\nJS outline:\n\n- renderer, scene, camera, lights\n- materials helpers: mat(color), box(w,h,d,color,x,y,z, parent, cast)\n- canvas texture helpers: textTexture, facadeTexture, letterTexture\n- island instanced\n- satellite island function makeFloatingIsland(cx,cz,radius, topY)\n- water, clouds\n- roads & pavements\n- buildings: bank, hotels, airport, villa, houses, park, tower\n- palm/tree\n- bridge\n- marina boats + docks\n- hollywood\n- cars, chase, people, helicopter, plane\n- path helper\n- animate\n\nCareful with InstancedMesh colors: use setColorAt, need instanceColor.needsUpdate. In r128, InstancedMesh setColorAt exists? Added r117? Yes.\n\nIsland height function:\n\nfunction hillHeight(x,z){ dx=x-18, dz=z+18; d2=dx*dx+dz*dz; if d2<144 return 6*Math.exp(-d2/70) ??? At center 6, at r=12 exp(-144/70)=0.127 =>0.76. Good. Quantize to steps of 2? Top layer center y = Math.round(h/2)*2 ? That gives steps 0,2,4,6. Use step = Math.round(h/2)*2 . But need smooth? Voxel steps fine.\n\nShape wobble: function islandRadiusFactor(x,z){ const a=Math.atan2(z,x); const wob=1+0.08*Math.sin(a*3+1.2)+0.05*Math.sin(a*5); return wob; } d = sqrt((x/30)^2+(z/28)^2)/wob ; if d>1 skip.\n\nTop color: if d>0.86 sand #e8d08a variations, else if hill? grass. Add variation pseudo-random deterministic: hash(x,z).\n\nDepth: depth = Math.round((1-d)*7)+2 ; columns from topY down: for i 0..depth: y = topY - i*2 ; color: i==0 top, i==1 dirt, else rock/dirt mix darker.\n\nBut topY for hill columns: top layer at y=topY, below stack.\n\nNote buildings on hill? No.\n\nAirport flatten: if x<-4 && z<-10, topY=0 (hill not there anyway). Fine.\n\nRoads y: top surface 1.0 (cube center 0 size2). So pavement box height 0.15 center y=1.07, road height 0.15 center y=1.12? Actually pavement wider under road: pavement box width road+1.6, height 0.12 y=1.06, road height 0.12 y=1.12.\n\nBut hill area roads none.\n\nHelper addBox(parent,w,h,d,mat,x,y,z, cast=true, receive=true)\n\nMaterials cache by color hex to reuse.\n\nFacade texture: canvas 256x256, fill base, draw windows grid 6 cols x rows based on height? Use fixed 5x8, some lit yellow. Sign text at top band.\n\nFor hotel: create BoxGeometry with materials array: sideMat plain, topMat, frontMat (facade), backMat facade. BoxGeometry material order: +x, -x, +y, -y, +z, -z. Front is +z.\n\nBank sign: plane 12x2.5 at roof front, plus back plane rotated.\n\nLetter texture: canvas 128x160 transparent, font bold 120px Arial, stroke black lineWidth 10, fill white. Plane geometry.\n\nPlane (airplane): group at runway. Fuselage: cylinder rotated z 90deg (axis x) length 8 radius 0.8 white, nose cone? Use box? Add cockpit box blue front, wings box 1 x 0.2 x 9, tail fin box, horizontal stabilizer, engines cylinders under wings, prop at front spinning? Parked, prop static maybe rotate slowly? Keep static but add prop disc.\n\nHelicopter: body box rounded? Box 3x1.6x1.6 red, cockpit front glass box, tail long thin box angled, tail fin, main rotor: two thin boxes cross on top spinning group, tail rotor small. Skids: two thin boxes + struts. Orbit.\n\nCars: makeCar(color, opts police). Group: body box 2.4,0.55,1.15 y 0.45, cabin 1.3,0.5,1.0 y 0.95 x -0.1, windows dark material cabin? Use cabin color darker / glass. Wheels 4 cylinders r0.28. Headlights small yellow boxes front (+x). Police: white doors? Add light bar box on cabin top with red/blue small boxes stored for flashing (userData.lights). Getaway: black with spoiler.\n\nPath helper:\n\nfunction makeLoop(points){ compute segments lengths, total; return {points, cum, total, at(dist){ wrap, find segment, interpolate, return {pos:Vector3, angle} } } }\n\nMain loop points: rectangle corners (-16,-13),(16,-13),(16,13),(-16,13) closed. Cars: 5 cars speeds 6-9, offsets.\n\nChase loop: inner rectangle (-9,-7),(9,-7),(9,7),(-9,7) speeds getaway 13, police 13.6. Police behind initially: getaway dist 0, police dist -18 (wrap). Both moving whole time.\n\nBridge car: ping-pong between x=27 and 38 at z=4, y=1.35 (deck top). Deck y: deck box height 0.4 center y=1.2 top 1.4. Car y =1.4. Move x = 27 + (sin? Use param t pingpong linear). Use distance traveled, position = start + dir * (pingpong). Heading flips.\n\nPeople: makePerson(color): group: legs two boxes 0.18x0.5x0.18 at x ±0.12? Person forward +x? Define forward +x: legs along z offset ±0.13, body box 0.45x0.6x0.3 y 0.85, head 0.32 cube y 1.35 skin, arms boxes at z ±0.28. Animate legs rotation.x? Legs pivot at top: set geometry translated? Simpler bob whole group y = |sin|*0.08 and swing legs rotation.x = sin(t*8+phase)*0.5 with leg geometry offset -0.25 so pivot top. Create leg geometry BoxGeometry translated y -0.25, mesh position y 0.55.\n\nPeople on pavement loop: use loop offset rectangle, each person dist offset, speed 1.2-2, walk phase. People on promenade: ping-pong x -20..20 at z=18.5 (pavement along hotels). Also few near villa/airport? Loop + promenade enough (~18 people).\n\nBoats: makeBoat(color): hull box 3.5x0.7x1.4 with tapered? Add bow box rotated 45? Cabin white box, mast cylinder, sail? Motorboat. Place on water y=-4.6 (water -5, hull center -4.65). Bob: store base y, phase, rotate slight. Docks: floating platforms boxes wood at y=-4.7, posts cylinders down.\n\nMarina docks positions: (16,32), (24,30), (10,34) etc south of island (island edge z~28 at x 0, but water below). Also east dock (34,14). Boats alongside.\n\nPier from island to water: steps: boxes descending from (20,22) y1 to (20,30) y -4.6 staircase 6 steps. Nice connection.\n\nBridge construction: deck segments: for x from 26 to 40 step 2: box 2.2 x 0.4 x 3.2 at y1.2. Railings: thin boxes along sides y1.7. Pillars: at x 30,34,38 boxes down to water y -3. Arches: use torus? Use boxes curved? Add arch: half torus geometry TorusGeometry(3,0.3,8,12, PI) rotated? Place under deck between pillars, rotated so arc in x-y plane: torus default in x-y plane, arc PI gives upper half. Position y -3.5? Might intersect water. Place arch center y=-2, radius 3.5. Good visual.\n\nSatellite island: reuse island builder with center (42,4), radius 7, topY 0, depth smaller. Add lighthouse: white/red striped cylinder + top, trees, small house.\n\nClouds: makeCloud(x,y,z,scale): group of 4-6 white boxes. Drift x += dt*0.5 wrap at ±60.\n\nWater: PlaneGeometry 200x200 rotated -PI/2 y=-5, MeshPhongMaterial color 0x2a9fd8 transparent 0.92 shininess. Add second darker plane y=-5.2? Add wave foam: small white boxes ring around island at y=-4.9 random positions radius 30-32, bob.\n\nSun: sphere yellow at (-60,40,-60) emissive.\n\nSky background: 0x87ceeb, fog Fog(0x87ceeb, 90, 180)\n\nCamera orbit: radius 58, height 34, angle t*0.07, lookAt(0,-1,0). FOV 48. Island width 60 + satellite to 49, radius 58 height 34 should fit. Check: distance sqrt(58^2+35^2)=67.8, FOV vertical 48, horizontal larger. Island diagonal ~85, angular size... Might be tight at edges when satellite included. Use radius 62, height 36, FOV 52. Safer whole island stays in frame. Use 62/36.\n\nHUD: top-left title, bottom legend chips. CSS absolute, pointer-events none, font system.\n\nAlso add compass? Not needed.\n\nDeterministic random: function rand(seed) use mulberry? Use simple hash: function hash(x,z){ let n=Math.sin(x*127.1+z*311.7)*43758.5453; return n-Math.floor(n); }\n\nTrees placement: avoid roads/buildings roughly: place at predefined positions list.\n\nHouses: 4 small houses at ( -8, 8?) Wait park center. Place houses: (-12, 18?) hotel area... Choose: (-10, 16)?? Promenade z 18.5, hotels z 22. Houses at (-6, 8), (6, 10), (-22, -4), (22, -10), (14, 16?) Hmm keep list and ensure not on roads (loop x±16 z±13, spokes). Houses inside loop: (-6,6), (6,7), (-6,-6?) bank at (10,-6) so (-6,-6) ok, ( -2, -9?) etc. Fine.\n\nPark fountain center (0,0): circular? Box basin blue 4x0.5x4, water top, center column + sphere.\n\nVilla: base white box 8x3x6 at (-20, 2.5, 10), roof box red 9x0.5x7 y 4.3, second floor? Add windows dark boxes front, pool: deck box 7x0.2x4 at (-14,1.1,14) light, water box 6x0.3x3 blue y1.25, umbrella pole + cone? Use cylinder + cone geometry (ConeGeometry). Palm trees around.\n\nAirport hangar: box 8x3x6 gray at (-10,-12) with door, tower at (-5,-11): shaft box 1.5x10x1.5, cab box 3x2x3 glass top y 11.\n\nRunway: box 24x0.15x4.5 dark at (-15,1.12,-18), center dashes white boxes every 2, edge lines.\n\nPlane at (-15,1.4,-18) heading east (+x). Wheels etc.\n\nBank: building box 11x6x7 at (10,4,-6) cream, roof sign, columns: 4 cylinders front z -2.2? Front faces +z (south). Columns at x 6,9,12,14? z=-2.3, height 5. Steps box. Sign plane 11x2.2 at y 7.6 z -2.45 front, back plane rotated. Also \"BANK\" maybe on front facade plane y 4? Roof sign enough readable. Add second sign on front above door.\n\nHotels: positions x -22,-11,0,11,22 at z=22, widths 9, depths 6, heights 11,14,12,15,10. Facade textures names: \"PALMS\", \"SUNSET\", \"AZURE\", \"CORAL\", \"OASIS\". Roof boxes, pool on roof? Add small blue box on some roofs.\n\nEnsure hotels not overlapping island edge: z=22, island radius at x=22: d = sqrt((22/30)^2+(22/28)^2)= sqrt(0.538+0.617)=1.075 >1 -> outside island! Island shape ellipse 30x28, corner (22,22) outside. So hotel strip along south edge must follow curve: z = 28 * sqrt(1-(x/30)^2) *0.85 approx. Compute z per x: x -22 => sqrt(1-0.538)=0.68*28=19.0 *0.88=16.7. x -11 => sqrt(1-0.134)=0.93*28=26.0*0.88=22.9. x 0 =>24.6. So place hotels at z computed, facing south. Similarly promenade should be straight? Promenade at z=18.5 x -20..20: at x=20, island edge z = sqrt(1-0.444)*28=20.9, so 18.5 inside ok. At x -20 same. Good.\n\nUse function edgeZ(x, factor=0.82) return 28*Math.sqrt(max(0,1-(x/30)^2))*factor ??? For hotel depth 6, center z should be edge -3.5. Compute center = edgeZ(x,0.92)-3. So x22: edge 19.0*0.92=17.5-3=14.5? Wait that puts hotel more inland. Let's compute directly: maxZ(x)=28*sqrt(1-(x/30)^2) * wobble approx ignore. Hotel center z = maxZ(x)-4. x22: 19-4=15, x11:26-4=22, x0:28-4=24. Good strip follows curve, still along water (south edge). Promenade people straight line z=18.5 might cross hotel at x=11 (hotel front z=22-3=19, promenade 18.5 just in front ok) and x=22 hotel front 12, promenade 18.5 is in water outside island! So promenade ping-pong should be x -14..14 at z=18.5? At x14 maxZ=28*sqrt(1-0.218)=24.8 ok. Use x -14..14.\n\nSimilarly main loop rectangle x±16 z±13: corners d= sqrt((16/30)^2+(13/28)^2)= sqrt(0.284+0.216)=0.707 inside fine.\n\nVilla (-20,10): d= sqrt(0.444+0.128)=0.756 inside. Pool (-14,14): d= sqrt(0.218+0.25)=0.684 ok.\n\nAirport runway x -27..-3 z -18: at x -27 max? d for (-27,-18): sqrt(0.81+0.413)=1.106 outside! Runway west end outside island. Shorten runway x -24..-4 center -14 length 20: (-24,-18) d= sqrt(0.64+0.413)=1.026 borderline. Center -13 length 18: -22..-4: (-22,-18) d= sqrt(0.538+0.413)=0.975 inside barely (wobble may cut). Use runway center (-13,-17) length 16: -21..-5, d(-21,-17)= sqrt(0.49+0.369)=0.927 ok. Plane at (-13,-17).\n\nHangar (-8,-12) ok. Tower (-4,-11) ok.\n\nBridge east: island edge at z=4: maxX=30*sqrt(1-(4/28)^2)=29.7. Deck from x=27 to 40, satellite center 42 radius 7 => west edge 35. Deck 27..38 overlapping satellite top. Good.\n\nMarina docks south: z 32-36 outside island, on water fine.\n\nPier steps from (20,22)?? At x20 maxZ=20.9, so start (20,19) descending south to (20,28) water. Steps 6.\n\nBank (10,-6) inside loop? Loop x16 z13, bank inside, fine. Road spoke? Not needed, loop passes near.\n\nHill (18,-18): d= sqrt(0.36+0.413)=0.88 inside, hill top near edge but ok. Sign at z=-13 front of hill, x 9..27: at x27, z-13 d= sqrt(0.81+0.216)=1.013 borderline, sign posts floating? Place sign arc x 8..26, z = -13 + (x-17)*0.15? Keep z=-12.5, x 8 to 26 step 2.6 (8 letters: H O L L Y W O O D = 9 letters). 9 letters step 2.4 => width 21.6, x from 7.2 to 26.4. At x26.4 z-12.5 d= sqrt(0.774+0.199)=0.987 inside barely. Hill height at (26,-12): dx8 dz6 d2=100 exp(-100/70)=0.24*6=1.44 => top step 2. Sign posts from y2 to y5.5 ok. At center hill top 6, posts from 6. Letters y center = hillTopAt(x)+3.2 approx compute hillStep function reuse.\n\nDefine hillTopY(x,z) returns quantized step.\n\nSign letters y: use hillTopY(x, -12.5)+3.0, posts cylinder height 3.5 center y hillTop+1.75.\n\nNow code writing. Keep organized, ~700 lines. Ensure no template literal issues.\n\nAnimation updates arrays: cars[], chaseCars, people[], boats[], clouds[], bridgeCar, helicopter, policeLights, planeProp? etc.\n\nWrite file via write tool.\n\nValidate JS syntax by extracting script (second script block).\n\nCheck potential runtime issues:\n\n- police lights material assignment: M() returns cached Lambert, assigning same material to both? flash toggles distinct colors, fine. But initial rl/bl created with M(0xff2222) etc, then reassign - ok.\n\n- Plane wheels loop weird but harmless.\n\n- Heli rotation: forward +x, position derivative: dx/dt = -sin(ha)*23*0.22, dz/dt = cos(ha)*23*0.22. Angle should be atan2(-dz, dx) = atan2(-cos, sin) ... My formula: atan2(-cos(ha), -sin(ha)) + PI/2 . Let's test ha=0: pos (23,0,0), velocity (0, +, ) direction +z. Desired rotation.y = atan2(-dz, dx)= atan2(-1,0)= -PI/2. My formula: atan2(-1,0)+PI/2 = -PI/2+PI/2=0 wrong. Hmm helicopter will be sideways. Fix: rotation.y = Math.atan2(-Math.cos(ha), -Math.sin(ha)) ??? Wait compute: dx = -sin, dz = cos. Desired theta = atan2(-dz, dx) = atan2(-cos, -sin). That's exactly first term without +PI/2. So remove +PI/2.\n\nCheck other cars: angle from makeLoop: atan2(-(b1-a1), b0-a0) correct.\n\nBridge car rotation 0 forward +x correct, PI reverse correct.\n\nPeople promenade same.\n\nFix heli.\n\n- InstancedMesh setColorAt in r128: exists? InstancedMesh.setColorAt introduced r117? I think yes (r118?). In r128 docs setColorAt exists. Good.\n\n- CanvasTexture for letter: word[i] closure inside loop - function draw executed immediately inside canvasTexture, so word[i] captured correctly at call time. Good.\n\n- facadeTexture hash usage fine.\n\n- Hotel frontMat used for both +z and -z faces; back face texture will be mirrored when viewed from behind, but front is main. Acceptable.\n\n- Bank sign back clone: front.clone() shares material, rotation PI, position z -0.15 relative group - good.\n\n- Water plane etc.\n\n- Camera: radius 62 height 36 FOV 52 - island 60 wide + satellite to x 49, should fit.\n\n- Chase loop inside main loop, cars y 1.2 - road? Chase loop is on grass inside, not on road. Hmm requirement: cars moving on roads, chase two cars... Chase loop rectangle x±9 z±7 is on grass/park area, not road. That might be judged as not on road. Better make chase follow main loop? But then traffic also on main loop, chase cars would collide visually with traffic. Alternative: draw a dedicated chase road: inner loop road rectangle x±9 z±7 with pavement/road boxes. Add that: pavement/road for inner loop. Then chase cars drive on road. Do that. Also park fountain at center inside chase loop - fine, loop around it.\n\nAdd inner loop roads before cars section (after main roads). Pavement 20.4 x 3.4 etc, road 18 x 2.2.\n\nAlso getaway/police y 1.2 sits on road top 1.19 good.\n\nFix heli rotation and add chase road.\n\nAlso check people walkLoop offset: pavement width 3.4 centered on road, pavement extends ±1.7 from road center. Walk loop at ±17.8 vs road ±16 => offset 1.8 just outside pavement edge 1.7 - close enough, maybe 1.75. Fine visually on grass edge. Promenade z 18.5: no pavement there except spoke at x0. Add promenade pavement strip: box 30 x 0.12 x 3 at z 18.5 y1.06. But hotels at x±11 front z ~19-22, promenade strip may overlap hotel fronts slightly at x11 (hotel front 19, strip to 20) - overlap 1 unit into hotel base, hidden inside building, fine. At x22 hotel front 12, strip at 18.5 is outside island (maxZ 19, strip edge 20) - strip extends into air over water edge? At x=14 maxZ 24.8 fine, strip length 30 => x -15..15, at x15 maxZ 24.3 fine. So length 30 ok.\n\nAdd promenade pavement.\n\nAlso beach: sand rim is voxel edge, umbrellas etc good.\n\nEdit file.\n\nRe-validate syntax, also try headless render if possible? Check for chromium?\n\nNo browser available, syntax ok. Deliver summary concise, list features mapping.\n\n",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 112065,
+    "completion_tokens": 24172,
+    "total_tokens": 136237
+  },
+  "latency_ms": 93884,
+  "started_at": "2026-12-26T22:38:55Z",
+  "ended_at": "2026-12-26T22:40:29Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 257.47,
+  "decode_tokens_per_second": 264.5,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 1.28,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2074,
+        "completion_tokens": 253,
+        "total_tokens": 2327,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 157
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2074,
+        "prompt_ms": 637.8,
+        "prompt_per_token_ms": 0.308,
+        "prompt_per_second": 3251.8,
+        "predicted_n": 253,
+        "predicted_ms": 589.2,
+        "predicted_per_token_ms": 2.329,
+        "predicted_per_second": 429.4,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 31,
+        "decode_window_tokens": 253,
+        "draft_n": 425,
+        "draft_n_accepted": 224
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 24.54,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 2399,
+        "completion_tokens": 4055,
+        "total_tokens": 6454,
+        "prompt_tokens_details": {
+          "cached_tokens": 2326
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3986
+        }
+      },
+      "timings": {
+        "cache_n": 2326,
+        "prompt_n": 73,
+        "prompt_ms": 24.1,
+        "prompt_per_token_ms": 0.33,
+        "prompt_per_second": 3029.0,
+        "predicted_n": 4055,
+        "predicted_ms": 24463.8,
+        "predicted_per_token_ms": 6.033,
+        "predicted_per_second": 165.8,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 1247,
+        "decode_window_tokens": 4055,
+        "draft_n": 18461,
+        "draft_n_accepted": 2807
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 56.681,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 6498,
+        "completion_tokens": 17722,
+        "total_tokens": 24220,
+        "prompt_tokens_details": {
+          "cached_tokens": 6453
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4242
+        }
+      },
+      "timings": {
+        "cache_n": 6453,
+        "prompt_n": 45,
+        "prompt_ms": 24.7,
+        "prompt_per_token_ms": 0.549,
+        "prompt_per_second": 1821.9,
+        "predicted_n": 17722,
+        "predicted_ms": 56590.8,
+        "predicted_per_token_ms": 3.193,
+        "predicted_per_second": 313.2,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 2732,
+        "decode_window_tokens": 17722,
+        "draft_n": 40542,
+        "draft_n_accepted": 14989
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.847,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 24244,
+        "completion_tokens": 201,
+        "total_tokens": 24445,
+        "prompt_tokens_details": {
+          "cached_tokens": 24219
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12
+        }
+      },
+      "timings": {
+        "cache_n": 24219,
+        "prompt_n": 25,
+        "prompt_ms": 35.5,
+        "prompt_per_token_ms": 1.42,
+        "prompt_per_second": 704.2,
+        "predicted_n": 201,
+        "predicted_ms": 651.1,
+        "predicted_per_token_ms": 3.239,
+        "predicted_per_second": 308.7,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 30,
+        "decode_window_tokens": 201,
+        "draft_n": 433,
+        "draft_n_accepted": 169
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 6.967,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 24593,
+        "completion_tokens": 1384,
+        "total_tokens": 25977,
+        "prompt_tokens_details": {
+          "cached_tokens": 24444
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 983
+        }
+      },
+      "timings": {
+        "cache_n": 24444,
+        "prompt_n": 149,
+        "prompt_ms": 80.2,
+        "prompt_per_token_ms": 0.538,
+        "prompt_per_second": 1857.9,
+        "predicted_n": 1384,
+        "predicted_ms": 6780.3,
+        "predicted_per_token_ms": 4.899,
+        "predicted_per_second": 204.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 304,
+        "decode_window_tokens": 1384,
+        "draft_n": 4452,
+        "draft_n_accepted": 1079
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.535,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 26006,
+        "completion_tokens": 150,
+        "total_tokens": 26156,
+        "prompt_tokens_details": {
+          "cached_tokens": 25976
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17
+        }
+      },
+      "timings": {
+        "cache_n": 25976,
+        "prompt_n": 30,
+        "prompt_ms": 70.2,
+        "prompt_per_token_ms": 2.34,
+        "prompt_per_second": 427.4,
+        "predicted_n": 150,
+        "predicted_ms": 355.8,
+        "predicted_per_token_ms": 2.372,
+        "predicted_per_second": 421.6,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 17,
+        "decode_window_tokens": 150,
+        "draft_n": 245,
+        "draft_n_accepted": 132
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 2.152,
+      "request": {
+        "model": "glimmer-1.5",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "high",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 26251,
+        "completion_tokens": 407,
+        "total_tokens": 26658,
+        "prompt_tokens_details": {
+          "cached_tokens": 26155
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16
+        }
+      },
+      "timings": {
+        "cache_n": 26155,
+        "prompt_n": 96,
+        "prompt_ms": 92.3,
+        "prompt_per_token_ms": 0.961,
+        "prompt_per_second": 1040.1,
+        "predicted_n": 407,
+        "predicted_ms": 1956.5,
+        "predicted_per_token_ms": 4.807,
+        "predicted_per_second": 208.0,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 87,
+        "decode_window_tokens": 407,
+        "draft_n": 1278,
+        "draft_n_accepted": 318
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

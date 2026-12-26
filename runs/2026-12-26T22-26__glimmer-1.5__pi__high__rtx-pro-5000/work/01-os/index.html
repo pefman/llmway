@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solara OS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: #1a1033; color: #fff; }
+
+  /* ---------- BOOT ---------- */
+  #boot {
+    position: fixed; inset: 0; z-index: 1000;
+    background: radial-gradient(circle at 50% 40%, #3b1d6e 0%, #1a1033 55%, #0b0620 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    transition: opacity .4s ease;
+  }
+  #boot.hidden { opacity: 0; pointer-events: none; }
+  #boot .boot-logo { font-size: 56px; font-weight: 800; letter-spacing: 2px; background: linear-gradient(90deg,#ffd76e,#ff8a5c,#ff5ca8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #boot .boot-sub { font-size: 16px; opacity: .85; letter-spacing: 4px; text-transform: uppercase; }
+  #boot-bar-track { width: min(420px, 80vw); height: 14px; background: rgba(255,255,255,.15); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); }
+  #boot-bar { height: 100%; width: 0%; background: linear-gradient(90deg,#ffd76e,#ff8a5c,#ff5ca8); border-radius: 999px; transition: width .12s linear; }
+  #boot-percent { font-size: 18px; font-variant-numeric: tabular-nums; }
+  #boot-status { font-size: 13px; opacity: .7; }
+
+  /* ---------- DESKTOP / SUNSET WALLPAPER ---------- */
+  #desktop {
+    position: fixed; inset: 0; display: none; flex-direction: column;
+    /* Sunset: layered gradients — sky, sun glow, horizon, sea/hills */
+    background:
+      radial-gradient(circle at 50% 62%, rgba(255,243,176,.95) 0%, rgba(255,204,51,.75) 12%, rgba(255,138,92,.35) 28%, rgba(255,138,92,0) 48%),
+      linear-gradient(180deg, #160b3d 0%, #3b1d6e 22%, #7b2d8b 42%, #c94b7c 58%, #ff7e5f 72%, #feb47b 84%, #ffd76e 100%);
+  }
+  #desktop.visible { display: flex; }
+  .sun {
+    position: absolute; left: 50%; top: 58%; width: 150px; height: 150px; transform: translate(-50%,-50%);
+    background: radial-gradient(circle, #fffbe8 0%, #ffe98a 35%, #ffb347 70%, rgba(255,140,66,.0) 100%);
+    border-radius: 50%; box-shadow: 0 0 80px 30px rgba(255,190,80,.55), 0 0 160px 70px rgba(255,120,80,.3);
+    pointer-events: none; z-index: 0;
+  }
+  .cloud { position: absolute; background: rgba(255,220,200,.55); border-radius: 999px; filter: blur(2px); pointer-events: none; z-index: 0; }
+  .cloud::before, .cloud::after { content:""; position: absolute; background: inherit; border-radius: 50%; }
+  .cloud::before { width: 55%; height: 160%; left: 12%; top: -70%; }
+  .cloud::after { width: 40%; height: 130%; right: 12%; top: -45%; }
+  .cloud.c1 { width: 180px; height: 34px; left: 8%; top: 16%; opacity: .8; }
+  .cloud.c2 { width: 130px; height: 26px; left: 68%; top: 24%; opacity: .65; }
+  .cloud.c3 { width: 220px; height: 38px; left: 38%; top: 10%; opacity: .5; }
+  .hills { position: absolute; left: 0; right: 0; bottom: 48px; height: 190px; pointer-events: none; z-index: 0; }
+  .hills svg { width: 100%; height: 100%; display: block; }
+  .sea { position: absolute; left: 0; right: 0; bottom: 48px; height: 26px; background: linear-gradient(180deg, rgba(255,180,110,.55), rgba(120,50,110,.35)); pointer-events: none; z-index: 0; }
+
+  #desktop-area { position: relative; flex: 1; overflow: hidden; z-index: 1; }
+  .os-brand {
+    position: absolute; top: 26px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 1;
+    text-shadow: 0 2px 18px rgba(0,0,0,.45);
+  }
+  .os-brand h1 { font-size: 52px; font-weight: 800; letter-spacing: 3px; background: linear-gradient(90deg,#fff3b0,#ffd76e,#ff9a5c,#ff6fa5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .os-brand p { font-size: 14px; letter-spacing: 5px; text-transform: uppercase; opacity: .9; margin-top: 4px; }
+  .desktop-clock-widget { position: absolute; top: 26px; right: 26px; text-align: right; z-index: 1; text-shadow: 0 2px 10px rgba(0,0,0,.5); pointer-events: none; }
+  .desktop-clock-widget .big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .desktop-clock-widget .date { font-size: 13px; opacity: .9; }
+
+  .desktop-icons { position: absolute; top: 20px; left: 20px; display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+  .desktop-icon { width: 84px; padding: 10px 4px 8px; background: rgba(20,10,45,.35); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; text-align: center; cursor: pointer; color: #fff; backdrop-filter: blur(4px); }
+  .desktop-icon:hover { background: rgba(255,255,255,.22); }
+  .desktop-icon .ico { font-size: 30px; line-height: 1.2; }
+  .desktop-icon .lbl { font-size: 12px; margin-top: 5px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+
+  /* ---------- WINDOWS ---------- */
+  .window {
+    position: absolute; display: flex; flex-direction: column;
+    background: #f4f1ff; color: #221a3a; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.35);
+    min-width: 280px; min-height: 180px;
+  }
+  .window.minimized { display: none !important; }
+  .title-bar {
+    display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; height: 40px; flex: 0 0 40px;
+    background: linear-gradient(90deg, #5b2ea6, #8b3fa8 55%, #c94b7c); color: #fff; cursor: move; user-select: none; touch-action: none;
+  }
+  .title-bar .win-icon { font-size: 17px; }
+  .title-bar .win-title { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-controls { display: flex; gap: 6px; }
+  .win-controls button {
+    width: 30px; height: 28px; border: none; border-radius: 7px; cursor: pointer; font-size: 15px; line-height: 1;
+    background: rgba(255,255,255,.18); color: #fff; display: flex; align-items: center; justify-content: center;
+  }
+  .win-controls button:hover { background: rgba(255,255,255,.35); }
+  .win-controls .close-btn:hover { background: #e5484d; }
+  .window-body { flex: 1; overflow: auto; padding: 14px; background: #f4f1ff; }
+  .window-body h2 { font-size: 17px; margin-bottom: 10px; }
+  .window-body p.hint { font-size: 12.5px; color: #6b6390; margin-bottom: 10px; }
+
+  /* Notepad */
+  #notepad-text { width: 100%; height: 100%; min-height: 260px; resize: none; border: 1px solid #cfc6ee; border-radius: 8px; padding: 10px; font: 14px/1.5 "Segoe UI", Arial, sans-serif; background: #fff; color: #221a3a; }
+  .notepad-foot { margin-top: 8px; font-size: 12px; color: #6b6390; }
+
+  /* Calculator */
+  .calc-display { width: 100%; height: 56px; border: 2px solid #5b2ea6; border-radius: 10px; background: #1d1436; color: #ffe98a; font-size: 28px; font-weight: 700; text-align: right; padding: 10px 14px; margin-bottom: 12px; font-variant-numeric: tabular-nums; overflow: hidden; }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .calc-grid button { height: 46px; border: 1px solid #cfc6ee; border-radius: 9px; background: #fff; font-size: 18px; font-weight: 600; cursor: pointer; color: #221a3a; }
+  .calc-grid button:hover { background: #e9e2ff; }
+  .calc-grid button.op { background: #5b2ea6; color: #fff; border-color: #5b2ea6; }
+  .calc-grid button.op:hover { background: #6f3cc4; }
+  .calc-grid button.equals { background: #ff7e5f; color: #fff; border-color: #ff7e5f; grid-column: span 2; }
+  .calc-grid button.clear-btn { background: #ffe1e1; border-color: #f0b4b4; }
+  .graph-box { margin-top: 16px; border-top: 1px solid #ddd4f5; padding-top: 12px; }
+  .graph-box h3 { font-size: 14px; margin-bottom: 8px; }
+  .graph-controls { display: flex; gap: 8px; margin-bottom: 8px; }
+  .graph-controls input { flex: 1; height: 36px; border: 1px solid #cfc6ee; border-radius: 8px; padding: 0 10px; font-size: 14px; background: #fff; color: #221a3a; }
+  .graph-controls button { height: 36px; padding: 0 16px; border: none; border-radius: 8px; background: #5b2ea6; color: #fff; cursor: pointer; font-weight: 600; }
+  #graph-canvas { width: 100%; height: 210px; background: #fff; border: 1px solid #cfc6ee; border-radius: 8px; display: block; }
+
+  /* Files */
+  .file-row { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border: 1px solid #e2dbf7; border-radius: 10px; background: #fff; margin-bottom: 9px; }
+  .file-row .f-ico { font-size: 26px; }
+  .file-row .f-name { flex: 1; font-weight: 600; cursor: pointer; }
+  .file-row .f-type { font-size: 12px; color: #6b6390; }
+  .trash-btn { border: 1px solid #f0b4b4; background: #ffe1e1; color: #8f1d22; border-radius: 8px; padding: 7px 11px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .trash-btn:hover { background: #ffc9c9; }
+  #file-preview { margin-top: 12px; border: 1px dashed #cfc6ee; border-radius: 10px; padding: 12px; background: #fff; min-height: 60px; font-size: 14px; line-height: 1.5; }
+  .photo-preview { height: 110px; border-radius: 8px; background: linear-gradient(180deg,#ff9a5c,#ff5ca8 55%,#5b2ea6); display: flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 8px; }
+
+  /* Games common */
+  .game-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .game-controls button, .pad-btn { border: none; border-radius: 8px; background: #5b2ea6; color: #fff; padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
+  .game-controls button:hover, .pad-btn:hover { background: #6f3cc4; }
+  .score { font-weight: 700; }
+  canvas.game-canvas { background: #14102a; border-radius: 10px; display: block; max-width: 100%; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 40px); gap: 6px; justify-content: center; margin-top: 10px; }
+  .dpad .pad-btn { padding: 0; font-size: 18px; }
+  .dpad .up { grid-column: 2; } .dpad .left { grid-column: 1; } .dpad .down { grid-column: 2; } .dpad .right { grid-column: 3; }
+
+  /* Memory */
+  .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  .memory-card { aspect-ratio: 1; border: none; border-radius: 10px; font-size: 30px; cursor: pointer; background: linear-gradient(135deg,#5b2ea6,#c94b7c); color: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.2); }
+  .memory-card.flipped { background: #fff; color: #221a3a; border: 2px solid #ff8a5c; }
+  .memory-card.matched { background: #d9f5d0; border: 2px solid #4caf50; cursor: default; }
+
+  /* ---------- TASKBAR & START ---------- */
+  #taskbar {
+    position: relative; z-index: 50; height: 52px; flex: 0 0 52px;
+    background: rgba(22,12,48,.88); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,.25);
+    display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  }
+  #start-btn { border: none; border-radius: 9px; padding: 9px 16px; font-weight: 800; font-size: 15px; cursor: pointer; color: #fff; background: linear-gradient(90deg,#ff8a5c,#ff5ca8); box-shadow: 0 2px 10px rgba(255,92,168,.5); }
+  #start-btn:hover { filter: brightness(1.1); }
+  #task-buttons { display: flex; gap: 7px; flex: 1; overflow-x: auto; }
+  .task-btn { border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap; font-size: 13px; }
+  .task-btn.active { background: #5b2ea6; }
+  .task-btn.minimized { opacity: .55; font-style: italic; }
+  #clock { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  #clock .time { font-size: 15px; font-weight: 700; }
+  #clock .date { font-size: 11px; opacity: .85; }
+
+  #start-menu {
+    position: fixed; left: 10px; bottom: 60px; z-index: 60; width: 280px;
+    background: rgba(28,16,58,.97); border: 1px solid rgba(255,255,255,.3); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55); display: none;
+  }
+  #start-menu.open { display: block; }
+  #start-menu .menu-head { padding: 16px; background: linear-gradient(90deg,#ff8a5c,#ff5ca8); font-weight: 800; font-size: 18px; }
+  #start-menu .menu-head small { display: block; font-weight: 400; font-size: 12px; opacity: .9; }
+  .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: none; border: none; color: #fff; font-size: 15px; cursor: pointer; text-align: left; }
+  .menu-item:hover { background: rgba(255,255,255,.14); }
+  .menu-item .m-ico { font-size: 20px; width: 26px; text-align: center; }
+  .menu-item .m-cat { margin-left: auto; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: 1px; }
+  .menu-sep { height: 1px; background: rgba(255,255,255,.18); margin: 4px 0; }
+  @media (max-width: 640px) {
+    .os-brand h1 { font-size: 34px; }
+    .desktop-clock-widget { display: none; }
+    .desktop-icons { flex-direction: row; flex-wrap: wrap; top: auto; bottom: 12px; left: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- BOOT -->
+<div id="boot" role="status" aria-label="Booting Solara OS">
+  <div class="boot-logo">☀ Solara OS</div>
+  <div class="boot-sub">Solara Operating System</div>
+  <div id="boot-bar-track"><div id="boot-bar"></div></div>
+  <div id="boot-percent">0%</div>
+  <div id="boot-status">Starting Solara OS…</div>
+</div>
+
+<!-- DESKTOP -->
+<div id="desktop" aria-label="Solara OS desktop">
+  <div class="sun"></div>
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <div class="hills" aria-hidden="true">
+    <svg viewBox="0 0 1200 190" preserveAspectRatio="none">
+      <path d="M0,120 L180,40 L340,110 L520,20 L700,100 L880,35 L1060,105 L1200,55 L1200,190 L0,190 Z" fill="#3a1a5e" opacity="0.85"/>
+      <path d="M0,155 L220,95 L430,150 L650,90 L860,145 L1080,100 L1200,140 L1200,190 L0,190 Z" fill="#241040"/>
+    </svg>
+  </div>
+  <div class="sea"></div>
+
+  <div id="desktop-area">
+    <div class="os-brand">
+      <h1>Solara OS</h1>
+      <p>Welcome to the sunset</p>
+    </div>
+    <div class="desktop-clock-widget">
+      <div class="big" id="desktop-clock">--:--:--</div>
+      <div class="date" id="desktop-date"></div>
+    </div>
+
+    <div class="desktop-icons">
+      <div class="desktop-icon" data-app="notepad" tabindex="0"><div class="ico">📝</div><div class="lbl">Notepad</div></div>
+      <div class="desktop-icon" data-app="calculator" tabindex="0"><div class="ico">🧮</div><div class="lbl">Calculator</div></div>
+      <div class="desktop-icon" data-app="files" tabindex="0"><div class="ico">📁</div><div class="lbl">Files</div></div>
+      <div class="desktop-icon" data-app="snake" tabindex="0"><div class="ico">🐍</div><div class="lbl">Snake</div></div>
+      <div class="desktop-icon" data-app="memory" tabindex="0"><div class="ico">🃏</div><div class="lbl">Memory</div></div>
+      <div class="desktop-icon" data-app="breakout" tabindex="0"><div class="ico">🧱</div><div class="lbl">Breakout</div></div>
+    </div>
+    <!-- windows are appended here -->
+  </div>
+
+  <!-- START MENU -->
+  <div id="start-menu" role="menu" aria-label="Start menu">
+    <div class="menu-head">☀ Solara OS<small>Choose an app</small></div>
+    <button class="menu-item" data-app="notepad" role="menuitem"><span class="m-ico">📝</span> Notepad</button>
+    <button class="menu-item" data-app="calculator" role="menuitem"><span class="m-ico">🧮</span> Calculator</button>
+    <button class="menu-item" data-app="files" role="menuitem"><span class="m-ico">📁</span> Files</button>
+    <div class="menu-sep"></div>
+    <button class="menu-item" data-app="snake" role="menuitem"><span class="m-ico">🐍</span> Snake</button>
+    <button class="menu-item" data-app="memory" role="menuitem"><span class="m-ico">🃏</span> Memory</button>
+    <button class="menu-item" data-app="breakout" role="menuitem"><span class="m-ico">🧱</span> Breakout</button>
+  </div>
+
+  <!-- TASKBAR -->
+  <div id="taskbar">
+    <button id="start-btn" aria-haspopup="true" aria-expanded="false">☀ Start</button>
+    <div id="task-buttons"></div>
+    <div id="clock"><div class="time">--:--:--</div><div class="date"></div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= CLOCK ================= */
+  function updateClock(){
+    var now = new Date();
+    var t = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    var d = now.toLocaleDateString([], {weekday:'short', year:'numeric', month:'short', day:'numeric'});
+    var timeEl = document.querySelector('#clock .time');
+    var dateEl = document.querySelector('#clock .date');
+    if (timeEl) timeEl.textContent = t;
+    if (dateEl) dateEl.textContent = d;
+    var dc = document.getElementById('desktop-clock');
+    var dd = document.getElementById('desktop-date');
+    if (dc) dc.textContent = t;
+    if (dd) dd.textContent = d;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  /* ================= BOOT ================= */
+  var bootEl = document.getElementById('boot');
+  var barEl = document.getElementById('boot-bar');
+  var pctEl = document.getElementById('boot-percent');
+  var statusEl = document.getElementById('boot-status');
+  var progress = 0;
+  var bootDone = false;
+  function finishBoot(){
+    if (bootDone) return; bootDone = true;
+    progress = 100;
+    barEl.style.width = '100%';
+    pctEl.textContent = '100%';
+    statusEl.textContent = 'Welcome to Solara OS';
+    setTimeout(function(){
+      bootEl.classList.add('hidden');
+      var desktop = document.getElementById('desktop');
+      desktop.classList.add('visible');
+      setTimeout(function(){ bootEl.style.display = 'none'; }, 450);
+      updateClock();
+    }, 250);
+  }
+  var bootTimer = setInterval(function(){
+    progress += 2 + Math.random() * 4;
+    if (progress >= 100) { clearInterval(bootTimer); finishBoot(); return; }
+    barEl.style.width = progress + '%';
+    pctEl.textContent = Math.floor(progress) + '%';
+    if (progress < 30) statusEl.textContent = 'Loading kernel…';
+    else if (progress < 65) statusEl.textContent = 'Loading apps…';
+    else if (progress < 90) statusEl.textContent = 'Painting the sunset…';
+    else statusEl.textContent = 'Almost ready…';
+  }, 45);
+  setTimeout(finishBoot, 4000); // safety fallback
+
+  /* ================= WINDOW MANAGER ================= */
+  var desktopArea = document.getElementById('desktop-area');
+  var taskButtonsEl = document.getElementById('task-buttons');
+  var zTop = 10;
+  var openWindows = {}; // appId -> {el, taskBtn, minimized, maximized, prevRect}
+  var cascade = 0;
+
+  var APPS = {
+    notepad:    { title: 'Notepad',    icon: '📝', width: 460, height: 420 },
+    calculator: { title: 'Calculator', icon: '🧮', width: 380, height: 620 },
+    files:      { title: 'Files',      icon: '📁', width: 440, height: 420 },
+    snake:      { title: 'Snake',      icon: '🐍', width: 380, height: 520 },
+    memory:     { title: 'Memory',     icon: '🃏', width: 400, height: 520 },
+    breakout:   { title: 'Breakout',   icon: '🧱', width: 400, height: 480 }
+  };
+
+  function bringToFront(appId){
+    var w = openWindows[appId]; if (!w) return;
+    zTop += 1; w.el.style.zIndex = zTop;
+    Object.keys(openWindows).forEach(function(id){
+      openWindows[id].taskBtn.classList.toggle('active', id === appId);
+    });
+  }
+
+  function makeDraggable(winEl, titleBar){
+    titleBar.addEventListener('pointerdown', function(e){
+      if (e.target.closest('button')) return;
+      var appId = winEl.dataset.app;
+      var w = openWindows[appId]; if (!w || w.maximized) return;
+      bringToFront(appId);
+      var rect = winEl.getBoundingClientRect();
+      var areaRect = desktopArea.getBoundingClientRect();
+      var offsetX = e.clientX - rect.left;
+      var offsetY = e.clientY - rect.top;
+      titleBar.setPointerCapture && titleBar.setPointerCapture(e.pointerId);
+      function onMove(ev){
+        var x = ev.clientX - areaRect.left - offsetX;
+        var y = ev.clientY - areaRect.top - offsetY;
+        x = Math.max(-rect.width + 80, Math.min(x, areaRect.width - 60));
+        y = Math.max(0, Math.min(y, areaRect.height - 40));
+        winEl.style.left = x + 'px';
+        winEl.style.top = y + 'px';
+      }
+      function onUp(){
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+      }
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+    });
+    // Fallback mouse drag (in case pointer capture is unavailable)
+    titleBar.addEventListener('mousedown', function(e){
+      if (e.target.closest('button') || e.pointerType) return;
+    });
+  }
+
+  function closeWindow(appId){
+    var w = openWindows[appId]; if (!w) return;
+    if (appId === 'notepad') saveNotepad();
+    if (w.cleanup) { try { w.cleanup(); } catch(err){} }
+    w.el.remove();
+    w.taskBtn.remove();
+    delete openWindows[appId];
+  }
+
+  function minimizeWindow(appId){
+    var w = openWindows[appId]; if (!w) return;
+    w.minimized = true;
+    w.el.classList.add('minimized');
+    w.el.style.display = 'none';
+    w.taskBtn.classList.add('minimized');
+    w.taskBtn.classList.remove('active');
+  }
+
+  function restoreWindow(appId){
+    var w = openWindows[appId]; if (!w) return;
+    w.minimized = false;
+    w.el.classList.remove('minimized');
+    w.el.style.display = 'flex';
+    w.taskBtn.classList.remove('minimized');
+    bringToFront(appId);
+  }
+
+  function toggleMaximize(appId){
+    var w = openWindows[appId]; if (!w) return;
+    if (!w.maximized) {
+      w.prevRect = { left: w.el.style.left, top: w.el.style.top, width: w.el.style.width, height: w.el.style.height };
+      w.el.style.left = '0px'; w.el.style.top = '0px';
+      w.el.style.width = desktopArea.clientWidth + 'px';
+      w.el.style.height = desktopArea.clientHeight + 'px';
+      w.maximized = true;
+    } else {
+      if (w.prevRect) {
+        w.el.style.left = w.prevRect.left; w.el.style.top = w.prevRect.top;
+        w.el.style.width = w.prevRect.width; w.el.style.height = w.prevRect.height;
+      }
+      w.maximized = false;
+    }
+    bringToFront(appId);
+  }
+
+  function openApp(appId){
+    var def = APPS[appId]; if (!def) return;
+    closeStartMenu();
+    if (openWindows[appId]) {
+      if (openWindows[appId].minimized) restoreWindow(appId); else bringToFront(appId);
+      return;
+    }
+    cascade = (cascade + 1) % 6;
+    var el = document.createElement('div');
+    el.className = 'window';
+    el.dataset.app = appId;
+    el.style.width = def.width + 'px';
+    el.style.height = def.height + 'px';
+    el.style.left = (30 + cascade * 34) + 'px';
+    el.style.top = (24 + cascade * 28) + 'px';
+    el.innerHTML =
+      '<div class="title-bar">' +
+        '<span class="win-icon">' + def.icon + '</span>' +
+        '<span class="win-title">' + def.title + '</span>' +
+        '<div class="win-controls">' +
+          '<button class="min-btn" aria-label="Minimize" title="Minimize">—</button>' +
+          '<button class="max-btn" aria-label="Maximize" title="Maximize">□</button>' +
+          '<button class="close-btn" aria-label="Close" title="Close">×</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="window-body"></div>';
+    desktopArea.appendChild(el);
+    var body = el.querySelector('.window-body');
+    var taskBtn = document.createElement('button');
+    taskBtn.className = 'task-btn';
+    taskBtn.textContent = def.icon + ' ' + def.title;
+    taskBtn.setAttribute('aria-label', def.title);
+    taskBtn.addEventListener('click', function(){
+      if (openWindows[appId] && openWindows[appId].minimized) restoreWindow(appId);
+      else if (openWindows[appId]) minimizeWindow(appId);
+    });
+    taskButtonsEl.appendChild(taskBtn);
+    openWindows[appId] = { el: el, taskBtn: taskBtn, minimized: false, maximized: false, prevRect: null, cleanup: null };
+    el.querySelector('.min-btn').addEventListener('click', function(){ minimizeWindow(appId); });
+    el.querySelector('.max-btn').addEventListener('click', function(){ toggleMaximize(appId); });
+    el.querySelector('.close-btn').addEventListener('click', function(){ closeWindow(appId); });
+    el.addEventListener('pointerdown', function(){ bringToFront(appId); });
+    makeDraggable(el, el.querySelector('.title-bar'));
+    bringToFront(appId);
+
+    // Build app content
+    if (appId === 'notepad') initNotepad(body);
+    else if (appId === 'calculator') initCalculator(body);
+    else if (appId === 'files') initFiles(body);
+    else if (appId === 'snake') initSnake(body, openWindows[appId]);
+    else if (appId === 'memory') initMemory(body);
+    else if (appId === 'breakout') initBreakout(body, openWindows[appId]);
+  }
+
+  /* ================= START MENU ================= */
+  var startBtn = document.getElementById('start-btn');
+  var startMenu = document.getElementById('start-menu');
+  function closeStartMenu(){
+    startMenu.classList.remove('open');
+    startBtn.setAttribute('aria-expanded', 'false');
+  }
+  startBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    var open = startMenu.classList.toggle('open');
+    startBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){
+    if (startMenu.classList.contains('open') && !startMenu.contains(e.target) && e.target !== startBtn) closeStartMenu();
+  });
+  document.querySelectorAll('[data-app]').forEach(function(node){
+    node.addEventListener('click', function(){ openApp(node.dataset.app); });
+  });
+
+  /* ================= NOTEPAD (persistent) ================= */
+  var notepadContent = '';
+  try { notepadContent = localStorage.getItem('solara-notepad') || ''; } catch(err){}
+  function saveNotepad(){
+    var ta = document.getElementById('notepad-text');
+    if (ta) notepadContent = ta.value;
+    try { localStorage.setItem('solara-notepad', notepadContent); } catch(err){}
+  }
+  function initNotepad(body){
+    body.innerHTML =
+      '<h2>📝 Notepad</h2>' +
+      '<p class="hint">Your text is saved automatically — close and reopen this window and it will still be here.</p>' +
+      '<textarea id="notepad-text" placeholder="Start typing…" aria-label="Notepad text"></textarea>' +
+      '<div class="notepad-foot">Saved automatically ✓</div>';
+    var ta = document.getElementById('notepad-text');
+    ta.value = notepadContent;
+    ta.addEventListener('input', saveNotepad);
+    ta.addEventListener('change', saveNotepad);
+  }
+
+  /* ================= CALCULATOR + GRAPH ================= */
+  function initCalculator(body){
+    body.innerHTML =
+      '<h2>🧮 Calculator</h2>' +
+      '<div class="calc-display" id="calc-display" aria-live="polite">0</div>' +
+      '<div class="calc-grid">' +
+        '<button class="clear-btn" data-key="C" aria-label="Clear">C</button>' +
+        '<button class="clear-btn" data-key="Clear" aria-label="Clear">Clear</button>' +
+        '<button data-key="back" aria-label="Backspace">⌫</button>' +
+        '<button class="op" data-key="÷" aria-label="Divide">÷</button>' +
+        '<button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>' +
+        '<button class="op" data-key="×" aria-label="Multiply">×</button>' +
+        '<button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>' +
+        '<button class="op" data-key="-" aria-label="Subtract">-</button>' +
+        '<button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>' +
+        '<button class="op" data-key="+" aria-label="Add">+</button>' +
+        '<button data-key="0">0</button><button data-key=".">.</button>' +
+        '<button class="equals" data-key="=" aria-label="Equals">=</button>' +
+      '</div>' +
+      '<div class="graph-box">' +
+        '<h3>📈 Function Graph</h3>' +
+        '<div class="graph-controls">' +
+          '<input id="graph-fn" value="x^2" aria-label="Function to graph" placeholder="e.g. x^2, sin(x), 2*x">' +
+          '<button id="graph-plot">Plot</button>' +
+        '</div>' +
+        '<canvas id="graph-canvas" width="340" height="210"></canvas>' +
+        '<p class="hint" style="margin-top:6px">Try: x^2 &nbsp;•&nbsp; sin(x) &nbsp;•&nbsp; cos(x) &nbsp;•&nbsp; 2*x + 1</p>' +
+      '</div>';
+
+    var display = body.querySelector('#calc-display');
+    var current = '0', previous = null, operator = null, waiting = false;
+
+    function show(){ display.textContent = current; }
+    function inputDigit(d){
+      if (waiting) { current = d; waiting = false; }
+      else if (current === '0') current = d;
+      else if (current.replace(/[^0-9]/g,'').length < 12) current += d;
+      show();
+    }
+    function inputDot(){
+      if (waiting) { current = '0.'; waiting = false; }
+      else if (current.indexOf('.') === -1) current += '.';
+      show();
+    }
+    function compute(a, op, b){
+      switch(op){
+        case '+': return a + b;
+        case '-': case '−': return a - b;
+        case '×': case '*': return a * b;
+        case '÷': case '/': return b === 0 ? NaN : a / b;
+      }
+      return b;
+    }
+    function format(n){
+      if (isNaN(n)) return 'Error';
+      if (!isFinite(n)) return 'Error';
+      var r = Math.round(n * 1e10) / 1e10;
+      return String(r);
+    }
+    function applyOperator(op){
+      var val = parseFloat(current);
+      if (previous !== null && operator && !waiting) {
+        var res = compute(previous, operator, val);
+        current = format(res); previous = parseFloat(current);
+      } else {
+        previous = val;
+      }
+      operator = op; waiting = true; show();
+    }
+    function equals(){
+      if (operator === null || previous === null) return;
+      var res = compute(previous, operator, parseFloat(current));
+      current = format(res); previous = null; operator = null; waiting = true; show();
+    }
+    function clearAll(){ current = '0'; previous = null; operator = null; waiting = false; show(); }
+
+    body.querySelectorAll('.calc-grid button').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var k = btn.dataset.key;
+        if (k === 'C' || k === 'Clear') clearAll();
+        else if (k === 'back') { current = current.length > 1 ? current.slice(0, -1) : '0'; show(); }
+        else if (k === '=') equals();
+        else if (k === '.') inputDot();
+        else if (k === '+' || k === '-' || k === '−' || k === '×' || k === '÷') applyOperator(k);
+        else inputDigit(k);
+      });
+    });
+
+    /* --- Graph --- */
+    var canvas = body.querySelector('#graph-canvas');
+    var fnInput = body.querySelector('#graph-fn');
+    function drawGraph(){
+      var ctx = canvas.getContext('2d');
+      var W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      var cx = W / 2, cy = H / 2, scale = 28; // pixels per unit
+      // Grid
+      ctx.strokeStyle = '#e8e2f7'; ctx.lineWidth = 1;
+      for (var gx = cx % scale; gx < W; gx += scale) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+      for (var gy = cy % scale; gy < H; gy += scale) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+      // Axes (visible, dark)
+      ctx.strokeStyle = '#221a3a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke(); // x-axis
+      ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke(); // y-axis
+      // Arrowheads
+      ctx.fillStyle = '#221a3a';
+      ctx.beginPath(); ctx.moveTo(W, cy); ctx.lineTo(W - 9, cy - 5); ctx.lineTo(W - 9, cy + 5); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx - 5, 9); ctx.lineTo(cx + 5, 9); ctx.fill();
+      // Tick labels
+      ctx.fillStyle = '#221a3a'; ctx.font = '11px Arial'; ctx.textAlign = 'center';
+      for (var tx = -5; tx <= 5; tx++) {
+        if (tx === 0) continue;
+        var px = cx + tx * scale;
+        ctx.beginPath(); ctx.moveTo(px, cy - 5); ctx.lineTo(px, cy + 5); ctx.stroke();
+        ctx.fillText(String(tx), px, cy + 16);
+      }
+      ctx.textAlign = 'right';
+      for (var ty = -3; ty <= 3; ty++) {
+        if (ty === 0) continue;
+        var py = cy - ty * scale;
+        ctx.beginPath(); ctx.moveTo(cx - 5, py); ctx.lineTo(cx + 5, py); ctx.stroke();
+        ctx.fillText(String(ty), cx - 8, py + 4);
+      }
+      ctx.textAlign = 'left'; ctx.fillText('x', W - 12, cy - 8);
+      ctx.textAlign = 'right'; ctx.fillText('y', cx - 8, 14);
+      ctx.textAlign = 'center'; ctx.fillText('0', cx - 10, cy + 16);
+      // Curve
+      var expr = (fnInput.value || 'x^2').trim();
+      try {
+        var js = expr.replace(/\^/g, '**')
+          .replace(/\bsin\(/g, 'Math.sin(').replace(/\bcos\(/g, 'Math.cos(')
+          .replace(/\btan\(/g, 'Math.tan(').replace(/\bsqrt\(/g, 'Math.sqrt(')
+          .replace(/\babs\(/g, 'Math.abs(').replace(/\bpi\b/g, 'Math.PI')
+          .replace(/\be\b/g, 'Math.E');
+        var fn = new Function('x', 'return (' + js + ');');
+        ctx.strokeStyle = '#e5484d'; ctx.lineWidth = 2.5; ctx.beginPath();
+        var started = false;
+        for (var sx = 0; sx <= W; sx += 2) {
+          var xv = (sx - cx) / scale;
+          var yv = fn(xv);
+          if (typeof yv !== 'number' || !isFinite(yv)) { started = false; continue; }
+          var yy = cy - yv * scale;
+          if (yy < -50 || yy > H + 50) { started = false; continue; }
+          if (!started) { ctx.moveTo(sx, yy); started = true; } else ctx.lineTo(sx, yy);
+        }
+        ctx.stroke();
+      } catch(err) {
+        ctx.fillStyle = '#e5484d'; ctx.font = '13px Arial'; ctx.textAlign = 'center';
+        ctx.fillText('Invalid function', cx, 24);
+      }
+    }
+    body.querySelector('#graph-plot').addEventListener('click', drawGraph);
+    fnInput.addEventListener('keydown', function(e){ if (e.key === 'Enter') drawGraph(); });
+    drawGraph();
+  }
+
+  /* ================= FILES ================= */
+  function initFiles(body){
+    body.innerHTML =
+      '<h2>📁 Files</h2>' +
+      '<p class="hint">Click a file to preview it. Use the trash control to delete a file.</p>' +
+      '<div id="file-list">' +
+        '<div class="file-row" data-file="readme"><span class="f-ico">📄</span><span class="f-name">readme</span><span class="f-type">Text</span><button class="trash-btn" data-trash="readme" aria-label="Trash readme" title="Trash readme">🗑 Trash</button></div>' +
+        '<div class="file-row" data-file="photo"><span class="f-ico">🖼️</span><span class="f-name">photo</span><span class="f-type">Image</span><button class="trash-btn" data-trash="photo" aria-label="Trash photo" title="Trash photo">🗑 Trash</button></div>' +
+        '<div class="file-row" data-file="song"><span class="f-ico">🎵</span><span class="f-name">song</span><span class="f-type">Audio</span><button class="trash-btn" data-trash="song" aria-label="Trash song" title="Trash song">🗑 Trash</button></div>' +
+      '</div>' +
+      '<div id="file-preview">Select a file to see a preview.</div>';
+    var preview = body.querySelector('#file-preview');
+    body.querySelectorAll('.f-name').forEach(function(nameEl){
+      nameEl.addEventListener('click', function(){
+        var kind = nameEl.parentElement.dataset.file;
+        if (kind === 'readme') preview.innerHTML = '<strong>readme</strong><br>Welcome to Solara OS! This is the readme file. Drag windows by their title bars, minimize them to the taskbar, and try the games in the Start menu.';
+        else if (kind === 'photo') preview.innerHTML = '<div class="photo-preview">🌅</div><strong>photo</strong><br>A sunset over the hills — the Solara wallpaper.';
+        else if (kind === 'song') preview.innerHTML = '<strong>song</strong><br>🎵 “Sunset Drive” — 3:24<br><button id="play-song" style="margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#5b2ea6;color:#fff;cursor:pointer;font-weight:600">▶ Play</button> <span id="song-status"></span>';
+      });
+    });
+    body.addEventListener('click', function(e){
+      if (e.target.id === 'play-song') {
+        var s = document.getElementById('song-status');
+        if (s) s.textContent = '♪ Now playing: Sunset Drive…';
+        e.target.textContent = '⏸ Pause';
+      }
+    });
+    body.querySelectorAll('.trash-btn').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        var row = btn.closest('.file-row');
+        if (row) row.remove();
+        if (btn.dataset.trash === 'readme') {
+          var p = document.getElementById('file-preview');
+          if (p && p.textContent.indexOf('readme') !== -1) p.textContent = 'readme was moved to trash.';
+        }
+      });
+    });
+  }
+
+  /* ================= GAME 1: SNAKE ================= */
+  function initSnake(body, winRef){
+    body.innerHTML =
+      '<h2>🐍 Snake</h2>' +
+      '<div class="game-controls"><button id="snake-start">▶ Start</button><button id="snake-pause">⏸ Pause</button><span class="score">Score: <span id="snake-score">0</span></span></div>' +
+      '<canvas class="game-canvas" id="snake-canvas" width="320" height="320"></canvas>' +
+      '<div class="dpad">' +
+        '<button class="pad-btn up" data-dir="up" aria-label="Up">▲</button>' +
+        '<button class="pad-btn left" data-dir="left" aria-label="Left">◀</button>' +
+        '<button class="pad-btn down" data-dir="down" aria-label="Down">▼</button>' +
+        '<button class="pad-btn right" data-dir="right" aria-label="Right">▶</button>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:10px">Use arrow keys or the pad. Eat the apples!</p>';
+    var canvas = body.querySelector('#snake-canvas');
+    var ctx = canvas.getContext('2d');
+    var scoreEl = body.querySelector('#snake-score');
+    var CELL = 20, COLS = 16, ROWS = 16;
+    var snake, dir, nextDir, food, score, timer = null;
+    function reset(){
+      snake = [{x:8,y:8},{x:7,y:8},{x:6,y:8}];
+      dir = {x:1,y:0}; nextDir = dir; score = 0; scoreEl.textContent = '0';
+      placeFood(); draw();
+    }
+    function placeFood(){
+      do { food = { x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS) }; }
+      while (snake.some(function(s){ return s.x === food.x && s.y === food.y; }));
+    }
+    function draw(){
+      ctx.fillStyle = '#14102a'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = '#ff5c5c';
+      ctx.beginPath(); ctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, 8, 0, Math.PI*2); ctx.fill();
+      snake.forEach(function(seg, i){
+        ctx.fillStyle = i === 0 ? '#7CFC00' : '#3ecf3e';
+        ctx.fillRect(seg.x*CELL+1, seg.y*CELL+1, CELL-2, CELL-2);
+      });
+    }
+    function step(){
+      dir = nextDir;
+      var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS ||
+          snake.some(function(s){ return s.x === head.x && s.y === head.y; })) {
+        stop(); draw();
+        var st = body.querySelector('#snake-start'); if (st) st.textContent = '↻ Restart';
+        return;
+      }
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) { score += 10; scoreEl.textContent = String(score); placeFood(); }
+      else snake.pop();
+      draw();
+    }
+    function start(){
+      if (timer) return;
+      timer = setInterval(step, 130);
+      var st = body.querySelector('#snake-start'); if (st) st.textContent = '▶ Playing…';
+    }
+    function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+    function setDir(d){
+      if (d === 'up' && dir.y !== 1) nextDir = {x:0,y:-1};
+      if (d === 'down' && dir.y !== -1) nextDir = {x:0,y:1};
+      if (d === 'left' && dir.x !== 1) nextDir = {x:-1,y:0};
+      if (d === 'right' && dir.x !== -1) nextDir = {x:1,y:0};
+    }
+    body.querySelector('#snake-start').addEventListener('click', function(){
+      if (!timer) { reset(); start(); }
+    });
+    body.querySelector('#snake-pause').addEventListener('click', function(){
+      if (timer) { stop(); var st = body.querySelector('#snake-start'); if (st) st.textContent = '▶ Resume'; }
+      else start();
+    });
+    body.querySelectorAll('.pad-btn').forEach(function(b){
+      b.addEventListener('click', function(){ setDir(b.dataset.dir); });
+    });
+    function onKey(e){
+      if (!openWindows['snake'] || openWindows['snake'].minimized) return;
+      var map = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
+      if (map[e.key]) { e.preventDefault(); setDir(map[e.key]); }
+    }
+    document.addEventListener('keydown', onKey);
+    winRef.cleanup = function(){ stop(); document.removeEventListener('keydown', onKey); };
+    reset();
+  }
+
+  /* ================= GAME 2: MEMORY ================= */
+  function initMemory(body){
+    body.innerHTML =
+      '<h2>🃏 Memory</h2>' +
+      '<div class="game-controls"><button id="memory-new">↻ New Game</button><span class="score">Moves: <span id="memory-moves">0</span></span><span class="score">Pairs: <span id="memory-pairs">0</span>/8</span></div>' +
+      '<div class="memory-grid" id="memory-grid"></div>' +
+      '<p class="hint" style="margin-top:10px" id="memory-msg">Flip two cards to find a matching pair.</p>';
+    var grid = body.querySelector('#memory-grid');
+    var movesEl = body.querySelector('#memory-moves');
+    var pairsEl = body.querySelector('#memory-pairs');
+    var msgEl = body.querySelector('#memory-msg');
+    var EMOJIS = ['🍎','🚀','🐱','⭐','🎸','🍕','⚽','🌈'];
+    var first = null, lock = false, moves = 0, pairs = 0;
+    function newGame(){
+      var deck = EMOJIS.concat(EMOJIS);
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+      }
+      grid.innerHTML = ''; first = null; lock = false; moves = 0; pairs = 0;
+      movesEl.textContent = '0'; pairsEl.textContent = '0';
+      msgEl.textContent = 'Flip two cards to find a matching pair.';
+      deck.forEach(function(emoji){
+        var card = document.createElement('button');
+        card.className = 'memory-card';
+        card.textContent = '?';
+        card.dataset.emoji = emoji;
+        card.setAttribute('aria-label', 'Memory card');
+        card.addEventListener('click', function(){ flip(card); });
+        grid.appendChild(card);
+      });
+    }
+    function flip(card){
+      if (lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+      card.classList.add('flipped'); card.textContent = card.dataset.emoji;
+      if (!first) { first = card; return; }
+      moves++; movesEl.textContent = String(moves);
+      if (first.dataset.emoji === card.dataset.emoji) {
+        first.classList.add('matched'); card.classList.add('matched');
+        first = null; pairs++; pairsEl.textContent = String(pairs);
+        if (pairs === 8) msgEl.textContent = '🎉 You matched all 8 pairs in ' + moves + ' moves!';
+      } else {
+        lock = true;
+        var a = first, b = card; first = null;
+        setTimeout(function(){
+          a.classList.remove('flipped'); b.classList.remove('flipped');
+          a.textContent = '?'; b.textContent = '?'; lock = false;
+        }, 800);
+      }
+    }
+    body.querySelector('#memory-new').addEventListener('click', newGame);
+    newGame();
+  }
+
+  /* ================= GAME 3: BREAKOUT ================= */
+  function initBreakout(body, winRef){
+    body.innerHTML =
+      '<h2>🧱 Breakout</h2>' +
+      '<div class="game-controls"><button id="breakout-start">▶ Start</button><span class="score">Score: <span id="breakout-score">0</span></span><span class="score">Lives: <span id="breakout-lives">3</span></span></div>' +
+      '<canvas class="game-canvas" id="breakout-canvas" width="340" height="260"></canvas>' +
+      '<div class="game-controls" style="margin-top:10px"><button class="pad-btn" id="breakout-left">◀ Left</button><button class="pad-btn" id="breakout-right">Right ▶</button></div>' +
+      '<p class="hint">Move the paddle with the mouse, arrow keys, or the buttons. Break all the bricks!</p>';
+    var canvas = body.querySelector('#breakout-canvas');
+    var ctx = canvas.getContext('2d');
+    var scoreEl = body.querySelector('#breakout-score');
+    var livesEl = body.querySelector('#breakout-lives');
+    var W = canvas.width, H = canvas.height;
+    var paddle = { x: W/2 - 40, y: H - 18, w: 80, h: 10 };
+    var ball, bricks, score, lives, timer = null;
+    function buildBricks(){
+      bricks = [];
+      for (var r = 0; r < 5; r++) for (var c = 0; c < 8; c++)
+        bricks.push({ x: 12 + c * 41, y: 28 + r * 22, w: 37, h: 17, alive: true });
+    }
+    function resetBall(){ ball = { x: W/2, y: H - 30, dx: 3, dy: -3, r: 7 }; }
+    function reset(){
+      score = 0; lives = 3; scoreEl.textContent = '0'; livesEl.textContent = '3';
+      paddle.x = W/2 - 40; buildBricks(); resetBall(); draw();
+    }
+    function draw(){
+      ctx.fillStyle = '#14102a'; ctx.fillRect(0,0,W,H);
+      bricks.forEach(function(b, i){
+        if (!b.alive) return;
+        ctx.fillStyle = ['#ff5ca8','#ff8a5c','#ffd76e','#7CFC00','#5cc8ff'][i % 5];
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      });
+      ctx.fillStyle = '#fff'; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+      ctx.fillStyle = '#ffe98a';
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
+    }
+    function step(){
+      ball.x += ball.dx; ball.y += ball.dy;
+      if (ball.x < ball.r || ball.x > W - ball.r) ball.dx *= -1;
+      if (ball.y < ball.r) ball.dy *= -1;
+      if (ball.y + ball.r >= paddle.y && ball.y + ball.r <= paddle.y + paddle.h + 6 &&
+          ball.x >= paddle.x - ball.r && ball.x <= paddle.x + paddle.w + ball.r && ball.dy > 0) {
+        ball.dy *= -1; ball.y = paddle.y - ball.r;
+        ball.dx += (ball.x - (paddle.x + paddle.w/2)) * 0.04;
+      }
+      if (ball.y > H + 10) {
+        lives--; livesEl.textContent = String(lives);
+        if (lives <= 0) { stop(); reset(); var st = body.querySelector('#breakout-start'); if (st) st.textContent = '↻ Play Again'; return; }
+        resetBall();
+      }
+      bricks.forEach(function(b){
+        if (b.alive && ball.x > b.x && ball.x < b.x + b.w && ball.y > b.y && ball.y < b.y + b.h) {
+          b.alive = false; ball.dy *= -1; score += 10; scoreEl.textContent = String(score);
+        }
+      });
+      if (bricks.every(function(b){ return !b.alive; })) {
+        stop(); var st2 = body.querySelector('#breakout-start'); if (st2) st2.textContent = '🎉 You Win — Play Again';
+        score += 100; scoreEl.textContent = String(score);
+      }
+      draw();
+    }
+    function start(){
+      if (timer) return;
+      timer = setInterval(step, 16);
+      var st = body.querySelector('#breakout-start'); if (st) st.textContent = '▶ Playing…';
+    }
+    function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+    body.querySelector('#breakout-start').addEventListener('click', function(){
+      if (!timer) { reset(); start(); }
+    });
+    canvas.addEventListener('mousemove', function(e){
+      var rect = canvas.getBoundingClientRect();
+      paddle.x = Math.max(0, Math.min(W - paddle.w, (e.clientX - rect.left) * (W / rect.width) - paddle.w/2));
+      draw();
+    });
+    body.querySelector('#breakout-left').addEventListener('click', function(){ paddle.x = Math.max(0, paddle.x - 24); draw(); });
+    body.querySelector('#breakout-right').addEventListener('click', function(){ paddle.x = Math.min(W - paddle.w, paddle.x + 24); draw(); });
+    function onKey(e){
+      if (!openWindows['breakout'] || openWindows['breakout'].minimized) return;
+      if (e.key === 'ArrowLeft') { paddle.x = Math.max(0, paddle.x - 24); draw(); }
+      if (e.key === 'ArrowRight') { paddle.x = Math.min(W - paddle.w, paddle.x + 24); draw(); }
+    }
+    document.addEventListener('keydown', onKey);
+    winRef.cleanup = function(){ stop(); document.removeEventListener('keydown', onKey); };
+    reset();
+  }
+})();
+</script>
+</body>
+</html>

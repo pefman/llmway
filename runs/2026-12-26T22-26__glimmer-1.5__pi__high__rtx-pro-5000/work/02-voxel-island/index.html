@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Floating Voxel Island</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; top: 18px; left: 18px; z-index: 10; pointer-events: none;
+    color: #fff; text-shadow: 0 2px 10px rgba(0,40,80,.55);
+  }
+  #hud h1 { font-size: clamp(22px, 4vw, 38px); letter-spacing: 3px; font-weight: 900; }
+  #hud h1 span { color: #ffd94d; }
+  #hud p { margin-top: 4px; font-size: clamp(12px, 1.6vw, 15px); letter-spacing: 1.5px; opacity: .95; }
+  #legend {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 94vw;
+    pointer-events: none;
+  }
+  #legend span {
+    background: rgba(8, 45, 80, .62); color: #eaf7ff; border: 1px solid rgba(255,255,255,.35);
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; letter-spacing: .5px;
+    backdrop-filter: blur(4px); white-space: nowrap;
+  }
+  #legend b { color: #ffd94d; }
+  #badge {
+    position: fixed; top: 18px; right: 18px; z-index: 10; pointer-events: none;
+    background: rgba(255, 217, 77, .92); color: #5a3d00; font-weight: 800;
+    padding: 8px 12px; border-radius: 10px; font-size: 13px; letter-spacing: 1px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); text-align: center;
+  }
+  #badge small { display: block; font-weight: 600; letter-spacing: .5px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="hud">
+  <h1>FLOATING <span>VOXEL</span> ISLAND</h1>
+  <p>BEACH &nbsp;•&nbsp; AIRPORT &nbsp;•&nbsp; BANK &nbsp;•&nbsp; HOTELS &nbsp;•&nbsp; MARINA &nbsp;•&nbsp; HOLLYWOOD</p>
+</div>
+<div id="badge">🚨 CAR CHASE LIVE<small>police pursuing getaway car</small></div>
+<div id="legend">
+  <span><b>1</b> Beach</span><span><b>2</b> Airport + Plane</span><span><b>3</b> BANK</span>
+  <span><b>4</b> Hotel Strip</span><span><b>5</b> Marina</span><span><b>6</b> Villa + Pool</span>
+  <span><b>7</b> Bridge</span><span><b>8</b> HOLLYWOOD</span><span><b>9</b> Traffic</span>
+  <span><b>10</b> Pedestrians</span><span><b>11</b> Car Chase</span><span><b>12</b> Helicopter</span>
+  <span><b>13</b> Slow Orbit Camera</span>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- renderer / scene / camera ---------- */
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 110, 210);
+
+  var camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 500);
+  var CAM_RADIUS = 62, CAM_HEIGHT = 36, camAngle = 0.6;
+
+  var hemi = new THREE.HemisphereLight(0xcfeaff, 0x3d7a4a, 0.85);
+  scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xfff2c0, 1.15);
+  sun.position.set(-45, 60, -30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -55; sun.shadow.camera.right = 55;
+  sun.shadow.camera.top = 55; sun.shadow.camera.bottom = -55;
+  sun.shadow.camera.far = 180;
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+
+  var sunBall = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffdf4d }));
+  sunBall.position.set(-85, 55, -70); scene.add(sunBall);
+
+  /* ---------- helpers ---------- */
+  var matCache = {};
+  function M(color) {
+    if (!matCache[color]) matCache[color] = new THREE.MeshLambertMaterial({ color: color });
+    return matCache[color];
+  }
+  function box(parent, w, h, d, color, x, y, z, cast, receive) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(color));
+    m.position.set(x, y, z);
+    m.castShadow = cast !== false; m.receiveShadow = receive !== false;
+    parent.add(m); return m;
+  }
+  function hash(x, z) { var n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); }
+  function hillTopY(x, z) {
+    var dx = x - 18, dz = z + 18, d2 = dx * dx + dz * dz;
+    if (d2 > 220) return 0;
+    return Math.round((6 * Math.exp(-d2 / 70)) / 2) * 2;
+  }
+  function maxZ(x) { return 28 * Math.sqrt(Math.max(0, 1 - (x / 30) * (x / 30))); }
+
+  function canvasTexture(w, h, draw) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+
+  /* ---------- voxel floating island ---------- */
+  function buildIsland(cx, cz, rx, rz, maxDepth) {
+    var positions = [];
+    for (var gx = -rx; gx <= rx; gx += 2) {
+      for (var gz = -rz; gz <= rz; gz += 2) {
+        var x = cx + gx, z = cz + gz;
+        var a = Math.atan2(gz, gx);
+        var wob = 1 + 0.07 * Math.sin(a * 3 + 1.2) + 0.04 * Math.sin(a * 5);
+        var d = Math.sqrt((gx / rx) * (gx / rx) + (gz / rz) * (gz / rz)) / wob;
+        if (d > 1) continue;
+        var topY = (rx > 20) ? hillTopY(x, z) : 0;
+        var depth = Math.round((1 - d) * maxDepth) + 2;
+        for (var i = 0; i <= depth; i++) {
+          var col;
+          if (i === 0) {
+            if (d > 0.86) col = hash(x, z) > 0.5 ? 0xe8d08a : 0xdfc67e;          // sand rim
+            else col = hash(x, z) > 0.6 ? 0x5dbb4a : (hash(x, z) > 0.3 ? 0x4fae3e : 0x66c24f); // grass
+          } else if (i === 1) col = 0x8a5a33;
+          else col = hash(x, z) > 0.5 ? 0x7a5a3d : 0x6b4f36;                    // rock underside
+          positions.push({ x: x, y: topY - i * 2, z: z, col: col });
+        }
+      }
+    }
+    var geo = new THREE.BoxGeometry(2, 2, 2);
+    var inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), positions.length);
+    var dummy = new THREE.Object3D(), colObj = new THREE.Color();
+    positions.forEach(function (p, i) {
+      dummy.position.set(p.x, p.y, p.z); dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      inst.setColorAt(i, colObj.setHex(p.col));
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.receiveShadow = true; inst.castShadow = true;
+    scene.add(inst);
+    return inst;
+  }
+  buildIsland(0, 0, 30, 28, 7);          // main island (top surface y = 1)
+  buildIsland(42, 4, 7, 7, 4);           // satellite island for the bridge
+
+  /* ---------- water & clouds ---------- */
+  var water = new THREE.Mesh(new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshPhongMaterial({ color: 0x2a9fd8, transparent: true, opacity: 0.92, shininess: 120 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = -5; scene.add(water);
+
+  var foam = [];
+  for (var fi = 0; fi < 26; fi++) {
+    var fa = (fi / 26) * Math.PI * 2 + hash(fi, 7) * 0.2;
+    var fr = 31 + hash(fi, 3) * 3;
+    var f = box(scene, 2.4, 0.12, 1.1, 0xffffff, Math.cos(fa) * fr, -4.9, Math.sin(fa) * fr * 0.93, false, false);
+    foam.push({ m: f, ph: fi * 0.7 });
+  }
+
+  var clouds = [];
+  function makeCloud(x, y, z, s) {
+    var g = new THREE.Group();
+    box(g, 6 * s, 1.4 * s, 3.4 * s, 0xffffff, 0, 0, 0, false, false);
+    box(g, 4 * s, 1.2 * s, 2.6 * s, 0xffffff, -3 * s, 0.4 * s, 0.4 * s, false, false);
+    box(g, 4 * s, 1.2 * s, 2.6 * s, 0xffffff, 3 * s, 0.4 * s, -0.4 * s, false, false);
+    box(g, 3 * s, 1.1 * s, 2.2 * s, 0xffffff, 0.5 * s, 1 * s, 0, false, false);
+    g.position.set(x, y, z); scene.add(g); clouds.push(g);
+  }
+  makeCloud(-38, -9, -20, 1.2); makeCloud(30, -11, 22, 1.4); makeCloud(-15, -12, 34, 1.1);
+  makeCloud(48, -8, -14, 1.0); makeCloud(-48, -10, 12, 1.3); makeCloud(8, -13, -38, 1.2);
+  makeCloud(-28, 10, -34, 0.9); makeCloud(36, 12, 30, 0.9);
+
+  /* ---------- roads & pavements ---------- */
+  function pavement(w, d, x, z) { box(scene, w, 0.12, d, 0xd8d8d8, x, 1.06, z, false); }
+  function road(w, d, x, z) { box(scene, w, 0.12, d, 0x3a3a42, x, 1.13, z, false); }
+  // main loop (pavement under road)
+  pavement(34.4, 3.4, 0, -13); pavement(34.4, 3.4, 0, 13);
+  pavement(3.4, 29.4, -16, 0); pavement(3.4, 29.4, 16, 0);
+  road(32, 2.2, 0, -13); road(32, 2.2, 0, 13); road(2.2, 26, -16, 0); road(2.2, 26, 16, 0);
+  // spokes: airport, hotels, villa, bridge
+  pavement(3.4, 8, -13, -15.5); road(2.2, 8, -13, -15.5);
+  pavement(3.4, 10, 0, 17.5); road(2.2, 10, 0, 17.5);
+  pavement(8, 3.4, -19, 10); road(8, 2.2, -19, 10);
+  pavement(14, 3.4, 23, 4); road(14, 2.2, 23, 4);
+  // inner chase circuit + hotel promenade
+  pavement(20.4, 3.4, 0, -7); pavement(20.4, 3.4, 0, 7);
+  pavement(3.4, 17.4, -9, 0); pavement(3.4, 17.4, 9, 0);
+  road(18, 2.2, 0, -7); road(18, 2.2, 0, 7); road(2.2, 14, -9, 0); road(2.2, 14, 9, 0);
+  pavement(30, 3, 0, 18.5);
+  // centre dashes on loop
+  for (var di = -14; di <= 14; di += 3) {
+    box(scene, 1.2, 0.06, 0.25, 0xffffff, di, 1.21, -13, false, false);
+    box(scene, 1.2, 0.06, 0.25, 0xffffff, di, 1.21, 13, false, false);
+  }
+  for (var dj = -11; dj <= 11; dj += 3) {
+    box(scene, 0.25, 0.06, 1.2, 0xffffff, -16, 1.21, dj, false, false);
+    box(scene, 0.25, 0.06, 1.2, 0xffffff, 16, 1.21, dj, false, false);
+  }
+
+  /* ---------- vegetation ---------- */
+  function palm(x, z, s) {
+    var g = new THREE.Group(); g.position.set(x, 1, z); g.scale.setScalar(s || 1);
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 3.4, 7), M(0x8a5a33));
+    trunk.position.y = 1.7; trunk.castShadow = true; g.add(trunk);
+    for (var i = 0; i < 6; i++) {
+      var leaf = box(g, 2.2, 0.12, 0.55, 0x2f9e44, 0, 3.5, 0, true, false);
+      leaf.position.set(Math.cos(i * 1.05) * 0.9, 3.5, Math.sin(i * 1.05) * 0.9);
+      leaf.rotation.y = -i * 1.05; leaf.rotation.z = 0.35;
+    }
+    scene.add(g); return g;
+  }
+  function tree(x, z) {
+    var g = new THREE.Group(); g.position.set(x, 1, z);
+    var t = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.8, 7), M(0x7a4a26));
+    t.position.y = 0.9; t.castShadow = true; g.add(t);
+    box(g, 2.2, 1.6, 2.2, 0x2f9e44, 0, 2.6, 0);
+    box(g, 1.4, 1.1, 1.4, 0x37b24d, 0.5, 3.6, 0.3);
+    scene.add(g);
+  }
+  [[-24, 6], [-24, -6], [24, -12], [24, 12], [-8, 18], [8, 18], [-12, -8], [6, -10],
+   [-20, -14], [12, 8], [-4, 8], [4, -4], [-26, 14], [26, -2], [-10, 4], [14, -2]]
+   .forEach(function (p) { tree(p[0], p[1]); });
+  [[-26, 20], [-18, 20], [18, 16], [26, 18], [-22, -20], [6, 20], [-6, 20], [20, 20],
+   [-14, 18], [14, 18], [38, 0], [46, 8], [40, 10], [-24, 2], [24, 8]]
+   .forEach(function (p) { palm(p[0], p[1], 0.9 + hash(p[0], p[1]) * 0.3); });
+
+  /* ---------- beach details (sand rim, south-west) ---------- */
+  function umbrella(x, z, color) {
+    var g = new THREE.Group(); g.position.set(x, 1, z);
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8, 6), M(0xdddddd));
+    pole.position.y = 0.9; g.add(pole);
+    var top = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.6, 8), M(color));
+    top.position.y = 1.9; top.castShadow = true; g.add(top);
+    box(g, 1.6, 0.25, 1.6, 0xffffff, 0, 0.12, 0, false);
+    scene.add(g);
+  }
+  umbrella(-24, 18, 0xff6b6b); umbrella(-21, 21, 0x4dabf7); umbrella(-27, 15, 0xffd43b);
+  umbrella(20, 18, 0x9775fa); umbrella(24, 15, 0x20c997);
+  box(scene, 1.2, 0.5, 1.2, 0xffffff, -23, 1.25, 19, false);   // beach lounger
+  box(scene, 1.2, 0.5, 1.2, 0xffe066, -20, 1.25, 22, false);
+  box(scene, 1.2, 0.5, 1.2, 0x74c0fc, 22, 1.25, 17, false);
+
+  /* ---------- central park + fountain ---------- */
+  box(scene, 8, 0.15, 8, 0x66c24f, 0, 1.08, 0, false);
+  box(scene, 4.4, 0.6, 4.4, 0xb8b8b8, 0, 1.3, 0);
+  box(scene, 3.6, 0.25, 3.6, 0x4dabf7, 0, 1.65, 0, false);
+  var fcol = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 8), M(0xdddddd));
+  fcol.position.set(0, 2.2, 0); fcol.castShadow = true; scene.add(fcol);
+  var fball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), M(0x4dabf7));
+  fball.position.set(0, 3.2, 0); scene.add(fball);
+
+  /* ---------- BANK ---------- */
+  (function bank() {
+    var g = new THREE.Group(); g.position.set(10, 1, -6); scene.add(g);
+    box(g, 11, 6, 7, 0xf5e6c8, 0, 3, 0);
+    box(g, 11.6, 0.5, 7.6, 0x8a5a33, 0, 6.25, 0);
+    box(g, 12, 0.4, 8, 0x6b4f36, 0, 0.2, 0, false);
+    for (var i = 0; i < 4; i++) {
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5, 10), M(0xffffff));
+      c.position.set(-4.5 + i * 3, 2.5, 3.8); c.castShadow = true; g.add(c);
+    }
+    box(g, 2.4, 3.2, 0.3, 0x5a3d1e, 0, 1.6, 3.6, false); // door
+    for (var w = -1; w <= 1; w += 2) box(g, 1.6, 1.6, 0.2, 0x2b3a4a, w * 3.6, 4.2, 3.55, false);
+    var signTex = canvasTexture(512, 128, function (ctx, w, h) {
+      ctx.fillStyle = '#123a7d'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 8; ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 84px Arial'; ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle'; ctx.fillText('BANK', w / 2, h / 2 + 4);
+    });
+    var front = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.6),
+      new THREE.MeshBasicMaterial({ map: signTex }));
+    front.position.set(0, 7.9, 0.15); g.add(front);
+    var back = front.clone(); back.rotation.y = Math.PI; back.position.z = -0.15; g.add(back);
+    var frontSign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4),
+      new THREE.MeshBasicMaterial({ map: signTex }));
+    frontSign.position.set(0, 5.4, 3.62); g.add(frontSign);
+  })();
+
+  /* ---------- hotel strip along the water ---------- */
+  function facadeTexture(name, base) {
+    return canvasTexture(256, 256, function (ctx, w, h) {
+      ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#123a7d'; ctx.fillRect(0, 0, w, 44);
+      ctx.fillStyle = '#ffd94d'; ctx.font = '900 26px Arial'; ctx.textAlign = 'center';
+      ctx.fillText(name, w / 2, 31);
+      for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) {
+        ctx.fillStyle = hash(c * 3 + r, r * 7 + c) > 0.45 ? '#ffe08a' : '#2b3a4a';
+        ctx.fillRect(18 + c * 46, 58 + r * 28, 30, 20);
+      }
+    });
+  }
+  var hotels = [
+    { x: -22, name: 'PALMS', base: '#e8590c', h: 11 },
+    { x: -11, name: 'SUNSET', base: '#f08c00', h: 14 },
+    { x: 0, name: 'AZURE', base: '#1971c2', h: 12 },
+    { x: 11, name: 'CORAL', base: '#e64980', h: 15 },
+    { x: 22, name: 'OASIS', base: '#2f9e44', h: 10 }
+  ];
+  hotels.forEach(function (ht) {
+    var z = maxZ(ht.x) - 4;
+    var tex = facadeTexture(ht.name, ht.base);
+    var frontMat = new THREE.MeshLambertMaterial({ map: tex });
+    var sideMat = M(ht.base), topMat = M(0x8a5a33);
+    var b = new THREE.Mesh(new THREE.BoxGeometry(9, ht.h, 6),
+      [sideMat, sideMat, topMat, sideMat, frontMat, frontMat]);
+    b.position.set(ht.x, 1 + ht.h / 2, z); b.castShadow = true; b.receiveShadow = true; scene.add(b);
+    box(scene, 9.6, 0.5, 6.6, 0x6b4f36, ht.x, 1 + ht.h + 0.25, z);
+    box(scene, 3, 0.3, 2, 0x4dabf7, ht.x - 2, 1 + ht.h + 0.65, z, false); // roof pool
+    box(scene, 2.4, 2.6, 0.3, 0x5a3d1e, ht.x, 2.3, z + 3.1, false);        // entrance
+  });
+
+  /* ---------- airport ---------- */
+  (function airport() {
+    box(scene, 16, 0.15, 4.6, 0x2e2e36, -13, 1.12, -17, false); // runway
+    for (var x = -20; x <= -6; x += 2) box(scene, 1.1, 0.06, 0.3, 0xffffff, x, 1.21, -17, false, false);
+    box(scene, 16, 0.06, 0.3, 0xffffff, -13, 1.21, -19.1, false, false);
+    box(scene, 16, 0.06, 0.3, 0xffffff, -13, 1.21, -14.9, false, false);
+    box(scene, 8, 3, 6, 0xb8c0cc, -8, 2.5, -12);                    // hangar
+    box(scene, 8.4, 0.4, 6.4, 0x8a5a33, -8, 4.2, -12);
+    box(scene, 5, 2.2, 0.2, 0x5a3d1e, -8, 2.1, -8.9, false);
+    box(scene, 1.6, 10, 1.6, 0xd8d8d8, -4, 6, -11);                 // control tower
+    box(scene, 3.2, 2, 3.2, 0x2b6cb0, -4, 12, -11);
+    box(scene, 3.6, 0.4, 3.6, 0x8a5a33, -4, 13.2, -11);
+    box(scene, 2, 1.2, 2, 0xffffff, -18, 1.6, -12);                 // small shed
+  })();
+  // plane on the runway
+  var planeProp;
+  (function plane() {
+    var g = new THREE.Group(); g.position.set(-13, 1.9, -17); scene.add(g);
+    var fus = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 8, 12), M(0xffffff));
+    fus.rotation.z = Math.PI / 2; fus.castShadow = true; g.add(fus);
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), M(0xffffff));
+    nose.position.x = 4; g.add(nose);
+    box(g, 1.6, 0.7, 1.4, 0x2b6cb0, 3.2, 0.35, 0, false);           // cockpit
+    box(g, 1.2, 0.5, 9.5, 0xe8590c, -0.4, -0.1, 0);                 // main wing
+    box(g, 1, 0.45, 3.6, 0xe8590c, -3.8, 0.1, 0);                   // tailplane
+    box(g, 0.25, 1.6, 0.7, 0xe8590c, -3.9, 0.9, 0);                 // fin
+    [-2.6, 2.6].forEach(function (z) {
+      var eng = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.6, 10), M(0xd8d8d8));
+      eng.rotation.z = Math.PI / 2; eng.position.set(-0.4, -0.75, z); g.add(eng);
+    });
+    planeProp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.3), M(0x333333));
+    planeProp.position.set(4.9, 0, 0); g.add(planeProp);
+    [[2.6, 0], [-2.6, 0], [0, 0]].forEach(function (p) {
+      var w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10), M(0x222222));
+      w.rotation.x = Math.PI / 2; w.position.set(p[0], -1.05, p[1] === 0 && p[0] === 0 ? 0 : p[1]);
+      if (p[0] === 0) w.position.z = 0;
+      g.add(w);
+    });
+    box(g, 0.3, 1, 0.3, 0x888888, 2.6, -0.5, 0, false);
+    box(g, 0.3, 1, 0.3, 0x888888, -2.6, -0.5, 0, false);
+  })();
+
+  /* ---------- villa with pool ---------- */
+  (function villa() {
+    box(scene, 8, 3, 6, 0xffffff, -20, 2.5, 10);
+    box(scene, 9, 0.5, 7, 0xe8590c, -20, 4.25, 10);
+    box(scene, 5, 2.2, 4.5, 0xfff3bf, -20, 5.6, 10);
+    box(scene, 5.6, 0.4, 5.1, 0xe8590c, -20, 6.9, 10);
+    for (var i = -1; i <= 1; i++) box(scene, 1.2, 1.2, 0.2, 0x2b3a4a, -22 + i * 2, 2.6, 13.1, false);
+    box(scene, 1.4, 2.4, 0.2, 0x8a5a33, -18, 2.2, 13.1, false);
+    box(scene, 7.4, 0.25, 4.4, 0xe8d08a, -13.5, 1.12, 14.5, false); // pool deck
+    box(scene, 6.4, 0.35, 3.4, 0x228be6, -13.5, 1.3, 14.5, false);  // pool water
+    box(scene, 6.4, 0.5, 0.25, 0xffffff, -13.5, 1.3, 12.85, false);
+    box(scene, 6.4, 0.5, 0.25, 0xffffff, -13.5, 1.3, 16.15, false);
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8, 6), M(0xdddddd));
+    pole.position.set(-16.5, 2, 12.5); scene.add(pole);
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.6, 8), M(0xff6b6b));
+    cone.position.set(-16.5, 3, 12.5); cone.castShadow = true; scene.add(cone);
+    palm(-24, 13, 1.1); palm(-17, 17, 1.0); palm(-11, 12, 0.95);
+  })();
+
+  /* ---------- small houses ---------- */
+  [[-6, 6, 0xe8590c], [6, 7, 0x4dabf7], [-6, -6, 0x51cf66], [20, -8, 0xffd43b],
+   [-24, -14, 0x9775fa], [14, 16, 0x20c997]].forEach(function (h) {
+    box(scene, 4, 2.4, 3.4, 0xfff8e7, h[0], 2.2, h[1]);
+    box(scene, 4.6, 0.45, 4, h[2], h[0], 3.6, h[1]);
+    box(scene, 1, 1.6, 0.2, 0x8a5a33, h[0], 1.8, h[1] + 1.75, false);
+    box(scene, 1, 1, 0.2, 0x2b3a4a, h[0] + 1.2, 2.4, h[1] + 1.75, false);
+  });
+
+  /* ---------- bridge to satellite island ---------- */
+  (function bridge() {
+    for (var x = 27; x <= 39; x += 2) box(scene, 2.2, 0.4, 3.4, 0x8a5a33, x, 1.2, 4);
+    box(scene, 13, 0.12, 2.2, 0x3a3a42, 33, 1.45, 4, false); // bridge road
+    for (var rx = 27; rx <= 39; rx += 2) {
+      box(scene, 2.2, 0.35, 0.18, 0xd8d8d8, rx, 1.75, 2.45, false);
+      box(scene, 2.2, 0.35, 0.18, 0xd8d8d8, rx, 1.75, 5.55, false);
+    }
+    [30, 34, 38].forEach(function (px) {
+      box(scene, 1.2, 6.4, 1.2, 0x6b4f36, px, -1.8, 4);
+      var arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.32, 8, 14, Math.PI), M(0x8a5a33));
+      arch.position.set(px + 2, -3.6, 4); arch.castShadow = true; scene.add(arch);
+    });
+    // lighthouse on satellite island
+    var lh = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 5, 12), M(0xffffff));
+    lh.position.set(42, 3.5, 4); lh.castShadow = true; scene.add(lh);
+    var stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.08, 1.2, 12), M(0xe03131));
+    stripe.position.set(42, 3.6, 4); scene.add(stripe);
+    var lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1, 10), M(0xffd43b));
+    lamp.position.set(42, 6.5, 4); scene.add(lamp);
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1, 8), M(0xe03131));
+    roof.position.set(42, 7.5, 4); scene.add(roof);
+    box(scene, 3, 2, 2.6, 0xfff8e7, 46, 2, 7);
+    box(scene, 3.5, 0.4, 3.1, 0xe8590c, 46, 3.2, 7);
+  })();
+
+  /* ---------- marina: docks, pier, boats ---------- */
+  function dock(x, z, w, d) {
+    box(scene, w, 0.3, d, 0x9c6b3f, x, -4.65, z);
+    [[-w / 2 + 0.4, -d / 2 + 0.4], [w / 2 - 0.4, -d / 2 + 0.4],
+     [-w / 2 + 0.4, d / 2 - 0.4], [w / 2 - 0.4, d / 2 - 0.4]].forEach(function (p) {
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 7), M(0x6b4f36));
+      post.position.set(x + p[0], -5.3, z + p[1]); scene.add(post);
+    });
+  }
+  dock(16, 33, 10, 3); dock(26, 31, 8, 3); dock(8, 35, 8, 3); dock(36, 14, 3, 9);
+  // pier steps down from island to the water
+  for (var s = 0; s < 6; s++) box(scene, 3, 0.35, 1.6, 0x9c6b3f, 20, 0.8 - s * 1.05, 20.5 + s * 1.5);
+
+  var boats = [];
+  function boat(x, z, color, rot) {
+    var g = new THREE.Group(); g.position.set(x, -4.55, z); g.rotation.y = rot;
+    box(g, 3.6, 0.7, 1.5, color, 0, 0, 0);
+    box(g, 1.4, 0.7, 1.2, 0xffffff, -0.4, 0.65, 0);
+    box(g, 0.9, 0.5, 1.0, 0x2b6cb0, -0.4, 1.15, 0, false);
+    var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), M(0xdddddd));
+    mast.position.set(0.9, 1.3, 0); g.add(mast);
+    var bow = box(g, 1.1, 0.55, 1.3, color, 2.2, 0, 0); bow.rotation.y = 0.5;
+    scene.add(g); boats.push({ g: g, ph: Math.random() * 6.28, baseY: -4.55 });
+  }
+  boat(14, 32.2, 0xe8590c, 0.15); boat(18, 33.8, 0x1971c2, -0.1); boat(24, 30.2, 0x2f9e44, 0.3);
+  boat(28, 31.8, 0xf08c00, 0.05); boat(6, 34.2, 0xe64980, -0.2); boat(36.8, 12, 0xffffff, 1.4);
+  boat(36.8, 16, 0x228be6, 1.5); boat(12, 30.5, 0x9775fa, 0.1);
+
+  /* ---------- HOLLYWOOD sign on the hill ---------- */
+  (function hollywood() {
+    var word = 'HOLLYWOOD';
+    for (var i = 0; i < word.length; i++) {
+      var x = 7.2 + i * 2.4, z = -12.5;
+      var top = hillTopY(x, z);
+      var tex = canvasTexture(128, 160, function (ctx, w, h) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.font = '900 118px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 12; ctx.strokeStyle = '#222222'; ctx.strokeText(word[i], w / 2, h / 2 + 4);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(word[i], w / 2, h / 2 + 4);
+      });
+      var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+      var front = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 3.2), mat);
+      front.position.set(x, top + 3.1, z); scene.add(front);
+      var back = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 3.2), mat);
+      back.rotation.y = Math.PI; back.position.set(x, top + 3.1, z - 0.12); scene.add(back);
+      [-0.9, 0.9].forEach(function (off) {
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 6), M(0x555555));
+        post.position.set(x + off, top + 1.5, z - 0.06); scene.add(post);
+      });
+    }
+  })();
+
+  /* ---------- paths ---------- */
+  function makeLoop(pts) {
+    var cum = [0];
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length];
+      cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    return {
+      total: cum[cum.length - 1],
+      at: function (dist) {
+        dist = ((dist % this.total) + this.total) % this.total;
+        var i = 0; while (i < pts.length - 1 && cum[i + 1] < dist) i++;
+        var a = pts[i], b = pts[(i + 1) % pts.length];
+        var seg = cum[i + 1] - cum[i] || 1, t = (dist - cum[i]) / seg;
+        return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t,
+                 angle: Math.atan2(-(b[1] - a[1]), b[0] - a[0]) };
+      }
+    };
+  }
+  var mainLoop = makeLoop([[-16, -13], [16, -13], [16, 13], [-16, 13]]);
+  var chaseLoop = makeLoop([[-9, -7], [9, -7], [9, 7], [-9, 7]]);
+  var walkLoop = makeLoop([[-17.8, -14.8], [17.8, -14.8], [17.8, 14.8], [-17.8, 14.8]]);
+
+  /* ---------- cars ---------- */
+  function makeCar(color, police) {
+    var g = new THREE.Group();
+    box(g, 2.5, 0.55, 1.2, color, 0, 0.5, 0);
+    box(g, 1.35, 0.55, 1.05, police ? 0xffffff : 0x2b3a4a, -0.15, 1.0, 0);
+    box(g, 0.25, 0.25, 1.0, 0xffe066, 1.28, 0.55, 0, false); // headlights
+    if (police) {
+      box(g, 1.1, 0.18, 0.9, 0x222222, -0.15, 1.35, 0, false);
+      var rl = box(g, 0.45, 0.22, 0.8, 0xff2222, -0.45, 1.5, 0, false);
+      var bl = box(g, 0.45, 0.22, 0.8, 0x2266ff, 0.15, 1.5, 0, false);
+      g.userData.lights = [rl, bl];
+    } else {
+      box(g, 0.25, 0.35, 1.1, 0x222222, -1.35, 0.75, 0, false); // spoiler
+    }
+    [[1.0, 0.62], [1.0, -0.62], [-1.0, 0.62], [-1.0, -0.62]].forEach(function (p) {
+      var w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 10), M(0x1a1a1a));
+      w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.3, p[1]); w.castShadow = true; g.add(w);
+    });
+    scene.add(g); return g;
+  }
+  var traffic = [];
+  [[0xe8590c, 7, 0], [0x1971c2, 8.5, 22], [0x2f9e44, 6.5, 45], [0xf08c00, 9, 68],
+   [0xe64980, 7.5, 90], [0xffffff, 8, 112]].forEach(function (c) {
+    traffic.push({ g: makeCar(c[0], false), dist: c[2] * 1.4, speed: c[1] });
+  });
+  // THE CHASE — getaway car leads, police car pursues, both always moving
+  var getaway = { g: makeCar(0x111111, false), dist: 0, speed: 13.0 };
+  var police = { g: makeCar(0xe03131, true), dist: -20, speed: 13.7 };
+  scene.add(getaway.g); scene.add(police.g);
+
+  // bridge car, shuttling back and forth
+  var bridgeCar = { g: makeCar(0x4dabf7, false), dist: 0, speed: 7 };
+  scene.add(bridgeCar.g);
+
+  /* ---------- people on pavements ---------- */
+  function makePerson(shirt, pants) {
+    var g = new THREE.Group();
+    var legGeo = new THREE.BoxGeometry(0.18, 0.55, 0.18); legGeo.translate(0, -0.27, 0);
+    var l1 = new THREE.Mesh(legGeo, M(pants)); l1.position.set(0, 0.55, 0.13); l1.castShadow = true; g.add(l1);
+    var l2 = new THREE.Mesh(legGeo, M(pants)); l2.position.set(0, 0.55, -0.13); l2.castShadow = true; g.add(l2);
+    box(g, 0.42, 0.62, 0.3, shirt, 0, 0.86, 0);
+    box(g, 0.32, 0.34, 0.32, 0xf2c89b, 0, 1.35, 0);
+    box(g, 0.14, 0.5, 0.14, shirt, 0, 0.86, 0.27, false);
+    box(g, 0.14, 0.5, 0.14, shirt, 0, 0.86, -0.27, false);
+    scene.add(g); return { g: g, l1: l1, l2: l2 };
+  }
+  var walkers = [];
+  var shirtCols = [0xe8590c, 0x1971c2, 0x2f9e44, 0xe64980, 0xf08c00, 0x9775fa, 0x20c997, 0xffffff];
+  for (var pi = 0; pi < 14; pi++) {
+    walkers.push({ p: makePerson(shirtCols[pi % shirtCols.length], 0x333a4a),
+      dist: pi * 11.3, speed: 1.3 + hash(pi, 9) * 0.9, ph: pi * 1.7, mode: 'loop' });
+  }
+  for (var pj = 0; pj < 6; pj++) {
+    walkers.push({ p: makePerson(shirtCols[(pj + 3) % shirtCols.length], 0x4a3a2a),
+      dist: pj * 5.5, speed: 1.2 + hash(pj, 4) * 0.8, ph: pj * 2.1, mode: 'promenade' });
+  }
+
+  /* ---------- helicopter ---------- */
+  var heli = new THREE.Group();
+  var rotor;
+  (function buildHeli() {
+    box(heli, 3.2, 1.5, 1.6, 0xe03131, 0, 0, 0);
+    box(heli, 1.1, 1.1, 1.4, 0x2b6cb0, 1.7, 0.1, 0, false); // cockpit glass
+    box(heli, 3.6, 0.5, 0.5, 0xe03131, -3.2, 0.3, 0);        // tail boom
+    box(heli, 0.5, 1.3, 0.4, 0xe03131, -4.9, 0.8, 0);        // tail fin
+    var tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 0.08), M(0x222222));
+    tailRotor.position.set(-4.9, 0.8, 0.3); heli.add(tailRotor);
+    rotor = new THREE.Group(); rotor.position.y = 1.1;
+    box(rotor, 7.5, 0.1, 0.45, 0x222222, 0, 0, 0, false);
+    box(rotor, 0.45, 0.1, 7.5, 0x222222, 0, 0, 0, false);
+    heli.add(rotor);
+    box(heli, 2.6, 0.12, 0.12, 0x888888, 0, -1.1, 0.8, false);
+    box(heli, 2.6, 0.12, 0.12, 0x888888, 0, -1.1, -0.8, false);
+    box(heli, 0.12, 0.6, 0.12, 0x888888, 1, -0.8, 0.8, false);
+    box(heli, 0.12, 0.6, 0.12, 0x888888, -1, -0.8, 0.8, false);
+    box(heli, 0.12, 0.6, 0.12, 0x888888, 1, -0.8, -0.8, false);
+    box(heli, 0.12, 0.6, 0.12, 0x888888, -1, -0.8, -0.8, false);
+    scene.add(heli);
+  })();
+
+  /* ---------- animation ---------- */
+  var clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.elapsedTime;
+
+    // slow orbit — whole island stays in frame
+    camAngle += dt * 0.07;
+    camera.position.set(Math.cos(camAngle) * CAM_RADIUS, CAM_HEIGHT, Math.sin(camAngle) * CAM_RADIUS);
+    camera.lookAt(0, -1, 0);
+
+    // traffic on the main loop
+    traffic.forEach(function (c) {
+      c.dist += c.speed * dt;
+      var p = mainLoop.at(c.dist);
+      c.g.position.set(p.x, 1.2, p.z); c.g.rotation.y = p.angle;
+    });
+    // car chase — both cars move the whole time, police closing in
+    getaway.dist += getaway.speed * dt;
+    police.dist += police.speed * dt;
+    var gp = chaseLoop.at(getaway.dist), pp = chaseLoop.at(police.dist);
+    getaway.g.position.set(gp.x, 1.2, gp.z); getaway.g.rotation.y = gp.angle;
+    police.g.position.set(pp.x, 1.2, pp.z); police.g.rotation.y = pp.angle;
+    var flash = Math.floor(t * 8) % 2 === 0;
+    police.g.userData.lights[0].material = M(flash ? 0xff2222 : 0x661111);
+    police.g.userData.lights[1].material = M(flash ? 0x2266ff : 0x112266);
+
+    // bridge shuttle
+    bridgeCar.dist += bridgeCar.speed * dt;
+    var span = 11, cyc = bridgeCar.dist % (span * 2);
+    var bx = cyc < span ? 27.5 + cyc : 27.5 + (span * 2 - cyc);
+    bridgeCar.g.position.set(bx, 1.45, 4);
+    bridgeCar.g.rotation.y = cyc < span ? 0 : Math.PI;
+
+    // pedestrians on pavements
+    walkers.forEach(function (w) {
+      w.dist += w.speed * dt;
+      if (w.mode === 'loop') {
+        var p = walkLoop.at(w.dist);
+        w.p.g.position.set(p.x, 1.12, p.z); w.p.g.rotation.y = p.angle;
+      } else {
+        var span2 = 28, cyc2 = w.dist % (span2 * 2);
+        var px = cyc2 < span2 ? -14 + cyc2 : -14 + (span2 * 2 - cyc2);
+        w.p.g.position.set(px, 1.12, 18.5);
+        w.p.g.rotation.y = cyc2 < span2 ? 0 : Math.PI;
+      }
+      var swing = Math.sin(t * 7 + w.ph) * 0.55;
+      w.p.l1.rotation.x = swing; w.p.l2.rotation.x = -swing;
+      w.p.g.position.y += Math.abs(Math.sin(t * 7 + w.ph)) * 0.06;
+    });
+
+    // helicopter circling overhead
+    var ha = t * 0.22;
+    heli.position.set(Math.cos(ha) * 23, 15 + Math.sin(t * 0.9) * 0.8, Math.sin(ha) * 23);
+    heli.rotation.y = Math.atan2(-Math.cos(ha), -Math.sin(ha));
+    rotor.rotation.y += dt * 28;
+
+    // boats bobbing, clouds drifting, water shimmer, plane prop
+    boats.forEach(function (b) {
+      b.g.position.y = b.baseY + Math.sin(t * 1.4 + b.ph) * 0.12;
+      b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.04;
+    });
+    clouds.forEach(function (c, i) {
+      c.position.x += dt * (0.4 + i * 0.08);
+      if (c.position.x > 70) c.position.x = -70;
+    });
+    foam.forEach(function (f) { f.m.position.y = -4.9 + Math.sin(t * 1.6 + f.ph) * 0.08; });
+    water.position.y = -5 + Math.sin(t * 0.6) * 0.06;
+    if (planeProp) planeProp.rotation.x += dt * 2;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
