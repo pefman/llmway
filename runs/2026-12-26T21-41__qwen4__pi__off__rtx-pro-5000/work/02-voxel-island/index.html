@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voxel Island</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #info {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: monospace;
+    font-size: 14px;
+    background: rgba(0,0,0,0.5);
+    padding: 8px 12px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div id="info">Floating Voxel Island</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function() {
+  'use strict';
+  
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87CEEB);
+  scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+  
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+  
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+  
+  const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  sunLight.position.set(50, 100, 50);
+  sunLight.castShadow = true;
+  sunLight.shadow.camera.left = -100;
+  sunLight.shadow.camera.right = 100;
+  sunLight.shadow.camera.top = 100;
+  sunLight.shadow.camera.bottom = -100;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  scene.add(sunLight);
+  
+  // Island base
+  const islandGroup = new THREE.Group();
+  scene.add(islandGroup);
+  
+  // Water
+  const waterGeometry = new THREE.PlaneGeometry(300, 300, 50, 50);
+  const waterMaterial = new THREE.MeshStandardMaterial({
+    color: 0x1E90FF,
+    roughness: 0.3,
+    metalness: 0.2
+  });
+  const water = new THREE.Mesh(waterGeometry, waterMaterial);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -2;
+  water.receiveShadow = true;
+  scene.add(water);
+  
+  // Island terrain
+  const islandSize = 60;
+  const terrainGeometry = new THREE.BoxGeometry(islandSize, 4, islandSize);
+  const terrainMaterial = new THREE.MeshStandardMaterial({ color: 0x8B7355 });
+  const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
+  terrain.position.y = 0;
+  terrain.receiveShadow = true;
+  terrain.castShadow = true;
+  islandGroup.add(terrain);
+  
+  // Grass layer
+  const grassGeometry = new THREE.BoxGeometry(islandSize, 0.5, islandSize);
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+  const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+  grass.position.y = 2.25;
+  grass.receiveShadow = true;
+  islandGroup.add(grass);
+  
+  // Beach (one side)
+  const beachGeometry = new THREE.BoxGeometry(islandSize, 0.3, 15);
+  const beachMaterial = new THREE.MeshStandardMaterial({ color: 0xF4E5AB });
+  const beach = new THREE.Mesh(beachGeometry, beachMaterial);
+  beach.position.set(0, 2.4, islandSize/2 - 7.5);
+  beach.receiveShadow = true;
+  islandGroup.add(beach);
+  
+  // Helper function to create buildings
+  function createBuilding(width, height, depth, color, x, y, z) {
+    const geometry = new THREE.BoxGeometry(width, height, depth);
+    const material = new THREE.MeshStandardMaterial({ color });
+    const building = new THREE.Mesh(geometry, material);
+    building.position.set(x, y + height/2, z);
+    building.castShadow = true;
+    building.receiveShadow = true;
+    islandGroup.add(building);
+    return building;
+  }
+  
+  // Airport runway
+  const runwayGeometry = new THREE.BoxGeometry(40, 0.2, 8);
+  const runwayMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+  const runway = new THREE.Mesh(runwayGeometry, runwayMaterial);
+  runway.position.set(-15, 2.6, -15);
+  runway.receiveShadow = true;
+  islandGroup.add(runway);
+  
+  // Runway markings
+  for (let i = -18; i <= 18; i += 4) {
+    const markingGeometry = new THREE.BoxGeometry(2, 0.25, 0.5);
+    const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xFFFFFF });
+    const marking = new THREE.Mesh(markingGeometry, markingMaterial);
+    marking.position.set(-15 + i, 2.7, -15);
+    islandGroup.add(marking);
+  }
+  
+  // Plane
+  const planeGroup = new THREE.Group();
+  const fuselageGeometry = new THREE.BoxGeometry(8, 2, 2);
+  const fuselageMaterial = new THREE.MeshStandardMaterial({ color: 0xFFFFFF });
+  const fuselage = new THREE.Mesh(fuselageGeometry, fuselageMaterial);
+  planeGroup.add(fuselage);
+  
+  const wingGeometry = new THREE.BoxGeometry(3, 0.3, 10);
+  const wingMaterial = new THREE.MeshStandardMaterial({ color: 0xDDDDDD });
+  const wing = new THREE.Mesh(wingGeometry, wingMaterial);
+  wing.position.y = 0;
+  planeGroup.add(wing);
+  
+  const tailGeometry = new THREE.BoxGeometry(2, 3, 0.3);
+  const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xDDDDDD });
+  const tail = new THREE.Mesh(tailGeometry, tailMaterial);
+  tail.position.set(-3, 2, 0);
+  planeGroup.add(tail);
+  
+  planeGroup.position.set(-15, 4, -15);
+  planeGroup.castShadow = true;
+  islandGroup.add(planeGroup);
+  
+  // Bank
+  const bank = createBuilding(12, 8, 10, 0xD4AF37, 15, 2.5, -10);
+  
+  // BANK text using canvas texture
+  const bankCanvas = document.createElement('canvas');
+  bankCanvas.width = 256;
+  bankCanvas.height = 64;
+  const bankCtx = bankCanvas.getContext('2d');
+  bankCtx.fillStyle = '#D4AF37';
+  bankCtx.fillRect(0, 0, 256, 64);
+  bankCtx.fillStyle = '#000000';
+  bankCtx.font = 'bold 40px Arial';
+  bankCtx.textAlign = 'center';
+  bankCtx.textBaseline = 'middle';
+  bankCtx.fillText('BANK', 128, 32);
+  const bankTexture = new THREE.CanvasTexture(bankCanvas);
+  const bankSignGeometry = new THREE.PlaneGeometry(8, 2);
+  const bankSignMaterial = new THREE.MeshBasicMaterial({ map: bankTexture });
+  const bankSign = new THREE.Mesh(bankSignGeometry, bankSignMaterial);
+  bankSign.position.set(15, 8, -4.9);
+  islandGroup.add(bankSign);
+  
+  // Hotel strip along water
+  for (let i = 0; i < 4; i++) {
+    const hotel = createBuilding(8, 15, 6, 0xFF6B6B, -20 + i * 10, 2.5, 20);
+    // Windows
+    for (let floor = 0; floor < 5; floor++) {
+      for (let win = 0; win < 3; win++) {
+        const windowGeometry = new THREE.BoxGeometry(1.5, 1.5, 0.1);
+        const windowMaterial = new THREE.MeshStandardMaterial({ 
+          color: 0x87CEEB,
+          emissive: 0x444444
+        });
+        const windowMesh = new THREE.Mesh(windowGeometry, windowMaterial);
+        windowMesh.position.set(-20 + i * 10 - 2.5 + win * 2.5, 5 + floor * 2.5, 23.1);
+        islandGroup.add(windowMesh);
+      }
+    }
+  }
+  
+  // Marina with boats
+  const marinaGeometry = new THREE.BoxGeometry(20, 0.5, 15);
+  const marinaMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+  const marina = new THREE.Mesh(marinaGeometry, marinaMaterial);
+  marina.position.set(20, 2.3, 15);
+  islandGroup.add(marina);
+  
+  // Boats
+  function createBoat(x, z) {
+    const boatGroup = new THREE.Group();
+    const hullGeometry = new THREE.BoxGeometry(3, 1, 6);
+    const hullMaterial = new THREE.MeshStandardMaterial({ color: 0xFFFFFF });
+    const hull = new THREE.Mesh(hullGeometry, hullMaterial);
+    boatGroup.add(hull);
+    
+    const cabinGeometry = new THREE.BoxGeometry(2, 1.5, 2);
+    const cabinMaterial = new THREE.MeshStandardMaterial({ color: 0x4169E1 });
+    const cabin = new THREE.Mesh(cabinGeometry, cabinMaterial);
+    cabin.position.y = 1.25;
+    boatGroup.add(cabin);
+    
+    boatGroup.position.set(x, -1, z);
+    boatGroup.castShadow = true;
+    islandGroup.add(boatGroup);
+    return boatGroup;
+  }
+  
+  createBoat(15, 12);
+  createBoat(20, 14);
+  createBoat(25, 13);
+  
+  // Villa with pool
+  const villa = createBuilding(10, 6, 8, 0xFFE4B5, -20, 2.5, -5);
+  
+  // Pool
+  const poolGeometry = new THREE.BoxGeometry(6, 0.3, 4);
+  const poolMaterial = new THREE.MeshStandardMaterial({ 
+    color: 0x00BFFF,
+    emissive: 0x001122
+  });
+  const pool = new THREE.Mesh(poolGeometry, poolMaterial);
+  pool.position.set(-20, 2.6, 0);
+  islandGroup.add(pool);
+  
+  // Bridge
+  const bridgeGeometry = new THREE.BoxGeometry(15, 1, 4);
+  const bridgeMaterial = new THREE.MeshStandardMaterial({ color: 0x696969 });
+  const bridge = new THREE.Mesh(bridgeGeometry, bridgeMaterial);
+  bridge.position.set(0, 3, 35);
+  bridge.castShadow = true;
+  islandGroup.add(bridge);
+  
+  // Bridge supports
+  for (let i = -5; i <= 5; i += 5) {
+    const supportGeometry = new THREE.BoxGeometry(1, 5, 1);
+    const supportMaterial = new THREE.MeshStandardMaterial({ color: 0x444444 });
+    const support = new THREE.Mesh(supportGeometry, supportMaterial);
+    support.position.set(i, 0.5, 35);
+    islandGroup.add(support);
+  }
+  
+  // Hollywood sign on hill
+  const hillGeometry = new THREE.ConeGeometry(8, 12, 8);
+  const hillMaterial = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+  const hill = new THREE.Mesh(hillGeometry, hillMaterial);
+  hill.position.set(20, 8, -20);
+  hill.castShadow = true;
+  islandGroup.add(hill);
+  
+  // HOLLYWOOD text
+  const hollywoodCanvas = document.createElement('canvas');
+  hollywoodCanvas.width = 512;
+  hollywoodCanvas.height = 128;
+  const hollywoodCtx = hollywoodCanvas.getContext('2d');
+  hollywoodCtx.fillStyle = '#FFFFFF';
+  hollywoodCtx.fillRect(0, 0, 512, 128);
+  hollywoodCtx.fillStyle = '#000000';
+  hollywoodCtx.font = 'bold 60px Arial';
+  hollywoodCtx.textAlign = 'center';
+  hollywoodCtx.textBaseline = 'middle';
+  hollywoodCtx.fillText('HOLLYWOOD', 256, 64);
+  const hollywoodTexture = new THREE.CanvasTexture(hollywoodCanvas);
+  const hollywoodGeometry = new THREE.PlaneGeometry(12, 3);
+  const hollywoodMaterial = new THREE.MeshBasicMaterial({ map: hollywoodTexture });
+  const hollywoodSign = new THREE.Mesh(hollywoodGeometry, hollywoodMaterial);
+  hollywoodSign.position.set(20, 12, -16);
+  hollywoodSign.rotation.y = Math.PI;
+  islandGroup.add(hollywoodSign);
+  
+  // Roads
+  const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+  
+  // Main road
+  const mainRoadGeometry = new THREE.BoxGeometry(50, 0.1, 4);
+  const mainRoad = new THREE.Mesh(mainRoadGeometry, roadMaterial);
+  mainRoad.position.set(0, 2.55, 5);
+  islandGroup.add(mainRoad);
+  
+  // Cross road
+  const crossRoadGeometry = new THREE.BoxGeometry(4, 0.1, 40);
+  const crossRoad = new THREE.Mesh(crossRoadGeometry, roadMaterial);
+  crossRoad.position.set(5, 2.55, 0);
+  islandGroup.add(crossRoad);
+  
+  // Cars
+  const cars = [];
+  function createCar(color, x, z, direction) {
+    const carGroup = new THREE.Group();
+    const bodyGeometry = new THREE.BoxGeometry(2, 1, 1);
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color });
+    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+    carGroup.add(body);
+    
+    const roofGeometry = new THREE.BoxGeometry(1.2, 0.8, 0.9);
+    const roofMaterial = new THREE.MeshStandardMaterial({ color });
+    const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+    roof.position.y = 0.9;
+    carGroup.add(roof);
+    
+    carGroup.position.set(x, 3, z);
+    carGroup.castShadow = true;
+    islandGroup.add(carGroup);
+    
+    cars.push({
+      mesh: carGroup,
+      direction: direction,
+      speed: 0.05 + Math.random() * 0.03
+    });
+    
+    return carGroup;
+  }
+  
+  createCar(0xFF0000, -20, 5, 'x');
+  createCar(0x0000FF, 0, 5, 'x');
+  createCar(0x00FF00, 5, -15, 'z');
+  createCar(0xFFFF00, 5, 10, 'z');
+  
+  // People
+  const people = [];
+  function createPerson(x, z) {
+    const personGroup = new THREE.Group();
+    const bodyGeometry = new THREE.BoxGeometry(0.4, 1, 0.4);
+    const bodyMaterial = new THREE.MeshStandardMaterial({ 
+      color: Math.random() * 0xffffff 
+    });
+    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+    personGroup.add(body);
+    
+    const headGeometry = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+    const headMaterial = new THREE.MeshStandardMaterial({ color: 0xFFDBAC });
+    const head = new THREE.Mesh(headGeometry, headMaterial);
+    head.position.y = 0.65;
+    personGroup.add(head);
+    
+    personGroup.position.set(x, 3, z);
+    personGroup.castShadow = true;
+    islandGroup.add(personGroup);
+    
+    people.push({
+      mesh: personGroup,
+      angle: Math.random() * Math.PI * 2,
+      speed: 0.01 + Math.random() * 0.01
+    });
+    
+    return personGroup;
+  }
+  
+  for (let i = 0; i < 10; i++) {
+    createPerson(
+      -15 + Math.random() * 30,
+      10 + Math.random() * 10
+    );
+  }
+  
+  // Car chase
+  const chaseCar1 = createCar(0xFF0000, -10, 5, 'x');
+  const chaseCar2 = createCar(0x0000FF, -15, 5, 'x');
+  chaseCar1.userData.isChase = true;
+  chaseCar2.userData.isChase = true;
+  
+  // Helicopter
+  const helicopterGroup = new THREE.Group();
+  const heliBodyGeometry = new THREE.BoxGeometry(3, 2, 5);
+  const heliBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x2F4F4F });
+  const heliBody = new THREE.Mesh(heliBodyGeometry, heliBodyMaterial);
+  helicopterGroup.add(heliBody);
+  
+  const heliTailGeometry = new THREE.BoxGeometry(1, 1, 4);
+  const heliTailMaterial = new THREE.MeshStandardMaterial({ color: 0x2F4F4F });
+  const heliTail = new THREE.Mesh(heliTailGeometry, heliTailMaterial);
+  heliTail.position.set(0, 0.5, -3.5);
+  helicopterGroup.add(heliTail);
+  
+  const rotorGeometry = new THREE.BoxGeometry(8, 0.1, 0.5);
+  const rotorMaterial = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  const rotor = new THREE.Mesh(rotorGeometry, rotorMaterial);
+  rotor.position.y = 1.5;
+  helicopterGroup.add(rotor);
+  
+  helicopterGroup.position.set(0, 20, 0);
+  helicopterGroup.castShadow = true;
+  islandGroup.add(helicopterGroup);
+  
+  // Camera setup
+  let cameraAngle = 0;
+  const cameraRadius = 80;
+  const cameraHeight = 40;
+  
+  // Animation
+  let time = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    time += 0.01;
+    
+    // Rotate camera around island
+    cameraAngle += 0.002;
+    camera.position.x = Math.cos(cameraAngle) * cameraRadius;
+    camera.position.z = Math.sin(cameraAngle) * cameraRadius;
+    camera.position.y = cameraHeight;
+    camera.lookAt(0, 5, 0);
+    
+    // Animate water
+    const positions = water.geometry.attributes.position.array;
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i];
+      const z = positions[i + 2];
+      positions[i + 1] = Math.sin(x * 0.1 + time) * 0.3 + Math.cos(z * 0.1 + time) * 0.3;
+    }
+    water.geometry.attributes.position.needsUpdate = true;
+    
+    // Animate cars
+    cars.forEach(car => {
+      if (car.direction === 'x') {
+        car.mesh.position.x += car.speed;
+        if (car.mesh.position.x > 25) car.mesh.position.x = -25;
+      } else {
+        car.mesh.position.z += car.speed;
+        if (car.mesh.position.z > 20) car.mesh.position.z = -20;
+      }
+    });
+    
+    // Animate people
+    people.forEach(person => {
+      person.angle += person.speed;
+      person.mesh.position.x += Math.cos(person.angle) * 0.02;
+      person.mesh.position.z += Math.sin(person.angle) * 0.02;
+    });
+    
+    // Animate helicopter
+    helicopterGroup.position.x = Math.cos(time * 0.5) * 25;
+    helicopterGroup.position.z = Math.sin(time * 0.5) * 25;
+    helicopterGroup.rotation.y = time * 0.5 + Math.PI / 2;
+    rotor.rotation.y += 0.5;
+    
+    renderer.render(scene, camera);
+  }
+  
+  // Handle resize
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  
+  animate();
+})();
+</script>
+</body>
+</html>

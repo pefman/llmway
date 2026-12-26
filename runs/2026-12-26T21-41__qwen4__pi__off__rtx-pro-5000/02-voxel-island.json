@@ -1,0 +1,159 @@
+{
+  "id": "02-voxel-island",
+  "title": "Voxel flying island",
+  "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+  "artifact": "work/02-voxel-island/index.html",
+  "output": "I've built a floating voxel island scene in `index.html` with all the requested features:\n\n1. **Beach** - Sandy area along the water edge\n2. **Airport** - Runway with markings and a plane\n3. **Bank** - Building with \"BANK\" text on it\n4. **Hotel strip** - Four hotels along the waterfront with windows\n5. **Marina** - Dock area with three boats\n6. **Villa with pool** - Building with a blue pool\n7. **Bridge** - Crossing over water with supports\n8. **Hollywood sign** - On a hill, readable\n9. **Cars** - Moving on roads in both directions\n10. **People** - Walking around on the pavement\n11. **Car chase** - Two cars pursuing each other\n12. **Helicopter** - Flying in circles with spinning rotor\n13. **Camera orbit** - Slowly rotating around the island, keeping everything in frame\n\nThe scene uses Three.js from CDN and includes:\n- Animated water with wave effects\n- Shadows and lighting\n- Colorful voxel-style buildings and objects\n- Smooth animations for all moving elements\n\nOpen `index.html` in a browser to see the floating voxel island!",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 10323,
+    "completion_tokens": 5420,
+    "total_tokens": 15743
+  },
+  "latency_ms": 8531,
+  "started_at": "2026-12-26T21:42:20Z",
+  "ended_at": "2026-12-26T21:42:28Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 635.36,
+  "decode_tokens_per_second": 732.88,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.554,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1655,
+        "completion_tokens": 40,
+        "total_tokens": 1695,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1655,
+        "prompt_ms": 448.5,
+        "prompt_per_token_ms": 0.271,
+        "prompt_per_second": 3690.1,
+        "predicted_n": 40,
+        "predicted_ms": 93.3,
+        "predicted_per_token_ms": 2.333,
+        "predicted_per_second": 428.7,
+        "read_ms": 173.1,
+        "read_per_second": 9560.9,
+        "decode_windows": 14,
+        "decode_window_tokens": 40,
+        "draft_n": 53,
+        "draft_n_accepted": 28
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 6.799,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1761,
+        "completion_tokens": 5117,
+        "total_tokens": 6878,
+        "prompt_tokens_details": {
+          "cached_tokens": 1694
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 1694,
+        "prompt_n": 67,
+        "prompt_ms": 53.8,
+        "prompt_per_token_ms": 0.803,
+        "prompt_per_second": 1245.4,
+        "predicted_n": 5117,
+        "predicted_ms": 6730.5,
+        "predicted_per_token_ms": 1.315,
+        "predicted_per_second": 760.3,
+        "read_ms": 53.5,
+        "read_per_second": 1252.3,
+        "decode_windows": 980,
+        "decode_window_tokens": 5117,
+        "draft_n": 5319,
+        "draft_n_accepted": 4137
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.627,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 6907,
+        "completion_tokens": 263,
+        "total_tokens": 7170,
+        "prompt_tokens_details": {
+          "cached_tokens": 6877
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 6877,
+        "prompt_n": 30,
+        "prompt_ms": 31.2,
+        "prompt_per_token_ms": 1.04,
+        "prompt_per_second": 961.5,
+        "predicted_n": 263,
+        "predicted_ms": 571.7,
+        "predicted_per_token_ms": 2.174,
+        "predicted_per_second": 460.0,
+        "read_ms": 31.0,
+        "read_per_second": 967.7,
+        "decode_windows": 90,
+        "decode_window_tokens": 263,
+        "draft_n": 295,
+        "draft_n_accepted": 173
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

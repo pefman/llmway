@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-26T21-09__qwen4__pi__off__rtx-pro-5000",
+  "id": "2026-12-26T21-41__qwen4__pi__off__rtx-pro-5000",
   "gpu_query": "RTX PRO 5000",
   "gpu_name": "RTX PRO 5000",
   "gpu_ram_mb": 48935,
@@ -14,15 +14,17 @@
   "model_phrase": "qwen4 moe",
   "model_id": "Qwen4-35B-A3B-NVFP4.basalt",
   "engine": "basalt",
+  "max_tokens": 32768,
+  "temperature": 0,
   "max_context": 126000,
   "max_running": 1,
   "served_model": "qwen4",
   "vast_offer_id": 64292663,
   "vast_instance_id": 68197088,
   "dph_total": 0.8294444444444443,
-  "started_at": "2026-12-26T21:17:37Z",
-  "ended_at": "2026-12-26T21:33:23Z",
+  "started_at": "2026-12-26T21:41:51Z",
+  "ended_at": "2026-12-26T21:45:21Z",
   "status": "failed",
-  "error": "Failed prompts: 01-os, 02-voxel-island, 03-f22-pad, 04-character-creator, 05-drum-machine",
+  "error": "Failed prompts: 03-f22-pad",
   "destroyed": false
 }

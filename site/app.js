@@ -40,7 +40,8 @@
       return (
         '<button type="button" data-index="' + index + '">' +
         "<strong>" + esc(meta.model_phrase || "model") + "</strong>" +
-        "<span>" + esc(meta.harness || "harness") + " · " + esc(meta.gpu_name || meta.gpu_query || "gpu") + "</span>" +
+        "<span>" + esc(meta.harness || "harness") + " · " + esc(meta.thinking || "mode") + " · " + esc(meta.gpu_name || meta.gpu_query || "gpu") + "</span>" +
+        "<span>" + esc(meta.started_at || meta.id || "") + "</span>" +
         '<span class="status ' + esc(meta.status || "") + '">' + esc(meta.status || "unknown") + "</span>" +
         "</button>"
       );

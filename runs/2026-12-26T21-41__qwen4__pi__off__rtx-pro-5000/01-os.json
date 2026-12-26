@@ -1,0 +1,159 @@
+{
+  "id": "01-os",
+  "title": "Operating system",
+  "prompt": "Build an operating system.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Do not add a stylesheet, a script file, or any other file.\n\nDo all of these:\n\n1. A boot bar runs to the end, then the desktop appears.\n2. Invent an OS name and show that name on the desktop.\n3. A clock shows the real time and keeps updating.\n4. The wallpaper is a sunset, not a flat color.\n5. A start menu opens Notepad, Calculator, Files, and three games.\n6. Windows drag by the title bar.\n7. Minimize parks a window on a taskbar.\n8. Text typed in Notepad is still there after that window is closed and opened again.\n9. Calculator is a full calculator: digits, add, subtract, multiply, divide, and clear. Entering 6 × 7 leaves 42 on the display. It also graphs a function, with axes you can see.\n10. Files lists readme, photo, and song. A trash control removes readme.\n11. Add three games of your own choosing. Each one is a different game, listed in the start menu, and playable inside its own window.\n\nDo not ask questions. Work in this folder. No build step.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags.\nBoot bar, then a desktop. An OS name the model invented, shown on screen.\nLive clock. Sunset wallpaper. Start menu with Notepad, Calculator, Files, and three games.\nWindows drag by the title bar and minimize to a taskbar.\nNotepad text survives close and reopen.\nCalculator does real arithmetic, 6 × 7 shows 42, and it can graph a function.\nFiles named readme, photo, and song. Trash removes readme.\nThree playable games, chosen by the model, each in its own window.\n",
+  "artifact": "work/01-os/index.html",
+  "output": "I've built SunsetOS in `/data/work/off/01-os/index.html`. Here's what's included:\n\n**Core Features:**\n1. ✅ Boot bar animation that fills to 100%, then reveals the desktop\n2. ✅ OS name \"SunsetOS\" displayed on desktop\n3. ✅ Real-time clock updating every second\n4. ✅ Sunset gradient wallpaper (dark blue → purple → orange → gold)\n5. ✅ Start menu with all required apps and games\n6. ✅ Draggable windows via title bar\n7. ✅ Minimize button parks windows on taskbar\n8. ✅ Notepad preserves text after close/reopen\n9. ✅ Full calculator with digits, operations, clear, and a sine wave graph with visible axes\n10. ✅ Files app listing readme, photo, song with trash button for readme\n11. ✅ Three unique games:\n    - **Snake Game**: Classic snake with arrow key controls\n    - **Memory Game**: Card matching with emoji symbols\n    - **Reaction Time**: Click when green appears, tracks best time\n\nAll CSS is in `<style>` tags and all JavaScript is in `<script>` tags within the single HTML file. No external dependencies or build steps required.",
+  "reasoning": null,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 13487,
+    "completion_tokens": 8488,
+    "total_tokens": 21975
+  },
+  "latency_ms": 12487,
+  "started_at": "2026-12-26T21:41:55Z",
+  "ended_at": "2026-12-26T21:42:08Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 679.76,
+  "decode_tokens_per_second": 778.61,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 0.903,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1687,
+        "completion_tokens": 36,
+        "total_tokens": 1723,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1687,
+        "prompt_ms": 815.2,
+        "prompt_per_token_ms": 0.483,
+        "prompt_per_second": 2069.4,
+        "predicted_n": 36,
+        "predicted_ms": 74.0,
+        "predicted_per_token_ms": 2.056,
+        "predicted_per_second": 486.5,
+        "read_ms": 174.4,
+        "read_per_second": 9673.2,
+        "decode_windows": 12,
+        "decode_window_tokens": 36,
+        "draft_n": 37,
+        "draft_n_accepted": 24
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 10.332,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1789,
+        "completion_tokens": 8197,
+        "total_tokens": 9986,
+        "prompt_tokens_details": {
+          "cached_tokens": 1722
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 1722,
+        "prompt_n": 67,
+        "prompt_ms": 56.0,
+        "prompt_per_token_ms": 0.836,
+        "prompt_per_second": 1196.4,
+        "predicted_n": 8197,
+        "predicted_ms": 10260.9,
+        "predicted_per_token_ms": 1.252,
+        "predicted_per_second": 798.9,
+        "read_ms": 55.7,
+        "read_per_second": 1202.9,
+        "decode_windows": 1405,
+        "decode_window_tokens": 8197,
+        "draft_n": 8548,
+        "draft_n_accepted": 6792
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.673,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 10011,
+        "completion_tokens": 255,
+        "total_tokens": 10266,
+        "prompt_tokens_details": {
+          "cached_tokens": 9985
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 9985,
+        "prompt_n": 26,
+        "prompt_ms": 52.2,
+        "prompt_per_token_ms": 2.008,
+        "prompt_per_second": 498.1,
+        "predicted_n": 255,
+        "predicted_ms": 566.6,
+        "predicted_per_token_ms": 2.222,
+        "predicted_per_second": 450.1,
+        "read_ms": 51.8,
+        "read_per_second": 501.9,
+        "decode_windows": 90,
+        "decode_window_tokens": 255,
+        "draft_n": 277,
+        "draft_n_accepted": 165
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
