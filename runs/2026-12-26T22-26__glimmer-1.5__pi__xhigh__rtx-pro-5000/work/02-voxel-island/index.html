@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Floating Voxel Island</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb;
+    font-family: Arial, Helvetica, sans-serif; }
+  canvas { display: block; }
+  #ui {
+    position: fixed; top: 16px; left: 16px; z-index: 10; pointer-events: none;
+    color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.55);
+  }
+  #ui h1 { font-size: 28px; letter-spacing: 3px; font-weight: 900; }
+  #ui p { font-size: 13px; margin-top: 4px; opacity: .95; letter-spacing: 1px; }
+  #legend {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+    pointer-events: none; background: rgba(0,0,0,.45); color: #fff;
+    padding: 8px 14px; border-radius: 20px; font-size: 12px; letter-spacing: .5px;
+    white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.6);
+  }
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>FLOATING VOXEL ISLAND</h1>
+  <p>BEACH &bull; AIRPORT &bull; BANK &bull; HOTELS &bull; MARINA &bull; VILLA &bull; BRIDGE &bull; HOLLYWOOD</p>
+</div>
+<div id="legend">Slow auto-orbit &nbsp;|&nbsp; Traffic, pedestrians, a car chase &amp; a helicopter are all moving</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js"></script>
+<script>
+(function () {
+  // ---------- Renderer / Scene / Camera ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 110, 190);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera.position.set(66, 34, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+  document.body.appendChild(renderer.domElement);
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------- Lights ----------
+  scene.add(new THREE.HemisphereLight(0xcfeaff, 0x6b8f5a, 0.85));
+  const sun = new THREE.DirectionalLight(0xfff2cc, 1.35);
+  sun.position.set(35, 55, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.far = 140;
+  scene.add(sun);
+
+  // ---------- Helpers ----------
+  const matCache = {};
+  function mat(color) {
+    if (!matCache[color]) matCache[color] = new THREE.MeshLambertMaterial({ color: color });
+    return matCache[color];
+  }
+  function B(x, y, z, w, h, d, color, cast) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+    m.position.set(x, y, z);
+    m.castShadow = cast !== false;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+  function groupB(group, x, y, z, w, h, d, color) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  }
+
+  // Voxel instancing for the island body
+  const voxelData = {};
+  function v(x, y, z, c) { (voxelData[c] = voxelData[c] || []).push([x, y, z]); }
+  function flushVoxels() {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const dummy = new THREE.Object3D();
+    for (const c in voxelData) {
+      const arr = voxelData[c];
+      const inst = new THREE.InstancedMesh(geo, mat(parseInt(c, 16)), arr.length);
+      arr.forEach(function (p, i) {
+        dummy.position.set(p[0], p[1], p[2]);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.receiveShadow = true;
+      scene.add(inst);
+    }
+  }
+
+  function insideIsland(x, z, s) {
+    return Math.pow(Math.abs(x) / (32 * s), 2.2) + Math.pow(Math.abs(z) / (28 * s), 2.2) <= 1;
+  }
+
+  // ---------- Floating island body ----------
+  const GRASS = 0x5dbb4a, GRASS2 = 0x54ad42, SAND = 0xf2d98c;
+  const DIRT = 0x8a5a33, DIRT2 = 0x7a4e2a, DIRT3 = 0x6e4525;
+  for (let x = -32; x <= 32; x++) {
+    for (let z = -28; z <= 28; z++) {
+      if (insideIsland(x, z, 1.0)) {
+        v(x, 0, z, insideIsland(x, z, 0.88) ? ((x + z) % 5 === 0 ? GRASS2 : GRASS) : SAND);
+      }
+    }
+  }
+  const layers = [
+    [-1, 0.92, DIRT], [-2, 0.84, DIRT2], [-3, 0.76, DIRT], [-4, 0.68, DIRT3],
+    [-5, 0.60, DIRT], [-6, 0.52, DIRT2], [-7, 0.44, DIRT3], [-8, 0.36, DIRT],
+    [-9, 0.28, DIRT2], [-10, 0.20, DIRT3], [-11, 0.12, DIRT2], [-12, 0.06, DIRT3]
+  ];
+  layers.forEach(function (L) {
+    for (let x = -32; x <= 32; x++) for (let z = -28; z <= 28; z++) {
+      if (insideIsland(x, z, L[1])) v(x, L[0], z, L[2]);
+    }
+  });
+
+  // Hollywood hill (NE)
+  function hillLayer(y, half, color) {
+    for (let x = 18 - half; x <= 18 + half; x++)
+      for (let z = -18 - half; z <= -18 + half; z++) v(x, y, z, color);
+  }
+  hillLayer(1, 3, DIRT); hillLayer(2, 2, DIRT2); hillLayer(3, 1, GRASS); hillLayer(4, 0, GRASS);
+
+  // Satellite island for the bridge (east)
+  for (let x = 35; x <= 47; x++) for (let z = -8; z <= 4; z++) {
+    const dx = x - 41, dz = z + 2, d = Math.hypot(dx, dz);
+    if (d <= 6) v(x, 0, z, d > 4.6 ? SAND : GRASS);
+    if (d <= 5) v(x, -1, z, DIRT);
+    if (d <= 4) v(x, -2, z, DIRT2);
+    if (d <= 3) v(x, -3, z, DIRT);
+    if (d <= 2) v(x, -4, z, DIRT3);
+    if (d <= 1) v(x, -5, z, DIRT2);
+    if (d <= 0.5) v(x, -6, z, DIRT3);
+  }
+  flushVoxels();
+
+  // ---------- Water (ring around the island, underside stays visible) ----------
+  (function makeWater() {
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, 56, 0, Math.PI * 2, false);
+    const hole = new THREE.Path();
+    const a = 32.8, b = 28.8, n = 2.2;
+    for (let i = 0; i <= 72; i++) {
+      const t = (i / 72) * Math.PI * 2;
+      const px = a * Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 2 / n);
+      const pz = b * Math.sign(Math.sin(t)) * Math.pow(Math.abs(Math.sin(t)), 2 / n);
+      if (i === 0) hole.moveTo(px, pz); else hole.lineTo(px, pz);
+    }
+    shape.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(shape, 24);
+    geo.rotateX(-Math.PI / 2);
+    const water = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      color: 0x2a9fd8, transparent: true, opacity: 0.92, side: THREE.DoubleSide
+    }));
+    water.position.y = -0.6;
+    water.receiveShadow = true;
+    scene.add(water);
+  })();
+
+  // ---------- Text textures ----------
+  function textTexture(text, opts) {
+    const c = document.createElement('canvas');
+    c.width = opts.w || 1024; c.height = opts.h || 256;
+    const ctx = c.getContext('2d');
+    if (opts.bg) {
+      ctx.fillStyle = opts.bg;
+      ctx.fillRect(0, 0, c.width, c.height);
+      if (opts.border) {
+        ctx.strokeStyle = opts.border; ctx.lineWidth = 14;
+        ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+      }
+    }
+    ctx.font = '900 ' + (opts.fontSize || 170) + 'px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (opts.outline) {
+      ctx.lineWidth = 18; ctx.strokeStyle = opts.outline;
+      ctx.strokeText(text, c.width / 2, c.height / 2 + 6);
+    }
+    ctx.fillStyle = opts.fg || '#ffffff';
+    ctx.fillText(text, c.width / 2, c.height / 2 + 6);
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  function textPlane(text, w, h, opts, x, y, z, rotY) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: textTexture(text, opts), transparent: !opts.bg, side: THREE.FrontSide })
+    );
+    m.position.set(x, y, z);
+    if (rotY) m.rotation.y = rotY;
+    scene.add(m);
+    return m;
+  }
+
+  // ---------- Roads & pavements ----------
+  const ASPHALT = 0x3a3f44, PAVE = 0xd9d9d9;
+  function roadEW(z, x1, x2) {
+    const len = x2 - x1, cx = (x1 + x2) / 2;
+    B(cx, 0.55, z, len, 0.1, 5.4, PAVE, false);
+    B(cx, 0.62, z, len, 0.08, 3, ASPHALT, false);
+    for (let x = x1 + 2; x < x2; x += 4) B(x, 0.68, z, 1.4, 0.03, 0.28, 0xffffff, false);
+  }
+  function roadNS(x, z1, z2) {
+    const len = z2 - z1, cz = (z1 + z2) / 2;
+    B(x, 0.55, cz, 5.4, 0.1, len, PAVE, false);
+    B(x, 0.62, cz, 3, 0.08, len, ASPHALT, false);
+    for (let z = z1 + 2; z < z2; z += 4) B(x, 0.68, z, 0.28, 0.03, 1.4, 0xffffff, false);
+  }
+  roadEW(-11, -29, 29);
+  roadEW(11, -29, 29);
+  roadNS(-11, -26, 11);
+  roadNS(11, -26, 11);
+  roadEW(17.5, -24, 24); // beach promenade
+
+  // Chase circuit (rectangle around the central park)
+  B(0, 0.55, -6, 20, 0.1, 4.6, PAVE, false); B(0, 0.55, 6, 20, 0.1, 4.6, PAVE, false);
+  B(-8, 0.55, 0, 4.6, 0.1, 14.6, PAVE, false); B(8, 0.55, 0, 4.6, 0.1, 14.6, PAVE, false);
+  B(0, 0.62, -6, 20, 0.08, 3, ASPHALT, false); B(0, 0.62, 6, 20, 0.08, 3, ASPHALT, false);
+  B(-8, 0.62, 0, 3, 0.08, 12, ASPHALT, false); B(8, 0.62, 0, 3, 0.08, 12, ASPHALT, false);
+
+  // ---------- Buildings ----------
+  function windowsSouth(cx, cz, w, d, h, cols, rows) {
+    for (let r = 0; r < rows; r++) for (let cI = 0; cI < cols; cI++) {
+      const wx = cx - w / 2 + (cI + 0.5) * (w / cols);
+      const wy = 1.8 + r * ((h - 2.2) / Math.max(1, rows - 1 || 1));
+      B(wx, wy, cz + d / 2 + 0.07, 0.7, 0.9, 0.1, (r + cI) % 2 ? 0xbfe8ff : 0xffe9a8, false);
+    }
+  }
+  function makeBuilding(cx, cz, w, d, h, color, roofColor) {
+    B(cx, 1 + h / 2, cz, w, h, d, color);
+    B(cx, 1 + h + 0.2, cz, w + 0.5, 0.4, d + 0.5, roofColor);
+    const cols = Math.max(2, Math.floor(w / 1.5));
+    const rows = Math.max(1, Math.floor(h / 1.8));
+    windowsSouth(cx, cz, w, d, h, cols, rows);
+    return cx;
+  }
+
+  // 3. BANK (west, front faces south)
+  (function bank() {
+    B(-16, 3, 0, 8, 5, 6, 0xf5e6c8);
+    B(-16, 5.4, 0, 8.6, 0.5, 6.6, 0x0b3d91);
+    B(-16, 0.7, 3.6, 9, 0.4, 1.6, 0xcccccc, false); // steps
+    [-19.3, -16, -12.7].forEach(function (x) { B(x, 2.6, 3.35, 0.7, 4.6, 0.7, 0xffffff); });
+    B(-16, 1.1, 3.15, 2.2, 1.6, 0.2, 0x0b3d91); // door
+    textPlane('BANK', 7, 1.5, { bg: '#0b3d91', fg: '#ffd94d', border: '#ffd94d', fontSize: 150 }, -16, 4.35, 3.12);
+  })();
+
+  // 4. Hotel strip along the south water / beach
+  const hotelDefs = [
+    [-8, 21.5, 5, 4, 9, 0xffb27a, 0x8a4b2a],
+    [-2, 21.5, 5, 4, 11, 0x7fd4c9, 0x2a6b66],
+    [4, 21.5, 5, 4, 8, 0xff8a7a, 0x8a3a2a],
+    [10, 21.5, 5, 4, 10, 0xffe08a, 0x8a6d2a],
+    [16, 21.5, 5, 4, 9, 0xc9a7ff, 0x5a3a8a]
+  ];
+  hotelDefs.forEach(function (hd, i) {
+    makeBuilding(hd[0], hd[1], hd[2], hd[3], hd[4], hd[5], hd[6]);
+    if (i % 2 === 0) B(hd[0], 1 + hd[4] + 0.7, hd[1], 2.4, 0.4, 1.6, 0x3ec6e8, false); // rooftop pool
+  });
+
+  // 6. Villa with pool (south-west)
+  (function villa() {
+    B(-21, 2.3, 19, 7, 2.6, 5, 0xffffff);
+    B(-21, 3.85, 19, 7.8, 0.5, 5.8, 0xc94f3d);
+    B(-19.5, 4.6, 18, 0.8, 1.2, 0.8, 0x9a9a9a); // chimney
+    B(-22.5, 1.6, 21.55, 1.2, 1.6, 0.15, 0x6b4a2a, false);
+    B(-20, 1.8, 21.55, 1.1, 1.1, 0.15, 0xbfe8ff, false);
+    B(-18.2, 1.8, 21.55, 1.1, 1.1, 0.15, 0xbfe8ff, false);
+    // pool
+    B(-14.5, 0.7, 19, 5, 0.4, 4, 0xffffff, false);
+    B(-14.5, 0.92, 19, 4.4, 0.15, 3.4, 0x3ec6e8, false);
+  })();
+
+  // 2. Airport (north-west)
+  (function airport() {
+    B(-9, 0.62, -19, 24, 0.1, 5, 0x2e3236, false); // runway
+    for (let x = -19; x <= 1; x += 3) B(x, 0.7, -19, 1.6, 0.03, 0.3, 0xffffff, false);
+    B(-20.4, 0.7, -19, 0.4, 0.03, 4, 0xffffff, false);
+    B(2.4, 0.7, -19, 0.4, 0.03, 4, 0xffffff, false);
+    B(-9, 0.62, -15.5, 24, 0.08, 1.6, ASPHALT, false); // taxiway
+    // control tower
+    B(6, 3.5, -14, 1.6, 6, 1.6, 0xe8e8e8);
+    B(6, 7.2, -14, 3.2, 1.4, 3.2, 0x7fd4ff);
+    B(6, 8.1, -14, 3.6, 0.3, 3.6, 0x333333);
+    // hangar
+    B(-20, 2.25, -13, 8, 3.5, 6, 0xb8c0c8);
+    B(-20, 3.9, -13, 8.6, 0.4, 6.6, 0x5a6a78);
+    B(-20, 1.6, -9.95, 5, 2.6, 0.15, 0x333a42, false);
+    // terminal
+    makeBuilding(0, -14, 6, 4, 2.5, 0xffffff, 0x3a7bd5);
+  })();
+
+  // Plane on the runway
+  (function plane() {
+    const g = new THREE.Group();
+    groupB(g, 0, 0.7, 0, 7, 1.2, 1.3, 0xffffff);
+    groupB(g, 3.8, 0.65, 0, 1.2, 0.9, 1.1, 0xffffff);
+    groupB(g, -0.6, 1.35, 0, 2.2, 0.5, 1.1, 0x7fd4ff);
+    groupB(g, 0.2, 0.55, 0, 1.1, 0.15, 7.6, 0xd94f3d); // wings
+    groupB(g, -3.4, 0.6, 0, 0.9, 0.15, 3.2, 0xd94f3d); // tailplane
+    groupB(g, -3.4, 1.5, 0, 0.25, 1.3, 0.2, 0xd94f3d); // fin
+    groupB(g, 0.2, 0.25, 2.2, 0.9, 0.6, 0.7, 0xffffff);
+    groupB(g, 0.2, 0.25, -2.2, 0.9, 0.6, 0.7, 0xffffff);
+    groupB(g, 2.6, 0.1, 0, 0.3, 0.4, 0.3, 0x222222);
+    groupB(g, -1.5, 0.1, 0, 0.3, 0.4, 0.3, 0x222222);
+    g.position.set(-10, 1.0, -19);
+    scene.add(g);
+  })();
+
+  // 8. HOLLYWOOD sign on the hill
+  (function hollywood() {
+    B(17, 5.25, -18, 0.4, 3.5, 0.4, 0x8a6a4a);
+    B(19, 5.25, -18, 0.4, 3.5, 0.4, 0x8a6a4a);
+    const opts = { fg: '#ffffff', outline: '#333333', fontSize: 130, w: 1024, h: 180 };
+    textPlane('HOLLYWOOD', 13, 2.3, opts, 18, 7.4, -17.75, 0);
+    textPlane('HOLLYWOOD', 13, 2.3, opts, 18, 7.4, -18.25, Math.PI);
+  })();
+
+  // 5. Marina (east) — docks + boats
+  [0, 4, 8].forEach(function (z) {
+    B(31, 0.3, z, 8, 0.3, 1.6, 0x9a6a3a, false);
+    [28.5, 31, 33.5].forEach(function (x) { B(x, -0.3, z, 0.5, 1.2, 0.5, 0x6b4a2a, false); });
+  });
+  makeBuilding(19, -3, 6, 4, 2.5, 0xd8c9a8, 0x8a6a4a);
+  makeBuilding(24, 5, 4, 4, 2, 0xffffff, 0x3a7bd5);
+
+  const boats = [];
+  function makeBoat(x, z, color, phase) {
+    const g = new THREE.Group();
+    groupB(g, 0, 0.35, 0, 3, 0.7, 1.4, color);
+    groupB(g, 1.7, 0.3, 0, 0.9, 0.5, 1.1, color);
+    groupB(g, -0.4, 0.95, 0, 1.3, 0.7, 1.1, 0xffffff);
+    groupB(g, -0.4, 1.6, 0, 0.12, 0.9, 0.12, 0x8a6a4a);
+    g.position.set(x, -0.15, z);
+    g.rotation.y = (Math.random() - 0.5) * 0.6;
+    scene.add(g);
+    boats.push({ g: g, phase: phase });
+  }
+  makeBoat(36, 0, 0xd94f3d, 0);
+  makeBoat(37, 4, 0x3a7bd5, 1.3);
+  makeBoat(35, 8, 0xffffff, 2.6);
+  makeBoat(38, 2, 0x3db84a, 3.9);
+
+  // 7. Bridge to the satellite island
+  (function bridge() {
+    B(32.5, 1.1, -2, 8, 0.4, 3.5, 0x9a6a3a);
+    B(32.5, 1.55, -3.6, 8, 0.3, 0.2, 0xffffff);
+    B(32.5, 1.55, -0.4, 8, 0.3, 0.2, 0xffffff);
+    B(30.5, -0.1, -2, 0.8, 2.6, 0.8, 0x8a8a8a);
+    B(34.5, -0.1, -2, 0.8, 2.6, 0.8, 0x8a8a8a);
+    B(41, 1.6, -4.5, 3, 2.2, 2.5, 0xffffff); // hut
+    B(41, 3.0, -4.5, 3.6, 0.35, 3.1, 0xc94f3d);
+  })();
+
+  // Central park fountain
+  B(0, 0.8, 0, 3.2, 0.6, 3.2, 0xb8b8b8);
+  B(0, 1.15, 0, 2.5, 0.2, 2.5, 0x3ec6e8, false);
+  B(0, 1.8, 0, 0.5, 1.4, 0.5, 0x9a9a9a);
+  B(0, 2.6, 0, 1.2, 0.2, 1.2, 0x3ec6e8, false);
+
+  // ---------- Trees, palms, beach ----------
+  function tree(x, z) {
+    B(x, 1.25, z, 0.5, 1.5, 0.5, 0x7a4e2a);
+    B(x, 2.6, z, 2.1, 1.4, 2.1, 0x3d9a3a);
+    B(x, 3.7, z, 1.5, 1.1, 1.5, 0x4db84a);
+    B(x, 4.5, z, 0.9, 0.8, 0.9, 0x5dcb52);
+  }
+  function palm(x, z) {
+    B(x, 2, z, 0.4, 3.4, 0.4, 0x9a6a3a);
+    B(x, 3.9, z, 3.2, 0.25, 3.2, 0x3d9a3a);
+    B(x + 1.2, 3.6, z, 1.4, 0.2, 0.8, 0x4db84a);
+    B(x - 1.2, 3.6, z, 1.4, 0.2, 0.8, 0x4db84a);
+  }
+  [[-24, -6], [-24, 6], [-20, -8], [20, 6], [24, -6], [6, -16], [-6, -16],
+   [24, 12], [-24, 12], [5, -6], [-5, 6], [5, 6], [-5, -6], [20, -8], [-20, 8]
+  ].forEach(function (p) { tree(p[0], p[1]); });
+  [[-14, 26], [-2, 26], [10, 26], [20, 25], [26, 18], [-26, 18], [26, -8], [-26, -8], [43, 0], [39, -5]
+  ].forEach(function (p) { palm(p[0], p[1]); });
+
+  // Beach umbrellas + towels
+  [[-12, 26.5, 0xd94f3d], [0, 26.5, 0x3a7bd5], [12, 26.5, 0xffd94d], [22, 25.5, 0x3db84a]].forEach(function (u) {
+    B(u[0], 1.2, u[1], 0.15, 2.2, 0.15, 0xffffff);
+    B(u[0], 2.45, u[1], 2.2, 0.2, 2.2, u[2]);
+    B(u[0] + 1.4, 0.6, u[1] + 0.6, 1.1, 0.1, 0.8, 0xffffff, false);
+  });
+
+  // Street lamps
+  [[-20, -8.6], [0, -8.6], [20, -8.6], [-20, 13.6], [0, 13.6], [20, 13.6], [-8.6, -20], [13.6, -20]]
+    .forEach(function (p) {
+      B(p[0], 1.8, p[1], 0.18, 3, 0.18, 0x555555);
+      B(p[0], 3.4, p[1], 0.5, 0.3, 0.5, 0xffe9a8);
+    });
+
+  // ---------- Cars ----------
+  function makeCar(color) {
+    const g = new THREE.Group();
+    groupB(g, 0, 0.55, 0, 2.4, 0.55, 1.15, color);
+    groupB(g, -0.2, 1.05, 0, 1.3, 0.5, 1.0, 0x222a33);
+    [[1.0, 0.55], [1.0, -0.55], [-1.0, 0.55], [-1.0, -0.55]].forEach(function (w) {
+      groupB(g, w[0], 0.25, w[1], 0.45, 0.45, 0.22, 0x111111);
+    });
+    groupB(g, 1.22, 0.6, 0.35, 0.08, 0.15, 0.3, 0xffe9a8);
+    groupB(g, 1.22, 0.6, -0.35, 0.08, 0.15, 0.3, 0xffe9a8);
+    groupB(g, -1.22, 0.6, 0.35, 0.08, 0.15, 0.3, 0xd94f3d);
+    groupB(g, -1.22, 0.6, -0.35, 0.08, 0.15, 0.3, 0xd94f3d);
+    scene.add(g);
+    return g;
+  }
+  const traffic = [];
+  function addTraffic(axis, fixed, min, max, speed, color, start) {
+    const g = makeCar(color);
+    traffic.push({ g: g, axis: axis, fixed: fixed, pos: start, min: min, max: max, speed: speed, dir: 1 });
+  }
+  addTraffic('x', -11, -27, 27, 7, 0x3a7bd5, -20);   // north road
+  addTraffic('x', 11, -27, 27, 8, 0xffd94d, 15);     // south road
+  addTraffic('z', -11, -24, 9, 6.5, 0x3db84a, -15);  // west road
+  addTraffic('z', 11, -24, 9, 7.5, 0xd94f3d, 0);     // east road
+  addTraffic('x', 17.5, -22, 22, 5, 0xffffff, -8);   // promenade
+
+  // 11. Car chase — pursuer (red, flashing lights) behind target (black)
+  const chaseTarget = makeCar(0x1a1a22);
+  const chasePursuer = makeCar(0xd91f1f);
+  const sirenRed = groupB(chasePursuer, -0.2, 1.45, 0.28, 0.5, 0.25, 0xff2222);
+  const sirenBlue = groupB(chasePursuer, -0.2, 1.45, -0.28, 0.5, 0.25, 0x2266ff);
+  const CHASE = { hx: 8, hz: 6, speed: 9, gap: 7, s: 0 };
+  function rectPoint(s) {
+    const hx = CHASE.hx, hz = CHASE.hz;
+    s = ((s % 56) + 56) % 56;
+    if (s < 16) return { x: -hx + s, z: -hz, dx: 1, dz: 0 };
+    if (s < 28) return { x: hx, z: -hz + (s - 16), dx: 0, dz: 1 };
+    if (s < 44) return { x: hx - (s - 28), z: hz, dx: -1, dz: 0 };
+    return { x: -hx, z: hz - (s - 44), dx: 0, dz: -1 };
+  }
+  function placeChaseCar(g, s, weave, t) {
+    const p = rectPoint(s);
+    const off = Math.sin(t * 2.2 + weave) * 0.45;
+    g.position.set(p.x + (-p.dz) * off, 1.0, p.z + p.dx * off);
+    g.rotation.y = Math.atan2(-p.dz, p.dx);
+  }
+
+  // ---------- People on pavements ----------
+  const people = [];
+  function makePerson(shirt, phase) {
+    const g = new THREE.Group();
+    groupB(g, 0, 0.45, 0, 0.45, 0.75, 0.3, shirt);
+    groupB(g, 0, 1.05, 0, 0.36, 0.36, 0.36, 0xf2c89b);
+    groupB(g, 0, 1.28, 0, 0.38, 0.14, 0.38, 0x333333);
+    g.position.y = 0.6;
+    scene.add(g);
+    people.push({ g: g, phase: phase });
+    return g;
+  }
+  function addWalker(axis, fixed, min, max, speed, shirt, start) {
+    const g = makePerson(shirt, Math.random() * 6);
+    people[people.length - 1].axis = axis;
+    people[people.length - 1].fixed = fixed;
+    people[people.length - 1].pos = start;
+    people[people.length - 1].min = min;
+    people[people.length - 1].max = max;
+    people[people.length - 1].speed = speed;
+    people[people.length - 1].dir = 1;
+  }
+  addWalker('x', -8.6, -27, 27, 1.6, 0xd94f3d, -18);
+  addWalker('x', 13.6, -27, 27, 1.4, 0x3a7bd5, 10);
+  addWalker('x', 16, -22, 22, 1.8, 0x3db84a, -5);
+  addWalker('z', -8.6, -24, 9, 1.5, 0xffd94d, -10);
+  addWalker('z', 13.6, -24, 9, 1.7, 0xc9a7ff, 2);
+  addWalker('x', 26, -10, 10, 1.3, 0xffffff, 0); // beach
+  addWalker('x', -8.6, -27, 27, 1.2, 0x2266ff, 20);
+  addWalker('x', 16, -22, 22, 1.5, 0xff8a7a, 14);
+
+  // ---------- Helicopter ----------
+  const heli = new THREE.Group();
+  groupB(heli, 0, 0, 0, 2.6, 1.2, 1.3, 0xd91f1f);
+  groupB(heli, 1.4, -0.1, 0, 1.1, 0.9, 1.1, 0x7fd4ff);
+  groupB(heli, -2.4, 0.1, 0, 2.6, 0.3, 0.3, 0xd91f1f);
+  groupB(heli, -3.6, 0.7, 0, 0.2, 1.0, 0.2, 0xd91f1f);
+  groupB(heli, 0.8, -0.85, 0.6, 1.8, 0.12, 0.12, 0x555555);
+  groupB(heli, 0.8, -0.85, -0.6, 1.8, 0.12, 0.12, 0x555555);
+  const rotor = new THREE.Group();
+  groupB(rotor, 0, 0, 0, 6.4, 0.08, 0.4, 0x222222);
+  groupB(rotor, 0, 0, 0, 0.4, 0.08, 6.4, 0x222222);
+  rotor.position.y = 0.85;
+  heli.add(rotor);
+  scene.add(heli);
+
+  // ---------- Clouds ----------
+  const clouds = [];
+  function cloud(x, y, z, s) {
+    const g = new THREE.Group();
+    groupB(g, 0, 0, 0, 4 * s, 1.2 * s, 2.4 * s, 0xffffff);
+    groupB(g, -2.4 * s, -0.2 * s, 0.3 * s, 2.4 * s, 1 * s, 2 * s, 0xffffff);
+    groupB(g, 2.4 * s, -0.2 * s, -0.3 * s, 2.4 * s, 1 * s, 2 * s, 0xffffff);
+    groupB(g, 0.4 * s, 0.8 * s, 0, 2.4 * s, 0.9 * s, 1.8 * s, 0xffffff);
+    g.position.set(x, y, z);
+    scene.add(g);
+    clouds.push(g);
+  }
+  cloud(-30, -15, -10, 1.4); cloud(10, -17, 15, 1.8); cloud(35, -14, -20, 1.2);
+  cloud(-45, -10, 20, 1.3); cloud(48, -9, 12, 1.1); cloud(0, -18, -25, 1.6);
+  cloud(-15, -13, 30, 1.2); cloud(25, -16, 28, 1.5);
+
+  // ---------- Animation ----------
+  const clock = new THREE.Clock();
+  let orbit = 0.6;
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    // 13. Slow camera orbit — whole island stays in frame
+    orbit += dt * 0.06;
+    camera.position.set(4 + Math.cos(orbit) * 62, 34, Math.sin(orbit) * 62);
+    camera.lookAt(4, -1, 0);
+
+    // Traffic cars
+    traffic.forEach(function (c) {
+      c.pos += c.dir * c.speed * dt;
+      if (c.pos > c.max) { c.pos = c.max; c.dir = -1; }
+      if (c.pos < c.min) { c.pos = c.min; c.dir = 1; }
+      if (c.axis === 'x') {
+        c.g.position.set(c.pos, 1.0, c.fixed);
+        c.g.rotation.y = c.dir > 0 ? 0 : Math.PI;
+      } else {
+        c.g.position.set(c.fixed, 1.0, c.pos);
+        c.g.rotation.y = c.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
+    });
+
+    // Car chase — both cars move the whole time, pursuer stays behind
+    CHASE.s += CHASE.speed * dt;
+    placeChaseCar(chaseTarget, CHASE.s, 0, t);
+    placeChaseCar(chasePursuer, CHASE.s - CHASE.gap, -0.9, t);
+    const flash = Math.floor(t * 7) % 2 === 0;
+    sirenRed.material = mat(flash ? 0xff2222 : 0x551111);
+    sirenBlue.material = mat(flash ? 0x113355 : 0x2266ff);
+
+    // People walking on pavements
+    people.forEach(function (p) {
+      if (p.axis === undefined) return;
+      p.pos += p.dir * p.speed * dt;
+      if (p.pos > p.max) { p.pos = p.max; p.dir = -1; }
+      if (p.pos < p.min) { p.pos = p.min; p.dir = 1; }
+      if (p.axis === 'x') {
+        p.g.position.set(p.pos, 0.6 + Math.abs(Math.sin(t * 6 + p.phase)) * 0.08, p.fixed);
+        p.g.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        p.g.position.set(p.fixed, 0.6 + Math.abs(Math.sin(t * 6 + p.phase)) * 0.08, p.pos);
+        p.g.rotation.y = p.dir > 0 ? 0 : Math.PI;
+      }
+    });
+
+    // Boats bobbing
+    boats.forEach(function (b) {
+      b.g.position.y = -0.15 + Math.sin(t * 1.5 + b.phase) * 0.12;
+      b.g.rotation.z = Math.sin(t * 1.2 + b.phase) * 0.05;
+      b.g.rotation.x = Math.cos(t * 1.1 + b.phase) * 0.04;
+    });
+
+    // Helicopter circling
+    const ha = t * 0.25;
+    heli.position.set(Math.cos(ha) * 20, 13 + Math.sin(t * 0.8) * 1.2, Math.sin(ha) * 20);
+    heli.rotation.y = -ha - Math.PI / 2;
+    rotor.rotation.y += dt * 22;
+
+    // Clouds drifting
+    clouds.forEach(function (c) {
+      c.position.x += dt * 0.6;
+      if (c.position.x > 65) c.position.x = -65;
+    });
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>

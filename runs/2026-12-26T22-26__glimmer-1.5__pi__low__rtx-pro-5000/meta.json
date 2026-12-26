@@ -26,7 +26,7 @@
   "ended_at": "2026-12-26T22:33:02Z",
   "status": "complete",
   "error": null,
-  "destroyed": false,
+  "destroyed": true,
   "gpu_fallback": "Requested RTX PRO 4000; used RTX PRO 5000. No RTX PRO 4000 met all filters: available cards report 24467 MB, below the 24576 MB minimum, and some also fail location or download requirements. No RTX PRO 4500 met all filters.",
   "skipped_modes": [
     {
