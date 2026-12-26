@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>F-22 on the Pad</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #0b0e14; height: 100%; }
+  #hud {
+    position: fixed; top: 10px; left: 12px; color: #cfd8e3;
+    font-family: monospace; font-size: 13px; pointer-events: none;
+    text-shadow: 0 1px 2px #000;
+  }
+</style>
+</head>
+<body>
+<div id="hud">F-22 RAPTOR &mdash; PAD 22 &nbsp;|&nbsp; drag to orbit, wheel to zoom</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  // ---------- renderer / scene / camera ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87a8c8);
+  scene.fog = new THREE.Fog(0x87a8c8, 60, 160);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
+
+  // simple orbit camera (drag + wheel), aimed at the jet
+  const target = new THREE.Vector3(0, 2.2, 0);
+  let camTheta = 0.9, camPhi = 1.15, camDist = 26;
+  function updateCamera() {
+    camPhi = Math.max(0.15, Math.min(1.45, camPhi));
+    camDist = Math.max(8, Math.min(80, camDist));
+    camera.position.set(
+      target.x + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+      target.y + camDist * Math.cos(camPhi),
+      target.z + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+    );
+    camera.lookAt(target);
+  }
+  let dragging = false, px = 0, py = 0;
+  renderer.domElement.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+  window.addEventListener('pointerup', () => dragging = false);
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    camTheta += (e.clientX - px) * 0.005;
+    camPhi   -= (e.clientY - py) * 0.005;
+    px = e.clientX; py = e.clientY;
+    updateCamera();
+  });
+  renderer.domElement.addEventListener('wheel', e => {
+    e.preventDefault();
+    camDist *= (1 + Math.sign(e.deltaY) * 0.08);
+    updateCamera();
+  }, { passive: false });
+  updateCamera();
+
+  // ---------- lights ----------
+  scene.add(new THREE.HemisphereLight(0xbfd4e8, 0x55534a, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff2dd, 1.1);
+  sun.position.set(18, 26, 12);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.far = 80;
+  scene.add(sun);
+
+  // ---------- helpers ----------
+  function mat(color, opts) {
+    return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.75, metalness: 0.25 }, opts || {}));
+  }
+  function box(w, h, d, m) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    return mesh;
+  }
+  function cyl(rt, rb, h, m, seg) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 16), m);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    return mesh;
+  }
+  // text via procedurally drawn canvas (no image files)
+  function textTexture(text, fg, bg, w, h) {
+    const c = document.createElement('canvas');
+    c.width = w || 256; c.height = h || 128;
+    const g = c.getContext('2d');
+    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
+    g.fillStyle = fg;
+    g.font = 'bold ' + Math.floor(c.height * 0.72) + 'px Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + c.height * 0.04);
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    return t;
+  }
+  function textPlane(text, w, h, fg, bg) {
+    const m = new THREE.MeshBasicMaterial({ map: textTexture(text, fg, bg), transparent: !bg, side: THREE.DoubleSide });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  }
+
+  // ---------- concrete pad ----------
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 0.4, 48), mat(0x9a9a94, { roughness: 0.95, metalness: 0 }));
+  pad.position.y = -0.2;
+  pad.receiveShadow = true;
+  scene.add(pad);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x6f7d5e, { roughness: 1, metalness: 0 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.4;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  // pad markings
+  const ring = new THREE.Mesh(new THREE.RingGeometry(13.4, 14, 64), new THREE.MeshBasicMaterial({ color: 0xf2c14e, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01;
+  scene.add(ring);
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 26), new THREE.MeshBasicMaterial({ color: 0xdcdcdc }));
+  stripe.rotation.x = -Math.PI / 2; stripe.position.set(-9, 0.012, 0);
+  scene.add(stripe);
+  const stripe2 = stripe.clone(); stripe2.position.x = 9;
+  scene.add(stripe2);
+
+  // ---------- F-22 ----------
+  const jet = new THREE.Group();
+  scene.add(jet);
+  const gray = mat(0x6b7280, { roughness: 0.55, metalness: 0.45 });
+  const grayDark = mat(0x4b5563, { roughness: 0.6, metalness: 0.4 });
+  const grayLight = mat(0x8b93a1, { roughness: 0.5, metalness: 0.4 });
+
+  // fuselage: tapered diamond-ish body along z (nose +z)
+  const fuse = new THREE.Group();
+  jet.add(fuse);
+  const body = cyl(0.55, 1.15, 13, gray, 4); // 4-sided tapered prism
+  body.rotation.x = Math.PI / 2;
+  body.rotation.y = Math.PI / 4;
+  body.scale.set(1.6, 1, 0.75);
+  body.position.set(0, 1.75, -0.5);
+  fuse.add(body);
+  // nose cone
+  const nose = cyl(0.02, 0.62, 3.2, grayDark, 12);
+  nose.rotation.x = Math.PI / 2;
+  nose.scale.set(1.5, 1, 0.7);
+  nose.position.set(0, 1.72, 7.4);
+  fuse.add(nose);
+  // intake sides
+  const intakeL = box(1.1, 0.9, 3.4, grayDark); intakeL.position.set(-1.35, 1.35, 1.6); fuse.add(intakeL);
+  const intakeR = intakeL.clone(); intakeR.position.x = 1.35; fuse.add(intakeR);
+
+  // wings (thin, swept)
+  function wing(sign) {
+    const g = new THREE.Group();
+    const w = box(5.6, 0.16, 3.4, gray);
+    w.position.set(sign * 3.1, 0, 0);
+    w.rotation.y = sign * -0.38;
+    w.rotation.z = sign * 0.06;
+    g.add(w);
+    return g;
+  }
+  const wingL = wing(-1); wingL.position.set(0, 1.75, -0.6); jet.add(wingL);
+  const wingR = wing(1);  wingR.position.set(0, 1.75, -0.6); jet.add(wingR);
+
+  // horizontal stabilizers
+  function hstab(sign) {
+    const w = box(2.6, 0.12, 1.7, grayLight);
+    w.position.set(sign * 1.5, 0, 0);
+    w.rotation.y = sign * -0.5;
+    const g = new THREE.Group(); g.add(w);
+    return g;
+  }
+  const hsL = hstab(-1); hsL.position.set(0, 1.85, -6.2); jet.add(hsL);
+  const hsR = hstab(1);  hsR.position.set(0, 1.85, -6.2); jet.add(hsR);
+
+  // canted vertical tails
+  function vtail(sign) {
+    const g = new THREE.Group();
+    const f = box(0.14, 2.4, 2.2, gray);
+    f.position.y = 1.2;
+    f.rotation.y = 0.15;
+    g.add(f);
+    const tip = box(0.14, 0.5, 0.9, grayDark);
+    tip.position.set(0, 2.5, -0.5);
+    g.add(tip);
+    g.rotation.z = sign * -0.42;
+    return g;
+  }
+  const vtL = vtail(-1); vtL.position.set(-1.15, 2.1, -6.0); jet.add(vtL);
+  const vtR = vtail(1);  vtR.position.set(1.15, 2.1, -6.0); jet.add(vtR);
+
+  // engine nozzles
+  const nozL = cyl(0.42, 0.5, 1.0, mat(0x33383f, { metalness: 0.8, roughness: 0.35 }), 12);
+  nozL.rotation.x = Math.PI / 2; nozL.position.set(-0.62, 1.75, -7.3); jet.add(nozL);
+  const nozR = nozL.clone(); nozR.position.x = 0.62; jet.add(nozR);
+
+  // ---- number 22 on the fuselage side (readable) ----
+  const num22L = textPlane('22', 2.4, 1.2, '#e8e8e8', null);
+  num22L.position.set(-1.62, 2.0, 2.6);
+  num22L.rotation.y = -Math.PI / 2 + 0.12;
+  jet.add(num22L);
+  const num22R = textPlane('22', 2.4, 1.2, '#e8e8e8', null);
+  num22R.position.set(1.62, 2.0, 2.6);
+  num22R.rotation.y = Math.PI / 2 - 0.12;
+  jet.add(num22R);
+  // small 22 on tail
+  const numTail = textPlane('22', 1.1, 0.55, '#e8e8e8', null);
+  numTail.position.set(-1.55, 3.4, -6.0);
+  numTail.rotation.y = -Math.PI / 2;
+  jet.add(numTail);
+
+  // ---- cockpit: open transparent canopy + seat ----
+  const cockpit = new THREE.Group();
+  cockpit.position.set(0, 2.35, 3.4);
+  jet.add(cockpit);
+  // tub interior
+  const tub = box(1.1, 0.5, 2.2, mat(0x2b2f36, { roughness: 0.9 }));
+  tub.position.y = -0.15;
+  cockpit.add(tub);
+  // seat (visible through canopy)
+  const seat = new THREE.Group();
+  const seatPan = box(0.62, 0.14, 0.62, mat(0x3d4148));
+  seatPan.position.y = 0.12;
+  seat.add(seatPan);
+  const seatBack = box(0.62, 0.75, 0.14, mat(0x3d4148));
+  seatBack.position.set(0, 0.5, -0.3);
+  seat.add(seatBack);
+  const headrest = box(0.4, 0.28, 0.12, mat(0x22262c));
+  headrest.position.set(0, 0.95, -0.3);
+  seat.add(headrest);
+  seat.position.set(0, 0, -0.35);
+  cockpit.add(seat);
+  // canopy: transparent, hinged at rear, open
+  const canopyHinge = new THREE.Group();
+  canopyHinge.position.set(0, 0.28, -1.0); // hinge at rear of cockpit
+  cockpit.add(canopyHinge);
+  const canopyGlass = new THREE.Mesh(
+    new THREE.SphereGeometry(0.85, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x9fc4e8, transparent: true, opacity: 0.28,
+      roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide
+    })
+  );
+  canopyGlass.scale.set(0.85, 0.8, 1.5);
+  canopyGlass.position.set(0, 0, 1.0);
+  canopyGlass.castShadow = true;
+  canopyHinge.add(canopyGlass);
+  // canopy frame
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.045, 8, 24, Math.PI), mat(0x4b5563));
+  frame.scale.set(0.85, 0.8, 1);
+  frame.rotation.y = Math.PI / 2;
+  frame.position.set(0, 0, 1.0);
+  canopyHinge.add(frame);
+  canopyHinge.rotation.x = -1.05; // open, hinged at rear
+
+  // ---- internal weapons bay, open, weapons visible ----
+  const bay = new THREE.Group();
+  bay.position.set(0, 1.28, 1.2);
+  jet.add(bay);
+  const bayInterior = box(1.3, 0.5, 3.0, mat(0x14171c, { roughness: 1 }));
+  bayInterior.position.y = 0.1;
+  bay.add(bayInterior);
+  // doors hinged open downward/outward
+  const doorL = new THREE.Group(); doorL.position.set(-0.65, -0.12, 0); bay.add(doorL);
+  const doorLMesh = box(0.65, 0.06, 3.0, grayDark); doorLMesh.position.x = -0.325; doorL.add(doorLMesh);
+  doorL.rotation.z = 1.15;
+  const doorR = new THREE.Group(); doorR.position.set(0.65, -0.12, 0); bay.add(doorR);
+  const doorRMesh = box(0.65, 0.06, 3.0, grayDark); doorRMesh.position.x = 0.325; doorR.add(doorRMesh);
+  doorR.rotation.z = -1.15;
+  // missiles inside
+  function missile() {
+    const g = new THREE.Group();
+    const bodyM = cyl(0.11, 0.11, 1.9, mat(0xd8d8d0, { roughness: 0.4 }), 12);
+    bodyM.rotation.x = Math.PI / 2;
+    g.add(bodyM);
+    const tipM = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.4, 12), mat(0x8a2f2f));
+    tipM.rotation.x = Math.PI / 2;
+    tipM.position.z = 1.15;
+    tipM.castShadow = true;
+    g.add(tipM);
+    for (let i = 0; i < 4; i++) {
+      const fin = box(0.02, 0.22, 0.3, mat(0x9a9a92));
+      fin.position.z = -0.75;
+      fin.rotation.z = i * Math.PI / 2;
+      fin.position.x = Math.sin(i * Math.PI / 2) * 0.14;
+      fin.position.y = Math.cos(i * Math.PI / 2) * 0.14;
+      g.add(fin);
+    }
+    return g;
+  }
+  const m1 = missile(); m1.position.set(-0.3, 0.18, 0); bay.add(m1);
+  const m2 = missile(); m2.position.set(0.3, 0.18, 0); bay.add(m2);
+  const m3 = missile(); m3.position.set(-0.3, 0.42, -0.2); m3.scale.setScalar(0.85); bay.add(m3);
+  const m4 = missile(); m4.position.set(0.3, 0.42, -0.2); m4.scale.setScalar(0.85); bay.add(m4);
+
+  // ---- landing gear on the ground ----
+  function gear(x, z, wheelR) {
+    const g = new THREE.Group();
+    const strut = cyl(0.09, 0.11, 1.1, mat(0xb8bcc4, { metalness: 0.8, roughness: 0.3 }), 10);
+    strut.position.y = 0.55 + wheelR;
+    g.add(strut);
+    const wheel = cyl(wheelR, wheelR, 0.28, mat(0x1c1e22, { roughness: 0.95 }), 18);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.y = wheelR;
+    g.add(wheel);
+    const hub = cyl(wheelR * 0.45, wheelR * 0.45, 0.3, mat(0x777c85), 12);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.y = wheelR;
+    g.add(hub);
+    g.position.set(x, 0, z);
+    return g;
+  }
+  jet.add(gear(0, 5.6, 0.28));            // nose gear
+  jet.add(gear(-1.7, -1.6, 0.36));        // main left
+  jet.add(gear(1.7, -1.6, 0.36));         // main right
+
+  // ---- open service panel (left side, aft) ----
+  const panel = new THREE.Group();
+  panel.position.set(-1.55, 1.7, -2.6);
+  jet.add(panel);
+  const panelHole = box(0.06, 0.9, 1.2, mat(0x101318, { roughness: 1 }));
+  panel.add(panelHole);
+  const panelDoor = new THREE.Group();
+  panelDoor.position.set(0, 0, 0.6); // hinge at aft edge
+  panel.add(panelDoor);
+  const doorMesh = box(0.05, 0.9, 1.2, grayLight);
+  doorMesh.position.z = -0.6;
+  panelDoor.add(doorMesh);
+  panelDoor.rotation.y = 1.9; // swung open
+  // some wiring inside
+  const wire1 = cyl(0.03, 0.03, 0.7, mat(0xc23b22), 6);
+  wire1.rotation.x = Math.PI / 2; wire1.position.set(0.05, 0.2, 0); panel.add(wire1);
+  const wire2 = cyl(0.03, 0.03, 0.7, mat(0x2266c2), 6);
+  wire2.rotation.x = Math.PI / 2; wire2.position.set(0.05, -0.15, 0); panel.add(wire2);
+
+  // ---------- crew members ----------
+  function makeCrew(shirt) {
+    const g = new THREE.Group();
+    const skin = mat(0xd9a066), pants = mat(0x2f3640), shoe = mat(0x191c20);
+    const legL = box(0.16, 0.55, 0.16, pants); legL.position.set(-0.11, 0.28, 0); g.add(legL);
+    const legR = legL.clone(); legR.position.x = 0.11; g.add(legR);
+    const footL = box(0.17, 0.1, 0.26, shoe); footL.position.set(-0.11, 0.05, 0.04); g.add(footL);
+    const footR = footL.clone(); footR.position.x = 0.11; g.add(footR);
+    const torso = box(0.44, 0.62, 0.26, mat(shirt)); torso.position.y = 0.86; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skin);
+    head.position.y = 1.34; head.castShadow = true; g.add(head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(0x1f4e79));
+    cap.position.y = 1.37; cap.castShadow = true; g.add(cap);
+    // arms pivot at shoulder
+    const armL = new THREE.Group(); armL.position.set(-0.27, 1.12, 0); g.add(armL);
+    const armLMesh = box(0.12, 0.5, 0.12, mat(shirt)); armLMesh.position.y = -0.25; armL.add(armLMesh);
+    const armR = new THREE.Group(); armR.position.set(0.27, 1.12, 0); g.add(armR);
+    const armRMesh = box(0.12, 0.5, 0.12, mat(shirt)); armRMesh.position.y = -0.25; armR.add(armRMesh);
+    g.userData = { armL, armR, legL, legR };
+    return g;
+  }
+
+  // crew 1: at the service panel (working on it)
+  const crewPanel = makeCrew(0x2e7d32);
+  crewPanel.position.set(-2.6, 0, -2.6);
+  crewPanel.rotation.y = Math.PI / 2; // facing the panel
+  scene.add(crewPanel);
+
+  // crew 2: under the wing, pushing a cart (loops along a clear path)
+  const crewCart = makeCrew(0x1565c0);
+  scene.add(crewCart);
+  const cart = new THREE.Group();
+  const cartBed = box(1.0, 0.12, 1.6, mat(0xb0762f)); cartBed.position.y = 0.45; cart.add(cartBed);
+  const cartHandle = box(0.08, 0.7, 0.08, mat(0x555a63)); cartHandle.position.set(0, 0.8, 0.78); cart.add(cartHandle);
+  const cartHandleBar = box(0.8, 0.08, 0.08, mat(0x555a63)); cartHandleBar.position.set(0, 1.12, 0.78); cart.add(cartHandleBar);
+  const crate = box(0.7, 0.5, 0.9, mat(0x8d6e3a)); crate.position.y = 0.76; cart.add(crate);
+  [[-0.4, 0.6], [0.4, 0.6], [-0.4, -0.6], [0.4, -0.6]].forEach(p => {
+    const w = cyl(0.14, 0.14, 0.1, mat(0x22252a), 12);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(p[0], 0.14, p[1]);
+    cart.add(w);
+  });
+  scene.add(cart);
+
+  // crew 3: on a ladder at the canopy (climbs up and down, loops)
+  const ladder = new THREE.Group();
+  const railL = box(0.06, 3.4, 0.06, mat(0xc9a227)); railL.position.set(-0.25, 1.7, 0); ladder.add(railL);
+  const railR = railL.clone(); railR.position.x = 0.25; ladder.add(railR);
+  for (let i = 0; i < 8; i++) {
+    const rung = box(0.5, 0.05, 0.05, mat(0xc9a227));
+    rung.position.y = 0.35 + i * 0.4;
+    ladder.add(rung);
+  }
+  ladder.position.set(-2.1, 0, 3.2);
+  ladder.rotation.z = 0.18; // lean toward jet, stays clear of airframe
+  scene.add(ladder);
+  const crewLadder = makeCrew(0xc62828);
+  crewLadder.rotation.y = Math.PI / 2;
+  scene.add(crewLadder);
+
+  // ---------- tow tractor at the nose ----------
+  const tug = new THREE.Group();
+  const tugBody = box(1.6, 0.7, 2.6, mat(0xd9a400, { roughness: 0.5 }));
+  tugBody.position.y = 0.65; tug.add(tugBody);
+  const tugCab = box(1.3, 0.75, 1.0, mat(0x37474f));
+  tugCab.position.set(0, 1.35, -0.6); tug.add(tugCab);
+  const tugGlass = box(1.1, 0.5, 0.06, new THREE.MeshStandardMaterial({ color: 0x9fc4e8, transparent: true, opacity: 0.5 }));
+  tugGlass.position.set(0, 1.4, -0.08); tug.add(tugGlass);
+  [[-0.75, 0.9], [0.75, 0.9], [-0.75, -0.9], [0.75, -0.9]].forEach(p => {
+    const w = cyl(0.34, 0.34, 0.3, mat(0x1c1e22, { roughness: 0.95 }), 16);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(p[0], 0.34, p[1]);
+    tug.add(w);
+  });
+  // TUG lettering on both sides (readable)
+  const tugTextL = textPlane('TUG', 1.5, 0.6, '#111111', '#f5c518');
+  tugTextL.position.set(-0.82, 0.68, 0.3);
+  tugTextL.rotation.y = -Math.PI / 2;
+  tug.add(tugTextL);
+  const tugTextR = textPlane('TUG', 1.5, 0.6, '#111111', '#f5c518');
+  tugTextR.position.set(0.82, 0.68, 0.3);
+  tugTextR.rotation.y = Math.PI / 2;
+  tug.add(tugTextR);
+  const tugTextF = textPlane('TUG', 1.2, 0.5, '#111111', '#f5c518');
+  tugTextF.position.set(0, 0.7, 1.32);
+  tug.add(tugTextF);
+  // tow bar to nose gear
+  const towBar = box(0.12, 0.12, 2.6, mat(0x8a6d1f));
+  towBar.position.set(0, 0.35, 2.2);
+  tug.add(towBar);
+  tug.position.set(0, 0, 10.6);
+  scene.add(tug);
+
+  // ---------- animation loop ----------
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    // crew at panel: working motion with arms, slight lean
+    crewPanel.userData.armR.rotation.x = -1.2 + Math.sin(t * 3.2) * 0.45;
+    crewPanel.userData.armL.rotation.x = -0.9 + Math.sin(t * 3.2 + 1.3) * 0.3;
+    crewPanel.position.x = -2.6 + Math.sin(t * 1.6) * 0.05;
+
+    // crew + cart under wing: loop along a clear path (never crosses the jet)
+    const cz = 3.2 + Math.sin(t * 0.55) * 2.6;   // z from 0.6 to 5.8, clear of wing/fuselage
+    const cx = 3.1;
+    cart.position.set(cx, 0, cz);
+    cart.rotation.y = Math.cos(t * 0.55) > 0 ? Math.PI : 0; // face travel direction
+    crewCart.position.set(cx, 0, cz + (Math.cos(t * 0.55) > 0 ? 1.35 : -1.35));
+    crewCart.rotation.y = Math.cos(t * 0.55) > 0 ? Math.PI : 0;
+    const walk = Math.sin(t * 6) * 0.35;
+    crewCart.userData.legL.rotation.x = walk;
+    crewCart.userData.legR.rotation.x = -walk;
+    crewCart.userData.armL.rotation.x = -1.0 + walk * 0.2;
+    crewCart.userData.armR.rotation.x = -1.0 - walk * 0.2;
+    crewCart.position.y = Math.abs(Math.sin(t * 6)) * 0.03;
+
+    // crew on ladder: climbs up and down, loops; stays outboard of the airframe
+    const climb = (Math.sin(t * 0.7) * 0.5 + 0.5); // 0..1
+    const ly = 0.15 + climb * 1.9;
+    crewLadder.position.set(-2.35 + climb * 0.15, ly, 3.2);
+    crewLadder.userData.armL.rotation.x = -2.4 + Math.sin(t * 2.4) * 0.3;
+    crewLadder.userData.armR.rotation.x = -2.4 - Math.sin(t * 2.4) * 0.3;
+    crewLadder.userData.legL.rotation.x = Math.sin(t * 2.4) * 0.25;
+    crewLadder.userData.legR.rotation.x = -Math.sin(t * 2.4) * 0.25;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

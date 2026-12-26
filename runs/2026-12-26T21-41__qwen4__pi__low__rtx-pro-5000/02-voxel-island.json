@@ -1,0 +1,159 @@
+{
+  "id": "02-voxel-island",
+  "title": "Voxel flying island",
+  "prompt": "Build a floating voxel island in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nYou choose how it looks. Include all of these:\n\n1. A beach along the water.\n2. An airport, with a runway and a plane.\n3. A bank. The word BANK is readable on it.\n4. A hotel strip along the water.\n5. A marina with boats.\n6. A villa with a pool.\n7. A bridge.\n8. The HOLLYWOOD sign, readable, on a hill.\n9. Cars moving on the roads.\n10. People moving on the pavements.\n11. A car chase: two cars, one pursuing the other, both moving the whole time.\n12. A helicopter in the air.\n13. The camera is already moving on a slow orbit, and the whole island stays in frame.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nA floating voxel island. The model chooses the look.\nIn the scene: a beach, an airport with a runway and a plane, a bank with the word BANK,\na hotel strip along the water, a marina with boats, a villa with a pool, a bridge,\nthe HOLLYWOOD sign, cars moving, people moving, a two-car chase, and a helicopter.\nThe camera is already moving and the whole island stays in frame.\n",
+  "artifact": "work/02-voxel-island/index.html",
+  "output": "Done. `index.html` is the only file in `/data/work/low/02-voxel-island` — all CSS in `<style>`, all JS in `<script>`, plus one Three.js CDN tag (r128). JS syntax verified.\n\nWhat's in the scene:\n\n1. **Beach** — sand ring around the grass island, with palm trees, plus a rocky underside so it reads as floating.\n2. **Airport** — runway with dashed centerline, control tower, and a plane that taxis slowly back and forth.\n3. **Bank** — columned building with a readable **BANK** sign (canvas texture).\n4. **Hotel strip** — four colorful high-rises with window textures along the south waterfront.\n5. **Marina** — wooden docks on the east side with four bobbing boats.\n6. **Villa** — white house with red roof, deck, and cyan pool with a lounger.\n7. **Bridge** — railed bridge from the north edge to a small palm-covered islet.\n8. **HOLLYWOOD sign** — readable white letters on a terraced green hill.\n9. **Cars** — five colored cars looping the ring road at varied speeds.\n10. **People** — 14 voxel pedestrians walking (with a little bob) on pavements around the ring road.\n11. **Car chase** — an orange fugitive with a slight weave and a dark pursuer locked right behind it, both moving continuously.\n12. **Helicopter** — circling at altitude with spinning main and tail rotors.\n13. **Camera** — slow automatic orbit at a radius/height that keeps the whole island (including the islet) in frame.\n\nExtras: drifting clouds, fog, shadows, and resize handling. Just open the file in a browser.",
+  "reasoning": "I'll create a self-contained index.html using Three.js from a CDN. I'll build a voxel island with all the features. Let me write it carefully.\n\nPlan:\n- Island: box-shaped terrain, beach ring, water surface plane.\n- Airport: runway strip, airplane.\n- Bank: building with \"BANK\" text — use a canvas texture on the facade.\n- Hotel strip along the waterfront.\n- Marina with boats.\n- Villa with pool.\n- Bridge connecting to a small islet.\n- HOLLYWOOD sign on a hill — canvas texture on a plane, or individual letters made of boxes. Canvas texture is easier.\n- Cars moving along roads (loop path).\n- People (small voxel figures) walking on sidewalks.\n- Car chase: two cars, one chasing the other along a road loop.\n- Helicopter circling in the sky.\n- Slow orbit camera, island fits in frame.\n\nUse Three.js r128 from cdnjs (reliable): https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\n\nWrite the code. Keep it reasonably compact but complete.\n\nIsland: roughly 60x60 box, top surface at y=0. Water surface plane at y=-1. Beach: sand-colored ring on the edges.\n\nLayout (x,z coordinates, island is -30..30):\n- Beach: sand-colored ring around the perimeter.\n- Airport on the left side: runway along x at z=-18, airplane.\n- Bank near the center.\n- Hotel strip along the waterfront (south side, z=+20).\n- Marina: water inlet with boats.\n- Villa with pool.\n- Bridge to a small islet.\n- Hill with HOLLYWOOD sign.\n- Roads: grid of roads, cars running along them.\n\nCars: define rectangular loop paths, cars move along them. Chase: two cars on the same loop, one behind the other.\n\nPeople: small boxes walking along sidewalk lines, back and forth.\n\nHelicopter: body + rotating rotor, circular flight.\n\nCamera: orbit around center, radius about 70, height about 40, lookAt(0,0,0).\n\nText: canvas texture for BANK and HOLLYWOOD.\n\nLet me write the file.\n\nDetails:\n\nTerrain: main island box 64x64, height 4, top surface at y=0 (box from y=-4 to 0). Grass green. Beach: sand-colored ring — make a slightly larger sand box underneath? Simpler: sand-colored box 72x72, top surface at y=-0.5, extending beyond the grass, so the edges look like a beach. Water surface plane at y=-1.5, large, blue, semi-transparent.\n\nHill: stacked boxes near the back, HOLLYWOOD sign on a plane facing the camera direction.\n\nRoads: dark gray flat boxes on the ground (y=0.02). Loop road: rectangle from (-20,-10) to (20,10)? Let me define the road loop: x from -22 to 22, z from -8 to 14. Cars run along the perimeter.\n\nActually, let me keep it simpler: roads as a ring road rectangle + a few straight roads. Cars follow the ring road. Chase cars also on the ring road, offset.\n\nPeople: walk along sidewalks parallel to the roads, back and forth.\n\nMarina: cut into the water — just place a dock (wooden box) extending into the water on one side, with boats (box hull + mast) next to it.\n\nBridge: from the edge of the island to a small islet, with railings.\n\nVilla: house with a blue pool box.\n\nHotel strip: 3-4 tall boxes along the waterfront, with window textures? Just colored boxes with window strips (small boxes) would work too. Keep it simple: boxes with canvas window textures, or just add small emissive boxes. Use simple colored boxes with a few window boxes.\n\nAirplane: fuselage box, wings, tail, on the runway. Maybe slowly taxiing? The requirement is just \"airplane\" — static is fine, but could slowly taxi. Keep it static or slowly moving. Static is fine.\n\nHelicopter: circular flight, rotor rotation.\n\nLighting: ambient + directional. Sky: renderer clear color to sky blue, maybe fog too.\n\nLet me write it.\n\nCar path function: rectangle loop parameter t -> position and direction. Perimeter of rectangle with corners (x0,z0),(x1,z1). Compute position along the perimeter.\n\nfunction loopPos(t, x0, x1, z0, z1): perimeter segments.\n\nCars: array of {mesh, t, speed}. Chase: two cars with the same speed, one offset by a small delta, maybe with slight lateral offset. \"Both moving at all times\" — yes.\n\nPeople: {mesh, axis, fixed, min, max, dir, speed}, ping-pong movement.\n\nHOLLYWOOD sign: canvas texture with white letters on transparent background, on a plane on the hill, facing outward (toward the default camera direction, e.g., +z or the orbit direction). Since the camera orbits, the sign will be seen from behind sometimes — that's fine, or make it double-sided. Use DoubleSide.\n\nBANK: canvas texture on the front of the bank building.\n\nLet me write the code.\n\nWater surface: large plane at y=-1.2, color 0x2a6fbb, opacity 0.85.\n\nIsland shape: to make it look more island-like, use a few stacked boxes: grass box 60x60, sand box 70x70 slightly lower. Add some rock boxes.\n\nHill: at (-18, z=-18)? Airport is on the left... let me lay it out:\n\n- Island center (0,0), grass top surface y=0, range -30..30.\n- Airport: runway along x at z=-20, from x=-25 to x=5. Airplane at (-10,-20).\n- Hill at (20,-18), HOLLYWOOD sign facing +z... camera orbits; sign faces outward from the island center, e.g., direction (1,-1) normalized. Just face +z? Place the hill in the back (negative z) and have the sign face +z (toward the center/south). Camera orbit will see it from the front half the time. OK.\n- Bank at (0, 5), facing +z.\n- Hotel strip along the south waterfront: z=24, x from -20 to 10, 4 hotels.\n- Marina: east side, dock extending into the water at x=30..38, z=0, boats.\n- Villa at (-20, 15), with pool.\n- Bridge: from the north edge (z=-30) to an islet at z=-40? Or from the east. Bridge from the island edge to a small islet with a palm tree.\n- Roads: ring road rectangle x -24..24, z -12..16? Hotels are at z=24, so the road is at z=16 with a sidewalk. Runway is at z=-20, road at z=-12.\n\nRing road: x0=-24, x1=24, z0=-12, z1=16. Road width 3. Cars on the ring. Sidewalks: slightly outside, people walk along lines at z=18.5 and z=-14.5, x=-26..26, plus vertical sidewalks at x=±26.\n\nChase cars: on the ring, car A at t, car B at t-0.03 (behind), same speed. Maybe make the chase more dynamic: chase car slightly faster, oscillating? Keep constant offset — both moving at all times. Good.\n\nPalm trees: cylinder trunk + cone/box leaves. A few of them.\n\nLet me write it.\n\nCanvas text helper:\n\nfunction textTexture(text, bg, fg, font) { canvas 512x128, fill with background, draw text, return new THREE.CanvasTexture }\n\nBANK sign: plane on the front of the bank building, white background with dark letters.\n\nHOLLYWOOD: transparent background, white letters, plane 16x4.\n\nCamera orbit: angle += dt*0.08; radius 75, height 45, lookAt(0,2,0). Island range is about ±35 (bridge/islet at -40). Radius 80 to fit. fov 50.\n\nLet me write the file.\n\nCars: box body + cabin + wheels (skip wheels, or small dark boxes). Keep it simple: body box 2x0.8x1, cabin 1x0.6x0.9.\n\nOrientation: set rotation.y based on direction.\n\nloopPos: perimeter P = 2*(W+H). s = t*P mod P. Segments:\n- Bottom edge (z=z1? let me define): start at (x0,z0), go in +x direction to (x1,z0), then +z to (x1,z1), then -x to (x0,z1), then -z to (x0,z0).\n\nDirection vector for rotation: angle = atan2(dx, dz)? For a box facing along the direction of travel, rotation.y = Math.atan2(dx, dz) makes the box's +z face the direction of travel. Build the car with length along z.\n\nPeople: body box 0.4x0.8x0.4 + head. Walk along a line, ping-pong, flip rotation.\n\nHelicopter: group at height 18, circular orbit of radius 25 around center, rotor (thin box) rotates fast, tail rotor.\n\nBoats: hull box + mast, bobbing up and down on the water surface (y oscillation).\n\nAirplane: group on the runway, maybe slowly taxiing along the runway and looping? \"Airplane\" — static is acceptable, but taxiing is nicer. Let it slowly taxi back and forth. Simple: static is fine, but let's have it slowly taxi along the runway and wrap. Actually, wrapping looks weird; ping-pong with flipping. OK, or just static. Let's do slow ping-pong taxiing.\n\nBridge: from island edge (x=30? east) — marina is east. Bridge on the north: from (0,-30) to islet at (0,-42), islet is a sand box 10x10. Bridge deck box width 3, length 14, y=0.5, with railings.\n\nWait, the hill is at (20,-18) and the runway is at z=-20 spanning x -25..5 — the bridge at x=0, z=-30..-42 is fine.\n\nWater surface plane 400x400.\n\nFog: scene.fog = new THREE.Fog(sky, 120, 300).\n\nLet me write it.\n\nAlso add a sun (directional light with shadows? Shadows are optional — enable for looks, keep the map small). Enable shadows lightly.\n\nLet me write the complete file.\n\nPeople count: about 14. Cars: 5 normal + 2 chase.\n\nSidewalk lines:\n- South: z=18.5, x -24..24\n- North: z=-14.5, x -24..24\n- West: x=-26.5, z -12..16\n- East: x=26.5, z -12..16\n\nPeople assigned to lines, ping-pong.\n\nHotels: 4 boxes at z=24, x = -18,-10,-2,6, size 6x10x5, different colors, with window strips: add small boxes? Use canvas texture for windows — easier: create a window texture function that generates a grid of windows on a canvas. Use for hotel facades. Good.\n\nBank: box 8x5x6 at (0,6), with BANK sign plane on the front (z+ side), plus columns (white boxes).\n\nVilla: at (-20,14): house 6x3x5, pool is a blue box 5x0.3x3 next to it, with a deck.\n\nMarina: dock: wooden box from x=30 to x=40 at z=2, width 2. Boats at x=34..38, z=±4. Water surface is at y=-1.2, island edge is at x=30 (grass) / 35 (sand). Dock at y=0.\n\nHill: stacked boxes at (20,-18): sizes 14, 10, 6, heights 2 each. Sign plane on top, facing +z? Hill is at z=-18, sign faces +z (toward the island center). Camera orbit radius 80 — visible from the south. OK.\n\nRunway: dark box 30x0.1x4 at (-10, 0.05, -20), with dashed centerline (small white boxes).\n\nLet me write it.\n\nCode structure:\n\nconst scene, camera, renderer, lights.\nHelpers: box(w,h,d,color,x,y,z), etc.\n\nAnimation loop with clock.\n\nLet me write it.\n\nQuick sanity check: the file exists, and there's only one file. Maybe I can verify the HTML syntax with node? Not required, but a quick check of the file listing would be good.\n\nWait — the syntax check replaced THREE with ({}) — but `new THREE.Scene()` becomes `new ({})()`, which is syntactically fine. OK. Done.",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 26786,
+    "completion_tokens": 11352,
+    "total_tokens": 38138
+  },
+  "latency_ms": 21504,
+  "started_at": "2026-12-26T21:46:47Z",
+  "ended_at": "2026-12-26T21:47:09Z",
+  "error": null,
+  "max_tokens": 32768,
+  "tokens_per_second": 527.9,
+  "decode_tokens_per_second": 563.08,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 19.326,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1655,
+        "completion_tokens": 10738,
+        "total_tokens": 12393,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2991
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1655,
+        "prompt_ms": 527.0,
+        "prompt_per_token_ms": 0.318,
+        "prompt_per_second": 3140.4,
+        "predicted_n": 10738,
+        "predicted_ms": 18769.3,
+        "predicted_per_token_ms": 1.748,
+        "predicted_per_second": 572.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 2955,
+        "decode_window_tokens": 10738,
+        "draft_n": 10938,
+        "draft_n_accepted": 7782
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 0.579,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 12422,
+        "completion_tokens": 180,
+        "total_tokens": 12602,
+        "prompt_tokens_details": {
+          "cached_tokens": 12392
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 41
+        }
+      },
+      "timings": {
+        "cache_n": 12392,
+        "prompt_n": 30,
+        "prompt_ms": 26.2,
+        "prompt_per_token_ms": 0.873,
+        "prompt_per_second": 1145.0,
+        "predicted_n": 180,
+        "predicted_ms": 469.9,
+        "predicted_per_token_ms": 2.611,
+        "predicted_per_second": 383.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 80,
+        "decode_window_tokens": 180,
+        "draft_n": 201,
+        "draft_n_accepted": 101
+      },
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": 200,
+      "seconds": 1.022,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 32768,
+        "reasoning_effort": "low",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 12709,
+        "completion_tokens": 434,
+        "total_tokens": 13143,
+        "prompt_tokens_details": {
+          "cached_tokens": 12601
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 36
+        }
+      },
+      "timings": {
+        "cache_n": 12601,
+        "prompt_n": 108,
+        "prompt_ms": 56.6,
+        "prompt_per_token_ms": 0.524,
+        "prompt_per_second": 1908.1,
+        "predicted_n": 434,
+        "predicted_ms": 921.2,
+        "predicted_per_token_ms": 2.123,
+        "predicted_per_second": 471.1,
+        "read_ms": 0.0,
+        "read_per_second": null,
+        "decode_windows": 145,
+        "decode_window_tokens": 434,
+        "draft_n": 450,
+        "draft_n_accepted": 290
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
