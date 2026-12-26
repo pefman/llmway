@@ -20,7 +20,7 @@ Glimmer 1.5 means the Basalt pack `Muse-Glimmer-1.5-30B-NVFP4.basalt`, which nee
 
 ## Page
 
-One page lists runs and shows the selected run's prompt answers, the `expects` notes, reasoning when the server returned it, latency, and token counts. `expects` is not a score.
+One page groups runs by model. The reader picks a model, then a thinking mode, then sees that run's demos, pass count, total time, tokens, the `expects` notes, and harness notes. If a model and mode has several runs, the newest is shown first. `expects` is not a score.
 
 ## Secrets
 
