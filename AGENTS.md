@@ -233,6 +233,6 @@ window.RUNS = [
 ];
 ```
 
-`meta` is that run's `meta.json`. `results` is its prompt JSON files in filename order. The page is opened as a file. Keep `runs.js` a classic script assignment, not a module and not a `fetch`.
+`meta` is that run's `meta.json`. `results` is its prompt JSON files in filename order. The page is opened as a file. Keep `runs.js` and `models.js` classic script assignments, not modules and not a `fetch`. Model facts live in `site/models.js`, keyed by `model_id`. A new model needs an entry there: a clean name, architecture, parameter counts, quantization or pack format, native context if the model card states it, the Basalt pack repo, and the upstream base repo when the pack card names one. Take those facts from the Hugging Face model card or config. If a value is not stated, leave it out. The page shows the served context from the run's `meta.max_context`.
 
 Open `site/index.html` only to check that the new run appears. Do not start a server for that check.

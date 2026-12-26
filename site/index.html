@@ -49,7 +49,7 @@
     }
     .layout {
       display: grid;
-      grid-template-columns: 16.5rem minmax(0, 1fr);
+      grid-template-columns: 18.75rem minmax(0, 1fr);
       gap: 1rem;
       height: calc(100vh - 4.2rem);
       padding: 0.8rem 1.2rem 1.2rem;
@@ -67,15 +67,43 @@
       border-radius: 12px;
       padding: 0.7rem 0.75rem 0.65rem;
     }
-    nav button strong, nav button span, .mode strong, .mode span { display: block; }
-    nav button span, .mode span { color: var(--muted); font-size: 0.78rem; margin-top: 0.15rem; }
+    .model-card {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.15rem 0.15rem 0.55rem;
+    }
+    .model-card button {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      padding: 0.55rem 0.65rem 0.2rem;
+    }
+    .model-card[aria-pressed="true"], .model-card:has(button[aria-pressed="true"]) {
+      border-color: var(--amber);
+      box-shadow: inset 3px 0 0 var(--amber);
+    }
+    nav button strong, nav button span, .mode strong, .mode span, .model-card span { display: block; }
+    nav button span, .mode span, .model-card span { color: var(--muted); font-size: 0.78rem; margin-top: 0.15rem; }
+    .model-card .pack { font-size: 0.68rem; }
+    .model-links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0.25rem 0.65rem 0;
+    }
+    .model-links a {
+      color: var(--amber);
+      font-size: 0.72rem;
+      overflow-wrap: anywhere;
+    }
     .mode strong {
       font-size: 1.85rem;
       font-weight: 800;
       letter-spacing: 0.04em;
       line-height: 1.05;
     }
-    nav button[aria-pressed="true"], .mode[aria-pressed="true"] {
+    .mode[aria-pressed="true"] {
       border-color: var(--amber);
       box-shadow: inset 3px 0 0 var(--amber);
     }
@@ -221,6 +249,7 @@
     <h1>LLM<span>WAY</span></h1>
   </header>
   <main id="app"></main>
+  <script src="models.js"></script>
   <script src="runs.js"></script>
   <script src="app.js"></script>
 </body>

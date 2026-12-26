@@ -27,6 +27,44 @@
     return String((meta && (meta.model_phrase || meta.model_id)) || "model");
   }
 
+  function modelInfo(item) {
+    var catalog = (typeof window !== "undefined" && window.MODELS) || {};
+    if (!item) return null;
+    return catalog[item.modelId] || catalog[item.key] || null;
+  }
+
+  function hfLink(repo) {
+    if (!repo) return "";
+    return '<a href="https://huggingface.co/' + esc(repo) + '" target="_blank" rel="noopener noreferrer">' + esc(repo) + "</a>";
+  }
+
+  function modelCardHtml(item, on, servedContext) {
+    var info = modelInfo(item) || {};
+    var name = info.name || item.label;
+    var bits = [];
+    if (info.architecture) bits.push("<span>" + esc(info.architecture) + "</span>");
+    if (info.parameters) bits.push("<span>" + esc(info.parameters) + "</span>");
+    if (info.activeParameters) bits.push("<span>" + esc(info.activeParameters) + " active</span>");
+    if (info.format) bits.push("<span>" + esc(info.format) + "</span>");
+    if (servedContext) bits.push("<span>" + esc(servedContext) + " context served</span>");
+    if (info.nativeContext) bits.push("<span>" + esc(info.nativeContext) + " native context</span>");
+    if (info.pack || item.modelId) bits.push('<span class="pack">' + esc(info.pack || item.modelId) + "</span>");
+    var links = "";
+    if (info.hf) links += hfLink(info.hf);
+    (info.base || []).forEach(function (repo) {
+      links += hfLink(repo);
+    });
+    return (
+      '<div class="model-card" data-model="' + esc(item.key) + '">' +
+      '<button type="button" data-model="' + esc(item.key) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      "<strong>" + esc(name) + "</strong>" +
+      bits.join("") +
+      "</button>" +
+      (links ? '<div class="model-links">' + links + "</div>" : "") +
+      "</div>"
+    );
+  }
+
   function modelHashValue(meta) {
     if (meta && meta.served_model) return String(meta.served_model);
     var phrase = String((meta && meta.model_phrase) || "").trim().split(/\s+/)[0];
@@ -354,14 +392,9 @@
     var run = findRun(modeEntry, chosen.runId);
     var modelButtons = models.map(function (item) {
       var on = model && item.key === model.key;
-      var modes = item.modes.map(function (entry) { return entry.mode; }).join(", ");
-      return (
-        '<button type="button" data-model="' + esc(item.key) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
-        "<strong>" + esc(item.label) + "</strong>" +
-        "<span>" + esc(item.modelId || item.key) + "</span>" +
-        "<span>" + item.modes.length + " mode" + (item.modes.length === 1 ? "" : "s") + " · " + esc(modes) + "</span>" +
-        "</button>"
-      );
+      var newest = item.modes[0] && item.modes[0].runs[0];
+      var served = newest && newest.meta && newest.meta.max_context ? String(newest.meta.max_context) : "";
+      return modelCardHtml(item, on, served);
     }).join("");
 
     var modeButtons = (model ? model.modes : []).map(function (entry) {
@@ -502,6 +535,7 @@
     }
 
     root.addEventListener("click", function (event) {
+      if (event.target.closest("a")) return;
       var modelButton = event.target.closest("[data-model]");
       if (modelButton) {
         var model = findModel(models, modelButton.getAttribute("data-model"));
