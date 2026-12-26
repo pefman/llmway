@@ -10,7 +10,7 @@ A prompt suite and a results archive for models served on vast.ai. An agent foll
 
 ## Run
 
-The user names a GPU and a model. The agent searches vast.ai for one verified on-demand offer of that GPU, with enough RAM and a `dph_total` at or under $1.00 per hour unless the sentence sets another cap. It rents one instance labeled `llmway`, serves an OpenAI-compatible endpoint, runs every prompt at temperature 0, max 2048 tokens, reasoning effort high, writes the archive, rebuilds `site/runs.js`, and deletes the instance.
+The user names a GPU and a model. The agent searches vast.ai for one verified on-demand offer of that GPU, with enough RAM and a `dph_total` at or under $1.00 per hour unless the sentence sets another cap. It rents one instance labeled `llmway`, serves an OpenAI-compatible endpoint, runs every prompt at temperature 0, max 32768 tokens, reasoning effort high, writes the archive, rebuilds `site/runs.js`, and deletes the instance.
 
 If an instance labeled `llmway` already exists, the agent does not rent another and does not delete it unless asked. A failed prompt, a timeout, or a dead host still ends in DELETE. Stopping an instance is not cleanup, because disk billing continues.
 

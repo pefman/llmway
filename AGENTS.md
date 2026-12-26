@@ -66,7 +66,7 @@ Each file has YAML front matter between `---` lines and a body after the second 
 Every call uses the same settings:
 
 - `temperature`: `0`
-- `max_tokens`: `2048`
+- `max_tokens`: `32768`
 - `reasoning_effort`: `high`
 
 Send only the prompt body as a single user message. Do not send tools, images, or the `expects` text.
@@ -146,7 +146,7 @@ Poll `GET https://console.vast.ai/api/v0/instances/{instance_id}/` every 15 seco
 
 ## Run the harness
 
-The served model is the harness's model. Point the harness at `{base}/v1` and the alias from the Basalt config. When the harness has a setting for it, use temperature `0` and max output tokens `2048`. Set the thinking mode to the mode for this pass. For Pi, that is its thinking level for the whole shot. Do not let Pi change the level mid-run.
+The served model is the harness's model. Point the harness at `{base}/v1` and the alias from the Basalt config. When the harness has a setting for it, use temperature `0` and max output tokens `32768`. Set the thinking mode to the mode for this pass. For Pi, that is its thinking level for the whole shot. Do not let Pi change the level mid-run.
 
 Run the harness on the instance, over SSH, against `http://127.0.0.1:8080/v1`. If you cannot get a shell in the container, run the harness on the local machine against the public base URL instead. Say which of the two you did in `meta.json`. Use the harness the user named. If the name is still missing, stop and ask. Do not launch the prompt any other way.
 
