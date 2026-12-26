@@ -1,0 +1,68 @@
+{
+  "id": "03-f22-pad",
+  "title": "F-22 on the pad",
+  "prompt": "Build an F-22 on a landing pad in one self-contained HTML file using Three.js.\n\nThe only file you write is index.html. Put all CSS in <style> and all JavaScript in <script> inside that file. Three.js may be one CDN script tag in that same file. Do not add a stylesheet, a script file, or any other file.\n\nBuild it from meshes only. No GLB, no OBJ, and no image textures. You choose how it looks. Include all of these:\n\n1. An F-22 parked on a concrete pad.\n2. The number 22, readable on the jet.\n3. The canopy is open, and it is transparent. A seat is visible through it.\n4. An internal weapons bay is open, with weapons visible inside it.\n5. Landing gear on the ground.\n6. An open service panel.\n7. One crew member at that panel.\n8. One crew member under a wing.\n9. One crew member on a ladder at the canopy.\n10. A tow tractor at the nose. The word TUG is readable on it.\n11. A cart the crew is moving.\n12. Those crew actions loop, and nobody passes through the jet.\n13. An orbit camera aimed at the jet.\n\nDo not ask questions. Work in this folder.",
+  "expects": "One index.html. CSS in style tags, JavaScript in script tags. Three.js from one CDN script tag.\nMeshes only. The model chooses the look.\nAn F-22 on a concrete pad. The number 22 is readable.\nThe canopy is open and transparent, with a seat visible.\nAn internal weapons bay is open, with weapons in it.\nAn open service panel, crew at the panel, under a wing, and on a ladder at the canopy.\nA tow tractor marked TUG at the nose, and a cart the crew moves.\nThe crew loops and does not pass through the jet. An orbit camera aims at the jet.\n",
+  "artifact": null,
+  "output": "Thinking: The user wants a single self-contained HTML file using Three.js that builds an F-22 on a landing pad. Let me plan the scene:\n\n1. F-22 parked on a concrete pad — build the fuselage from meshes (boxes, cylinders, custom geometry), wings, tail, etc.\n2. Number \"22\" readable on the jet — use a canvas texture? Wait, \"no image textures\" — hmm. \"Build from meshes only. No GLB, no OBJ, no image textures.\" Canvas textures are technically generated, not image files. But \"no image textures\" might mean no external image files. A canvas-generated texture is a common technique. But to be safe, I could build \"22\" from mesh geometry (boxes forming the digits). That's more in the spirit of \"meshes only\". Let me build the digits from small boxes — that's clearly mesh-based and readable. Actually, canvas textures are generated at runtime, not image files. But the requirement says \"no image textures\" — I'll interpret conservatively and build the text from geometry (boxes). That's safer and more impressive.\n\nActually, let me think. \"No image textures\" — a CanvasTexture is a texture but not an image file. The spirit is: no external assets. But building \"22\" and \"TUG\" from boxes is unambiguous and satisfies \"readable\". Let me go with mesh-based text. I can write a helper that creates text from a bitmap font defined as a grid of pixels, each pixel being a small box. That's clean.\n\n3. Canopy open and transparent, seat visible through it. Canopy: use a scaled sphere or capsule shape, transparent material (MeshPhysicalMaterial with transmission or just opacity). Open: rotate it up on a hinge at the rear. Seat: simple box/cylinder shape inside the cockpit.\n\n4. Internal weapons bay open, weapons visible inside. Belly bay: two doors that rotate open downward, with missiles (cylinders with cone tips) inside.\n\n5. Landing gear on the ground: nose gear and two main gears, with wheels (cylinders/torus).\n\n6. Open service panel: a panel on the fuselage side hinged open.\n\n7. One crew member at that panel: a simple humanoid (capsule/box body, sphere head) standing at the panel.\n\n8. One crew member under a wing: crouched/standing under the wing.\n\n9. One crew member on a ladder at the canopy: ladder (rungs) leaning against the fuselage near the canopy, crew member climbing it.\n\n10. Tow tractor at the nose, \"TUG\" readable: a small vehicle with a boxy body, wheels, and \"TUG\" text on the side made of boxes.\n\n11. Cart the crew is moving: a flatbed cart with wheels, being pushed/pulled by a crew member.\n\n12. Crew actions loop, nobody passes through the jet: animate crew members along paths that avoid the fuselage. Use simple keyframe loops with time-based interpolation. Ensure paths don't intersect the jet geometry.\n\n13. Orbit camera aimed at the jet: OrbitControls with target at the jet. But OrbitControls is an addon — with a single CDN script tag, I can use the non-module build. Three.js r128 has THREE.OrbitControls in examples/js. But newer versions removed the non-module examples. Options:\n- Use CDN script tag for three.min.js (e.g., r128 from cdnjs) and OrbitControls from examples/js. But that's two script tags. The user said \"Three.js may be one CDN script tag in that same file.\" Hmm, \"one CDN script tag\" — so only one script tag for Three.js. OrbitControls would be a second script. To be safe, I should implement my own orbit controls (simple mouse drag rotation + wheel zoom) in the main script. That's easy and avoids the second script tag.\n\nActually, I could also use a single script tag with an import map and module imports from CDN... but that's still one script tag? An import map is a separate script tag of type \"importmap\". Hmm. Simplest: use the classic global build (three.min.js r128 from cdnjs) and write custom orbit controls. Or use unpkg's three@0.128.0/build/three.min.js. Let me write my own orbit controls — spherical coordinates, drag to rotate, wheel to zoom, maybe right-drag to pan. Keep it simple.\n\nLet me design the scene layout:\n\n- Ground: large concrete pad (circle or rounded rectangle), gray with subtle markings? No textures — I can use geometry for markings (painted lines as thin boxes slightly above the pad). Maybe a yellow circle outline and the number \"22\" painted on the pad? The requirement is \"22\" readable on the jet. I could also paint it on the pad, but let me keep it on the jet.\n\n- F-22 orientation: let me point the nose toward +Z or +X. Let me say the nose points toward +X (east). Actually, let me think about the layout:\n  - Jet centered at origin, nose toward +X.\n  - Landing pad: large circle radius ~30.\n  - Tow tractor at the nose: near the nose (+X side), maybe slightly offset.\n  - Ladder at the canopy: canopy is on top, toward the front. Ladder leans against the side of the fuselage near the cockpit.\n  - Service panel: on the side of the fuselage (say the -Z side or +Z side), open.\n  - Crew under the wing: wings are mid-fuselage, so crew under the wing on one side.\n  - Cart being moved by crew: somewhere on the pad, crew pushing it in a loop.\n\nF-22 shape (from meshes):\n- Fuselage: elongated shape. Use a combination: main body from a scaled cylinder or a custom ExtrudeGeometry? Simpler: use a few boxes/cylinders with scaling. The F-22 has a diamond-like cross-section. I can use a CylinderGeometry with 4-8 radial segments rotated to look faceted, or a LatheGeometry. Let me build the fuselage from a series of cross-sections... that's complex.\n\nSimpler approach: use scaled spheres/boxes:\n- Nose: cone (rotated to point +X).\n- Forward fuselage: tapered box or cylinder.\n- Main fuselage: box with beveled look — maybe use a CylinderGeometry with 8 segments, scaled.\n- Wings: thin boxes, swept back, placed at mid-fuselage. F-22 wings are trapezoidal with sweep. I can use custom BufferGeometry or ShapeGeometry extruded. Let me use THREE.Shape + ExtrudeGeometry for the wing planform — that's still mesh-based. Or simpler: a thin box rotated for sweep. A rotated box looks decent.\n- Horizontal stabilizers: similar smaller swept surfaces.\n- Vertical tails: canted outward (F-22 has canted twin tails). Two thin boxes rotated ~27° cant, placed at the rear.\n- Engine nozzles: two cylinders at the rear.\n- Intakes: on the sides, trapezoidal openings — boxes with dark front faces.\n- Canopy: bubble shape — scaled sphere, transparent. Hinged at the rear, open (rotated up ~50°).\n- Seat: inside the cockpit — box seat back + cushion, visible through the transparent canopy.\n- Weapons bay: on the belly, two doors hinged open, with AIM-120s (cylinders + cone noses) and maybe AIM-9s inside.\n- Landing gear: nose gear (strut + 2 wheels), main gear (strut + 2 wheels each). Wheels: cylinders rotated, dark gray.\n- \"22\" on the jet: on the vertical tail? F-22s have tail numbers. Or on the nose side. Let me put \"22\" on both vertical tails, or on the fuselage side near the nose. Mesh-based digits: define a 5x7 pixel font for \"2\" and place small boxes. Maybe also on the nose. Let me put it on the tail fin (readable from the side) — actually, the tail is canted; text on the canted fin is fine. Or on the fuselage side near the intake. Let me put \"22\" on both sides of the forward fuselage, and maybe also on the tail. Keep it simple: one large \"22\" on each side of the forward fuselage.\n\nText helper: function makeText(str, size, color) returns a group of boxes. Define a font map for characters \"2\", \"T\", \"U\", \"G\" (and maybe digits 0-9 for flexibility). Each character is a 5-wide x 7-tall grid. Use a bitmap string.\n\nLet me define the font:\n\n\"2\":\n```\n11111\n00011\n11111\n11000\n11111\n```\nHmm, standard 5x7:\n2:\n```\n01110\n10001\n00001\n00010\n00100\n01000\n11111\n```\nThat's 5 wide, 7 tall. Good.\n\n\"T\":\n```\n11111\n001",
+  "reasoning": null,
+  "finish_reason": "length",
+  "usage": {
+    "prompt_tokens": 1692,
+    "completion_tokens": 2048,
+    "total_tokens": 3740
+  },
+  "latency_ms": 6768,
+  "started_at": "2026-12-26T21:24:22Z",
+  "ended_at": "2026-12-26T21:24:29Z",
+  "error": "Pi finished with length; No index.html was produced",
+  "tokens_per_second": 302.59,
+  "decode_tokens_per_second": 378.54,
+  "requests": [
+    {
+      "status": 200,
+      "seconds": 6.276,
+      "request": {
+        "model": "qwen4",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "store": false,
+        "max_tokens": 2048,
+        "reasoning_effort": "none",
+        "temperature": 0,
+        "thinking_temperature": 0
+      },
+      "usage": {
+        "prompt_tokens": 1692,
+        "completion_tokens": 2048,
+        "total_tokens": 3740,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1692,
+        "prompt_ms": 852.4,
+        "prompt_per_token_ms": 0.504,
+        "prompt_per_second": 1985.0,
+        "predicted_n": 2048,
+        "predicted_ms": 5410.2,
+        "predicted_per_token_ms": 2.642,
+        "predicted_per_second": 378.5,
+        "read_ms": 202.6,
+        "read_per_second": 8351.4,
+        "decode_windows": 854,
+        "decode_window_tokens": 2048,
+        "draft_n": 2080,
+        "draft_n_accepted": 1194
+      },
+      "finish_reason": "length"
+    }
+  ]
+}

@@ -72,9 +72,9 @@
     .status { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
     .status.complete { color: var(--mint); }
     .status.failed { color: var(--bad); }
-    .layout > div { min-height: 0; height: 100%; }
-    .run { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
-    .tabs { display: flex; gap: 0.4rem; overflow: auto; padding-bottom: 0.55rem; }
+    .layout > div { min-height: 0; min-width: 0; height: 100%; }
+    .run { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: auto; }
+    .tabs { display: flex; flex-shrink: 0; gap: 0.4rem; overflow: auto; padding-bottom: 0.55rem; }
     .tabs button {
       border-radius: 999px;
       padding: 0.35rem 0.75rem;
@@ -114,8 +114,10 @@
       padding: 0.2rem 0.6rem;
       color: var(--muted);
       font-size: 0.78rem;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
-    .error { color: var(--bad); border-color: rgba(255, 122, 114, 0.45); }
+    .error { color: var(--bad); border-color: rgba(255, 122, 114, 0.45); border-radius: 12px; }
     details { margin-top: 0.45rem; color: var(--muted); }
     summary { cursor: pointer; }
     pre {
@@ -150,7 +152,8 @@
     .slots strong { display: block; }
     .slots span { color: var(--muted); font-size: 0.82rem; }
     @media (max-width: 800px) {
-      .layout, .empty { grid-template-columns: 1fr; height: auto; }
+      .layout, .empty { grid-template-columns: minmax(0, 1fr); height: auto; }
+      .layout > div, .run { height: auto; }
       .screen { min-height: 62vh; }
     }
   </style>
