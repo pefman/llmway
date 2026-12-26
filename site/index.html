@@ -77,8 +77,16 @@
       width: 100%;
       background: transparent;
       border: 0;
-      padding: 0.55rem 0.65rem 0.2rem;
+      padding: 0.15rem 0.65rem 0.2rem;
     }
+    .model-name, .model-card strong {
+      display: block;
+      padding: 0.55rem 0.65rem 0;
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .model-name:hover { color: var(--amber); }
     .model-card[aria-pressed="true"], .model-card:has(button[aria-pressed="true"]) {
       border-color: var(--amber);
       box-shadow: inset 3px 0 0 var(--amber);
@@ -86,17 +94,6 @@
     nav button strong, nav button span, .mode strong, .mode span, .model-card span { display: block; }
     nav button span, .mode span, .model-card span { color: var(--muted); font-size: 0.78rem; margin-top: 0.15rem; }
     .model-card .pack { font-size: 0.68rem; }
-    .model-links {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      padding: 0.25rem 0.65rem 0;
-    }
-    .model-links a {
-      color: var(--amber);
-      font-size: 0.72rem;
-      overflow-wrap: anywhere;
-    }
     .mode strong {
       font-size: 1.85rem;
       font-weight: 800;

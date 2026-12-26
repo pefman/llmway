@@ -33,11 +33,6 @@
     return catalog[item.modelId] || catalog[item.key] || null;
   }
 
-  function hfLink(repo) {
-    if (!repo) return "";
-    return '<a href="https://huggingface.co/' + esc(repo) + '" target="_blank" rel="noopener noreferrer">' + esc(repo) + "</a>";
-  }
-
   function modelCardHtml(item, on, servedContext) {
     var info = modelInfo(item) || {};
     var name = info.name || item.label;
@@ -49,18 +44,15 @@
     if (servedContext) bits.push("<span>" + esc(servedContext) + " context served</span>");
     if (info.nativeContext) bits.push("<span>" + esc(info.nativeContext) + " native context</span>");
     if (info.pack || item.modelId) bits.push('<span class="pack">' + esc(info.pack || item.modelId) + "</span>");
-    var links = "";
-    if (info.hf) links += hfLink(info.hf);
-    (info.base || []).forEach(function (repo) {
-      links += hfLink(repo);
-    });
+    var title = info.hf
+      ? '<a class="model-name" href="https://huggingface.co/' + esc(info.hf) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + "</a>"
+      : "<strong>" + esc(name) + "</strong>";
     return (
       '<div class="model-card" data-model="' + esc(item.key) + '">' +
+      title +
       '<button type="button" data-model="' + esc(item.key) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
-      "<strong>" + esc(name) + "</strong>" +
       bits.join("") +
       "</button>" +
-      (links ? '<div class="model-links">' + links + "</div>" : "") +
       "</div>"
     );
   }
